@@ -2,6 +2,18 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.5 - 2026-12-02
+
+### Added
+
+- `boot="none"` on a stage, or on an element around stages, starts them without the boot sweep. It is read when a stage starts: an app sets it on `<html>` while it starts and removes it once the stages in sight have started, so it opens still and stages that start later sweep as usual. `<LoomStage boot="none">` in React.
+
+### Fixed
+
+- A stage reads its colours again when a stylesheet arrives in the page's `<head>` or changes. A stage that started before the page's stylesheet (on a bundler's dev server, which injects stylesheets as its modules run) kept the skin's default colours.
+
+0.3.2, 0.3.3 and 0.3.4 were tagged but not published to npm: this release carries their changes.
+
 ## 0.3.4 - 2026-12-02
 
 ### Fixed
