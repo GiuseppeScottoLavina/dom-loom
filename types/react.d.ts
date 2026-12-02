@@ -15,6 +15,8 @@ export interface LoomStageProps extends HTMLAttributes<LoomStageElement> {
   fill?: boolean;
   /** Room around the content for what the stage draws past its controls (the reticle), without moving the layout: true for both axes, or one of them. */
   bleed?: boolean | 'inline' | 'block';
+  /** 'none': the stage starts without the boot sweep. */
+  boot?: 'none';
   /** A stage inside a dialog or a popover: transparent; the value is the edge it opens from. */
   overlay?: boolean | 'center' | 'left' | 'right' | 'top' | 'bottom' | 'zoom';
   onFallback?: (error: unknown) => void;

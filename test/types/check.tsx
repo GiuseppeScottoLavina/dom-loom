@@ -62,7 +62,7 @@ export function Shell() {
   return (
     <>
       <LoomStage bare fill><nav aria-label="Main" reticle="focus" /></LoomStage>
-      <LoomStage bare fill bleed="inline"><nav aria-label="Sections" /></LoomStage>
+      <LoomStage bare fill bleed="inline" boot="none"><nav aria-label="Sections" /></LoomStage>
       <LoomStage bare><ol toasts="viewport" /></LoomStage>
       <LoomStage page><main /></LoomStage>
       <LoomStage><div removable="row" /><button className="loom-plain" /></LoomStage>
