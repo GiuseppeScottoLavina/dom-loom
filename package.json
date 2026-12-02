@@ -1,6 +1,6 @@
 {
   "name": "dom-loom",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Game-feel UI for plain HTML, drawn by WebGPU: presses dent, panels shatter, tabs cut like a blade. Web components on HTML-in-Canvas.",
   "keywords": [

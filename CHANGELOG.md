@@ -2,6 +2,13 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.2 - 2026-12-02
+
+### Fixed
+
+- A `<select>`'s list, or a combobox's, that has no room in its stage under the field no longer opens where the canvas cannot draw it. It opens over the page in a popover in the top layer, with an overlay stage of its own, anchored to the field (above it when the viewport has no room below), at least as wide as the field. It opens and shuts with motion, and the page does not move. A list with room opens inside the stage as before.
+- A popover's overlay shuts with motion before it hides when a menu item is chosen, on Escape or Tab in a menu, and for a `command="hide-popover"` button; it used to disappear at once.
+
 ## 0.3.1 - 2026-12-02
 
 ### Changed
