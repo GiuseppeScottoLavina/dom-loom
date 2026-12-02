@@ -14,7 +14,7 @@ const flag = (on) => (on ? '' : undefined);
  * ref is the element (stage.transition, stage.discard, stage.ready…).
  */
 export const LoomStage = forwardRef(function LoomStage(
-  { skin, sound, haptics, static: still, bare, fill, page, overlay, onFallback, onReady, children, ...rest },
+  { skin, sound, haptics, static: still, bare, fill, page, bleed, overlay, onFallback, onReady, children, ...rest },
   ref,
 ) {
   const stage = useRef(null);
@@ -33,7 +33,7 @@ export const LoomStage = forwardRef(function LoomStage(
     'loom-stage',
     {
       ref: stage, skin, sound: flag(sound), haptics: flag(haptics), static: flag(still), bare: flag(bare), fill: flag(fill), page: flag(page),
-      overlay: overlay === true ? '' : overlay || undefined, ...rest,
+      bleed: bleed === true ? '' : bleed || undefined, overlay: overlay === true ? '' : overlay || undefined, ...rest,
     },
     children,
   );

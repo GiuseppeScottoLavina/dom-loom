@@ -2,6 +2,15 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.4 - 2026-12-02
+
+### Fixed
+
+- `<LoomStage bleed>` in React: the component passes `bleed` (true, `'inline'` or `'block'`) and its props declare it.
+- Documentation: the guide lists `bleed` among the stage attributes and in the bar of an app's navigation, and `--loom-toasts-bottom` with a page's toasts; the skill names both; the README lists `npm run test:select`, which CI now runs.
+
+0.3.2 and 0.3.3 were tagged but not published to npm: this release carries their changes.
+
 ## 0.3.3 - 2026-12-02
 
 ### Added

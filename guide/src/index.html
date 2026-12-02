@@ -77,7 +77,7 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
       </ul>
       <p>
         A stage is an opaque rectangle: put it on a background of its <code>--loom-void</code> colour
-        (<code>#0a0e24</code> in the default skin), so its cut corners blend in. A <code>bare</code> stage
+        (<code>#0a0e24</code> in the default skin), so its cut or rounded corners blend in. A <code>bare</code> stage
         has no panel and lets the page show through (see <a href="#attributes">Stage attributes</a>).
       </p>
 
@@ -120,6 +120,7 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
           <tr><td><code>skin</code></td><td>The skin that draws the stage. The default is <code>holo</code>; see <a href="skins.html">Skins and theming</a>.</td></tr>
           <tr><td><code>overlay</code></td><td>A transparent stage inside a <code>&lt;dialog&gt;</code> or a popover; see <a href="overlays.html">Overlays</a>.</td></tr>
           <tr><td><code>bare</code></td><td>No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element, or a page's toasts.</td></tr>
+          <tr><td><code>bleed</code></td><td>Room around the content for what the stage draws past its controls (the reticle around the first and last link of a nav), without moving the layout: the stage reaches <code>--loom-bleed</code> (12px) past its box on each side and pads its content by as much. <code>bleed="inline"</code> or <code>bleed="block"</code> does it on one axis. Set it in the markup.</td></tr>
           <tr><td><code>fill</code></td><td>The parent sets the stage's height (a stretched flex or grid item, a fixed height) and the content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content.</td></tr>
         </tbody>
       </table>

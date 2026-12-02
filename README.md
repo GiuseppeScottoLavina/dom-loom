@@ -432,6 +432,7 @@ npm run test:browser     # Chrome with WebGPU, native path and polyfill path
 npm run test:app         # what an app's page needs: languages, plain buttons, rows, a page's toasts, a bare stage, bleed, rounded panels
 npm run test:startup     # no click lost while stages start, on a hardware and a software GPU
 npm run test:dialog      # overlays born in closed dialogs, and overlay="zoom"
+npm run test:select      # select and combobox lists over the page, and menus that shut with motion
 npm run test:page        # a page stage around an app's views
 npm run test:effects     # the loupe, lit, fluid, shatter, melt and curl suites
 npm run test:guide       # every example of the guide, on both paths
