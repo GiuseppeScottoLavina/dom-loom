@@ -24,7 +24,7 @@ Run these before opening a pull request:
 npm test                 # unit tests: the mapper twins, the shader, the stage's scheduling
 npm run test:types       # the public TypeScript types
 npm run test:browser     # Chrome with WebGPU, native and polyfill paths
-npm run test:app         # an app's page: languages, plain buttons, rows, toasts, bare stages
+npm run test:app         # an app's page: languages, plain buttons, rows, toasts, bare stages, bleed, rounded panels
 npm run test:startup     # no click lost while stages start (hardware and software GPU)
 npm run test:dialog      # overlays in dialogs: first opening, overlay="zoom"
 npm run test:select      # select and combobox lists over the page; menus that shut with motion

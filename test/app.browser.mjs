@@ -229,6 +229,70 @@ async function run(path, browser, url) {
     await page.mouse.move(500, 650);
   });
 
+  await check(`${path}: bleed="inline" gives the reticle room past the outer links, and nothing moves`, async () => {
+    // The page as an app writes it: bleed in the markup, before the stage starts.
+    const other = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    await other.addInitScript(() => {
+      new MutationObserver((_, o) => {
+        const nav = document.querySelector('#navstage');
+        if (!nav) return;
+        nav.setAttribute('bleed', 'inline');
+        o.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await other.goto(`${url}test/fixtures/app.html`);
+    await other.waitForFunction(() => document.querySelector('#navstage').dataset.renderer === 'webgpu');
+    await other.waitForTimeout(1100);
+    const measure = (p) => p.evaluate(() => {
+      const r = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.width)]; };
+      return { stage: r(document.querySelector('#navstage')), links: [...document.querySelectorAll('#navstage a')].map(r) };
+    });
+    const plain = await measure(page);
+    const bled = await measure(other);
+    assert.deepEqual(bled.links, plain.links, 'the links are where they are without bleed');
+    assert.deepEqual(bled.stage, [plain.stage[0] - 12, plain.stage[1] + 24], 'the stage reaches 12 px past its box on each side');
+    await other.evaluate(async () => {
+      const { extendSkin, getSkin } = await import('/src/core/skin.js');
+      const draw = getSkin('holo').draw.reticle;
+      window.__reticles = [];
+      extendSkin('holo', { reticle(scene, state, ctx) { window.__reticles.push({ rect: [...state.rect], alpha: state.alpha }); return draw(scene, state, ctx); } });
+    });
+    const [x, w] = bled.links[0];
+    const y = await other.evaluate(() => { const b = document.querySelector('#navstage a').getBoundingClientRect(); return b.y + b.height / 2; });
+    await other.mouse.move(x + w / 2, y, { steps: 4 });
+    await other.waitForTimeout(900);
+    const reticle = await other.evaluate(() => window.__reticles.at(-1));
+    const left = 12; // the first link, in the stage's content
+    assert.ok(reticle?.alpha > 0.9 && reticle.rect[0] < left - 2, `the reticle reaches past the first link (${reticle?.rect.map(Math.round)}, link at ${left})`);
+    await other.close();
+  });
+
+  await check(`${path}: --loom-radius rounds a panel, whose corners show the void`, async () => {
+    const r = await page.evaluate(() => {
+      const b = document.querySelector('#content').getBoundingClientRect();
+      return { x: Math.round(b.x), y: Math.round(b.y) };
+    });
+    const corner = await pixel(page, r.x + 1, r.y + 1);
+    await page.evaluate(() => {
+      const s = document.querySelector('#content');
+      s.style.setProperty('--loom-cut', '0px');
+      s.style.setProperty('--loom-radius', '14px');
+    });
+    await page.waitForTimeout(800);
+    const frame = await page.evaluate(() => getComputedStyle(document.querySelector('#content .loom-source'), '::before').borderTopLeftRadius);
+    assert.equal(frame, '14px', 'the frame is rounded');
+    const rounded = await pixel(page, r.x + 1, r.y + 1);
+    const panel = await pixel(page, r.x + 40, r.y + 6);
+    assert.ok(rounded.every((v, i) => Math.abs(v - corner[i]) < 6), `the corner shows the void (${rounded} vs ${corner})`);
+    assert.ok(panel.some((v, i) => Math.abs(v - corner[i]) > 6), `the panel is not the void (${panel})`);
+    await page.evaluate(() => {
+      const s = document.querySelector('#content');
+      s.style.removeProperty('--loom-cut');
+      s.style.removeProperty('--loom-radius');
+    });
+    await page.waitForTimeout(600);
+  });
+
   await check(`${path}: toasts="viewport" shows the page's toasts at the bottom centre of the viewport`, async () => {
     await page.evaluate(() => {
       const li = document.createElement('li');
@@ -255,6 +319,11 @@ async function run(path, browser, url) {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.waitForTimeout(400);
     assert.deepEqual(await place(), { left: 16, right: 16, bottom: 16, width: 358 }, 'on a phone it spans the width');
+    // A bar the page keeps at the bottom: the list rises above it.
+    await page.evaluate(() => document.body.style.setProperty('--loom-toasts-bottom', '92px'));
+    await page.waitForTimeout(200);
+    assert.deepEqual(await place(), { left: 16, right: 16, bottom: 92, width: 358 }, '--loom-toasts-bottom raises it');
+    await page.evaluate(() => document.body.style.removeProperty('--loom-toasts-bottom'));
     await page.setViewportSize({ width: 1000, height: 700 });
     await page.waitForTimeout(400);
     const close = await page.evaluate(() => {

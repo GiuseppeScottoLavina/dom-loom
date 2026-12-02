@@ -124,7 +124,7 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `<input type="checkbox">` | The box fills from the centre |
 | `<input type="range">` | A liquid fill that sloshes with the thumb's speed, and a diamond thumb that brightens while dragged |
 | Text fields, `<textarea>`, `<select>` | A scan line on focus, an underline that pulses while typing, a glitch when the field is invalid |
-| Anything focusable | Lock-on brackets that fly to the hovered or keyboard-focused control. The last input wins: Tab takes the reticle from the mouse. The reticle stays inside the stage, pulled in where a control touches its edge. `reticle="focus"` (on the stage, or on any element in it) keeps it to keyboard focus: the pointer gets none there, for a page that marks the pointer its own way |
+| Anything focusable | Lock-on brackets that fly to the hovered or keyboard-focused control. The last input wins: Tab takes the reticle from the mouse. The reticle stays inside the stage, pulled in where a control touches its edge (`bleed` on the stage gives it room). `reticle="focus"` (on the stage, or on any element in it) keeps it to keyboard focus: the pointer gets none there, for a page that marks the pointer its own way |
 | `<meter>`, `<progress>` | A game bar. A drop cuts the bar at once, sends a shock through the whole stage and leaves a white trail that drains after a beat; a gain shows where the bar is going and fills toward it. A `<progress>` without a value sweeps; reaching the end flashes. Meters are cut into chips (`segments="5"` sets how many, `segments="0"` none) and take the colour of their region: `low`, `high` and `optimum` as HTML defines them |
 | `<details>` | Opening slides what is below down and uncovers the body behind a scan line; closing shuts it upward and its last rows crumble. Clicks during the slide reach what is shown. Exclusive accordions (`name`) switch with a cut |
 | `[role=tablist]` with `[role=tab][aria-controls]` and `[role=tabpanel]` | Tabs that work: click, arrow keys, Home and End select; panels are shown with `hidden`. The indicator stretches to the new tab, and the panel changes with a cut that runs the way you moved. Use `<button type="button" role="tab">` |
@@ -137,7 +137,7 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `[removable][exit="shatter"]` (`dom-loom/shatter`) | The removed element breaks into Voronoi shards that fly off instead of crumbling; the rest still flies into the gap |
 | `[dropzone]` holding an `<input type="file">` | Files dragged over it pull the panel into a vortex at the pointer; dropped, they go to the input (its `change` fires) and the vortex collapses |
 | `[rating]` around a radio group | Stars: pointing previews, choosing lights them up one after another |
-| `[toasts]` (a list or a box) | Each child is a toast: it assembles, counts down (`data-timeout`, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when the time is up or it is dismissed. `data-tone` is `good`, `warn` or `bad`. The region is made a polite live region. `toasts="viewport"` is for a page's notifications: in a `<loom-stage bare>` of its own, the list sits at the bottom centre of the viewport, above the page, across the width of a phone |
+| `[toasts]` (a list or a box) | Each child is a toast: it assembles, counts down (`data-timeout`, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when the time is up or it is dismissed. `data-tone` is `good`, `warn` or `bad`. The region is made a polite live region. `toasts="viewport"` is for a page's notifications: in a `<loom-stage bare>` of its own, the list sits at the bottom centre of the viewport, above the page, across the width of a phone; `--loom-toasts-bottom` (16px) raises it above a bar the page keeps at the bottom |
 | `role="alert"` | When an alert appears or its text changes, it lands with a shock and its text tears for a moment |
 | `[badge]` | When its number changes, it pings (up and down sound and light differently) |
 | `aria-busy="true"` | The placeholder content is drawn as blocks and a scan passes over it while busy; when it is no longer busy the real content assembles block by block |
@@ -198,6 +198,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | `static` | Never start the compositor; plain DOM styling only |
 | `bare` | No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element (a nav in a header) or a page's toasts |
 | `page` | A page stage, around an app's main view: plain HTML at rest, drawn only for its transitions (see [A page stage](#a-page-stage-for-an-apps-views)) |
+| `bleed` | Room around the content for what the stage draws past its controls (the reticle around the first and last link of a nav), without moving the layout: the stage reaches `--loom-bleed` (12px) past its box on each side and pads its content by as much. `bleed="inline"` or `bleed="block"` does it on one axis. Set it in the markup: a stage that sizes to its content measures it when it starts |
 | `fill` | The stage's parent sets its height (a stretched flex or grid item, a fixed height) and its content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content |
 | `loading="lazy"` | Keeps the HTML interactive and starts the GPU within 240 CSS pixels of the viewport once scrolling settles. Focus, a pointer press or switching to `eager` starts it immediately. The default is eager. |
 | `stage.ready` | Resolves with `'webgpu'` or `'dom'`. Reading it explicitly starts a lazy stage, as does supplying React's `onReady`. |
@@ -391,7 +392,7 @@ Every state also has `el`, the element. A skin's stylesheet styles the controls 
 
 A token's fallback can be a function of the stage that returns a CSS colour, to read the page around it (its background, its accent). `draws` lists the native parts a skin's hooks paint instead, which `base.css` hides on the GPU path: `'focus'` (the outline), `'thumbs'` (a range's thumb and fill), `'gauges'` (the values of meter and progress); the default is all three. `reticle: { hover: false }` keeps the reticle on keyboard focus. A stage whose page paints no panel shows its `bg` colour where the page is transparent.
 
-The holo material is themed with custom properties on the stage: `--loom-void`, `--loom-panel`, `--loom-line`, `--loom-ink`, `--loom-dim`, `--loom-holo`, `--loom-signal`, `--loom-warn`, `--loom-cut`, `--loom-font`, `--loom-display`, `--loom-mono`.
+The holo material is themed with custom properties on the stage: `--loom-void`, `--loom-panel`, `--loom-line`, `--loom-ink`, `--loom-dim`, `--loom-holo`, `--loom-signal`, `--loom-warn`, `--loom-cut`, `--loom-radius` (rounded corners, with `--loom-cut: 0`), `--loom-font`, `--loom-display`, `--loom-mono`.
 
 The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts of the picture), `OVER`, `INK` (multiplies: ink on paper, black stays black) and `INVERT` (reverses the picture). `PILL` takes all five, `TONE` takes `BEHIND`, `OVER`, `INK` and `INVERT`, `FOCUS` takes `OVER` and `INK`. `TONE` is a screentone cut to a box (period, cover, angle, gradation) and `FOCUS` draws focus lines that converge on a clear oval; both come and go by their amount, growing and shrinking rather than fading.
 
@@ -408,7 +409,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 
 ## Limits
 
-- A stage on the page is an opaque rectangle: its cut corners are painted in `--loom-void`, so put stages on a background of that colour. Overlay stages are transparent.
+- A stage on the page is an opaque rectangle: its cut or rounded corners are painted in `--loom-void`, so put stages on a background of that colour. Overlay stages are transparent.
 - All stages of a page share one GPU device. Still, use a few stages per page (one per panel), not one per control: each has its own canvas and capture.
 - Top-layer content (an open modal `<dialog>`, an open popover) is not drawn into the canvas of the page's stages: give it its own `<loom-stage overlay>` (dom-loom/dialog, dom-loom/popover).
 - Date and colour pickers open with the browser's own look; so does a select's popup when opened from the keyboard or a screen reader (on purpose: it is fully accessible).
@@ -428,7 +429,7 @@ npm install
 npm run dev              # the demo at http://127.0.0.1:5173
 npm test                 # unit tests: the mapper twins, the shader, the stage's scheduling
 npm run test:browser     # Chrome with WebGPU, native path and polyfill path
-npm run test:app         # what an app's page needs: languages, plain buttons, rows, a page's toasts, a bare stage
+npm run test:app         # what an app's page needs: languages, plain buttons, rows, a page's toasts, a bare stage, bleed, rounded panels
 npm run test:startup     # no click lost while stages start, on a hardware and a software GPU
 npm run test:dialog      # overlays born in closed dialogs, and overlay="zoom"
 npm run test:page        # a page stage around an app's views

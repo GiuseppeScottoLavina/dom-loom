@@ -4,6 +4,8 @@
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] { background: transparent; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] .loom-source {
   background: var(--loom-panel);
+  /* The overlay's canvas is transparent: a rounded panel is cut out. */
+  border-radius: var(--loom-radius, 0);
   clip-path: polygon(var(--loom-cut) 0, 100% 0, 100% calc(100% - var(--loom-cut)), calc(100% - var(--loom-cut)) 100%, 0 100%, 0 var(--loom-cut));
   box-shadow: none;
 }

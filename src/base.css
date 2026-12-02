@@ -24,6 +24,17 @@ loom-stage[bare], loom-stage[bare] .loom-source { background: none; }
 loom-stage[bare] .loom-source { padding: 0; }
 loom-stage[bare] .loom-source::before, loom-stage[bare] .loom-source::after { content: none; }
 
+/* bleed: room around the content for what the stage draws past its controls (the reticle
+ * around the first and last link of a nav) without moving the layout. The stage reaches
+ * --loom-bleed (12px) past its box on each side and pads its content by as much;
+ * bleed="inline" or bleed="block" does it on one axis. */
+loom-stage[bleed]:not([bleed=block]) { margin-inline: calc(-1 * var(--loom-bleed, 12px)); }
+loom-stage[bleed]:not([bleed=inline]) { margin-block: calc(-1 * var(--loom-bleed, 12px)); }
+loom-stage[bleed]:not([bleed=block]) > .loom-source,
+loom-stage[bleed]:not([bleed=block]) > canvas > .loom-source { padding-inline: var(--loom-bleed, 12px); }
+loom-stage[bleed]:not([bleed=inline]) > .loom-source,
+loom-stage[bleed]:not([bleed=inline]) > canvas > .loom-source { padding-block: var(--loom-bleed, 12px); }
+
 /* fill: the parent sets the stage's height (a stretched flex or grid item, a fixed height),
  * and its content takes all of it; one child (a nav, a toolbar) fills the box. */
 loom-stage[fill] { display: grid; }
@@ -42,7 +53,8 @@ html.loom-page-swap::view-transition-new(*) { animation: none; opacity: 0; }
 loom-stage:has([toasts=viewport]) {
   position: fixed;
   z-index: 2147483000;
-  inset: auto 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  /* --loom-toasts-bottom raises the list above a bar the page keeps at the bottom. */
+  inset: auto 0 calc(var(--loom-toasts-bottom, 16px) + env(safe-area-inset-bottom, 0px));
   width: min(420px, calc(100vw - 32px));
   margin-inline: auto;
 }
