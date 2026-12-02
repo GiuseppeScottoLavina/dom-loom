@@ -1533,8 +1533,10 @@ export class LoomStage extends ElementBase {
         return 'dom';
       }
       this.#host = host;
-      // An overlay opens with its own motion (dom-loom/dialog), not with the boot sweep.
-      this.#boot = this.reduced || !this.skin.boot || this.overlay ? null : { start: NaN };
+      // An overlay opens with its own motion (dom-loom/dialog), not with the boot sweep; and
+      // boot="none" on the stage or around it (an app's start-up) starts it without one.
+      const still = this.closest('[boot]')?.getAttribute('boot') === 'none';
+      this.#boot = this.reduced || !this.skin.boot || this.overlay || still ? null : { start: NaN };
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 

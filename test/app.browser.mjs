@@ -259,6 +259,32 @@ async function run(path, browser, url) {
     await page.waitForTimeout(150);
   });
 
+  await check(`${path}: boot="none" around the stages starts them without the boot sweep`, async () => {
+    // Whether a stage still runs its sweep a moment after it has started.
+    const sweeping = (p) => p.evaluate(async () => {
+      const stage = document.querySelector('#content');
+      await stage.ready;
+      await new Promise((r) => setTimeout(r, 150));
+      return stage._needsFrames();
+    });
+    const plain = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    await plain.goto(`${url}test/fixtures/app.html`);
+    const still = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    // On <html>, as an app sets it while it starts (before the stages start).
+    await still.addInitScript(() => {
+      new MutationObserver((_, o) => {
+        if (!document.documentElement) return;
+        document.documentElement.setAttribute('boot', 'none');
+        o.disconnect();
+      }).observe(document, { childList: true });
+    });
+    await still.goto(`${url}test/fixtures/app.html`);
+    assert.equal(await sweeping(plain), true, 'without it, the stage sweeps');
+    assert.equal(await sweeping(still), false, 'with it, the stage is still');
+    await plain.close();
+    await still.close();
+  });
+
   await check(`${path}: bleed="inline" gives the reticle room past the outer links, and nothing moves`, async () => {
     // The page as an app writes it: bleed in the markup, before the stage starts.
     const other = await browser.newPage({ viewport: { width: 1000, height: 700 } });
