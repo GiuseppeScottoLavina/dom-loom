@@ -121,7 +121,7 @@ description: DomLoom dialogs, drawers, popovers and menus: the native dialog and
         opens from that side. Inside it, a <code>[role=menu]</code> works as the ARIA menu pattern: the first item takes the
         focus; the arrow keys, Home, End and a letter move it while a light follows; <code>menuitemcheckbox</code> and
         <code>menuitemradio</code> items toggle their <code>aria-checked</code>; choosing an item closes the menu, and so do
-        Escape and Tab; the focus returns to the button. Entries: <code>dom-loom/popover</code>, <code>dom-loom/menu</code>.
+        Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button. Entries: <code>dom-loom/popover</code>, <code>dom-loom/menu</code>.
       </p>
       <section class="example" id="menu-example">
         <script type="text/html">

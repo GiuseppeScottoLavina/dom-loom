@@ -1,0 +1,204 @@
+// A select's list, in Chrome with WebGPU, on Chrome's own HTML-in-Canvas and on the
+// polyfill: with no room under the select in its stage, the list opens over the page in a
+// popover anchored to the select (the page does not move), takes clicks where it is seen
+// and shuts with motion; with room, it opens inside the stage. A menu shuts with motion.
+//   node test/select.browser.mjs            both paths
+//   node test/select.browser.mjs --native   only the native path
+import assert from 'node:assert/strict';
+import { launch, startServer } from './harness.mjs';
+
+const only = process.argv.includes('--native') ? ['native'] : ['native', 'polyfill'];
+const results = [];
+
+async function check(name, fn) {
+  const started = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`  ok   ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    results.push({ name, ok: false });
+    console.log(`  FAIL ${name}\n       ${error.message.split('\n').join('\n       ')}`);
+  }
+}
+
+async function open(browser, url, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1, ...options });
+  if (options.noGpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+  await page.goto(`${url}test/fixtures/select.html`);
+  const renderer = options.noGpu ? 'dom' : 'webgpu';
+  await page.waitForFunction((r) => [...document.querySelectorAll('body > loom-stage')].every((s) => s.dataset.renderer === r), renderer, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  return page;
+}
+
+const box = (page, selector) => page.evaluate((s) => {
+  const r = document.querySelector(s).getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height, bottom: r.bottom };
+}, selector);
+const float = '#toolbar [data-loom-float]';
+const isOpen = (page, selector) => page.evaluate((s) => Boolean(document.querySelector(s)?.matches(':popover-open')), selector);
+const frames = (page, host) => page.evaluate((h) => window.__frames.filter((f) => f.host === h), host);
+const center = (b) => [b.x + b.width / 2, b.y + b.height / 2];
+
+async function openSort(page) {
+  await page.evaluate(() => (window.__frames = []));
+  await page.mouse.click(...center(await box(page, '#sort')));
+  await page.waitForFunction((s) => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+  await page.waitForTimeout(700);
+}
+
+async function run(path, browser, url) {
+  console.log(`\n${path}`);
+  const page = await open(browser, url);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await check(`${path}: with no room in its stage, the list opens over the page and nothing moves`, async () => {
+    const stage = await box(page, '#toolbar');
+    const below = await box(page, '#form');
+    await openSort(page);
+    assert.deepEqual(await box(page, '#toolbar'), stage, 'the stage keeps its size');
+    assert.deepEqual(await box(page, '#form'), below, 'the content under it stays where it is');
+    const select = await box(page, '#sort');
+    const host = await box(page, float);
+    assert.ok(Math.abs(host.y - (select.bottom + 6)) < 1.5, `anchored under the select (${host.y} for ${select.bottom})`);
+    assert.ok(host.width >= select.width - 0.5, `at least as wide as the select (${host.width} for ${select.width})`);
+    assert.equal(await page.evaluate((s) => document.querySelector(s).querySelectorAll('[role=option]').length, float), 5);
+    const opening = await frames(page, 'float');
+    assert.ok(opening.filter((f) => f.open > 0.02 && f.open < 0.98).length > 3, `it opens with motion (${opening.length} frames)`);
+    assert.ok(opening.every((f) => f.from === 3), 'from the edge next to the select');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sort', 'the select keeps the focus');
+  });
+
+  await check(`${path}: a click on an option where it is seen picks it, and the list shuts with motion`, async () => {
+    await page.evaluate(() => { window.__frames = []; window.__changes = []; });
+    const option = await page.evaluate((s) => {
+      const r = document.querySelector(s).querySelectorAll('[role=option]')[2].getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, float);
+    await page.mouse.move(option.x, option.y);
+    await page.waitForTimeout(150);
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => document.querySelector('#sort').value), 'name');
+    assert.deepEqual(await page.evaluate(() => window.__changes), ['name']);
+    assert.equal(await isOpen(page, float), true, 'still open while it shuts');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+    const closing = (await frames(page, 'float')).filter((f) => f.closing);
+    assert.ok(closing.length > 3, `closing frames: ${closing.length}`);
+  });
+
+  for (const how of ['Escape', 'a click outside']) {
+    await check(`${path}: ${how} shuts the list with motion`, async () => {
+      await openSort(page);
+      await page.evaluate(() => (window.__frames = []));
+      if (how === 'Escape') await page.keyboard.press('Escape');
+      else await page.mouse.click(900, 650);
+      assert.equal(await isOpen(page, float), true, 'still open while it shuts');
+      await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+      assert.ok((await frames(page, 'float')).filter((f) => f.closing).length > 3, 'closing frames');
+    });
+  }
+
+  await check(`${path}: opened again while it shuts, it opens back`, async () => {
+    await openSort(page);
+    const select = center(await box(page, '#sort'));
+    await page.mouse.click(...select);
+    await page.waitForTimeout(40);
+    await page.mouse.click(...select);
+    await page.waitForTimeout(900);
+    assert.equal(await isOpen(page, float), true);
+    const last = (await frames(page, 'float')).at(-1);
+    assert.ok(!last || last.open > 0.98, `open (${last?.open})`);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+  });
+
+  await check(`${path}: with room under the select, the list opens inside its stage`, async () => {
+    const stage = await box(page, '#form');
+    await page.mouse.click(...center(await box(page, '#region')));
+    await page.waitForTimeout(500);
+    const inside = await page.evaluate(() => {
+      const list = [...document.querySelectorAll('#form .loom-listbox')].find((l) => !l.hidden);
+      return Boolean(list) && document.querySelector('#form').source.contains(list);
+    });
+    assert.ok(inside, 'the list is in the stage');
+    assert.equal(await page.evaluate(() => document.querySelector('#form [data-loom-float]')), null, 'no popover');
+    assert.deepEqual(await box(page, '#form'), stage);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  });
+
+  await check(`${path}: choosing a menu item shuts the menu with motion`, async () => {
+    await page.mouse.click(...center(await box(page, '#menu-button')));
+    await page.waitForFunction(() => document.querySelector('#menu').matches(':popover-open'), null, { timeout: 4000 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => (window.__frames = []));
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(30);
+    assert.equal(await isOpen(page, '#menu'), true, 'still open while it shuts');
+    await page.waitForFunction(() => !document.querySelector('#menu').matches(':popover-open'), null, { timeout: 4000 });
+    assert.ok((await frames(page, 'menu')).filter((f) => f.closing).length > 3, 'closing frames');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'menu-button', 'the focus is back on the button');
+  });
+
+  await check(`${path}: a combobox's list with no room opens over the page, picks with the keys, shuts with motion`, async () => {
+    const stage = await box(page, '#toolbar');
+    await page.evaluate(() => { window.__frames = []; window.__changes = []; });
+    await page.click('#map');
+    await page.keyboard.type('a');
+    await page.waitForFunction((s) => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+    await page.waitForTimeout(700);
+    assert.deepEqual(await box(page, '#toolbar'), stage, 'the stage keeps its size');
+    const shown = await page.evaluate((s) => [...document.querySelector(s).querySelectorAll('.loom-listbox:not([hidden]) [role=option]')].map((o) => o.textContent), float);
+    assert.deepEqual(shown, ['Harbour', 'Glacier']);
+    assert.equal(await page.evaluate(() => document.querySelector('#map').getAttribute('aria-expanded')), 'true');
+    assert.ok((await frames(page, 'float')).filter((f) => f.open > 0.02 && f.open < 0.98).length > 3, 'it opens with motion');
+    await page.evaluate(() => (window.__frames = []));
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.querySelector('#map').value), 'Glacier');
+    assert.equal(await isOpen(page, float), true, 'still open while it shuts');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+    assert.ok((await frames(page, 'float')).filter((f) => f.closing).length > 3, 'closing frames');
+    assert.equal(await page.evaluate(() => document.querySelector('#map').getAttribute('aria-expanded')), 'false');
+  });
+
+  await check(`${path}: nothing throws`, async () => {
+    assert.deepEqual(errors, []);
+  });
+  await page.close();
+
+  await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
+    const plain = await open(browser, url, { noGpu: true });
+    await plain.mouse.click(...center(await box(plain, '#sort')));
+    await plain.waitForFunction((s) => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+    const option = await plain.evaluate((s) => {
+      const r = document.querySelector(s).querySelectorAll('[role=option]')[1].getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, float);
+    await plain.mouse.click(option.x, option.y);
+    assert.equal(await plain.evaluate(() => document.querySelector('#sort').value), 'price-desc');
+    assert.equal(await isOpen(plain, float), false);
+    await plain.close();
+  });
+}
+
+const { server, url } = await startServer();
+try {
+  for (const path of only) {
+    const browser = await launch({ polyfill: path === 'polyfill' });
+    try {
+      await run(path, browser, url);
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  await server.close();
+}
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -737,6 +737,8 @@ export class LoomStage extends ElementBase {
       for (const node of [...this.childNodes]) {
         if (node === this.#source || node === this.#canvas) continue;
         if (node.nodeType === 1 && node.localName === 'hic-layer') continue;
+        // A list's popover in the top layer (see selects): next to the canvas, not in it.
+        if (node.nodeType === 1 && node.hasAttribute('data-loom-float')) continue;
         this.#source.append(node);
       }
     });

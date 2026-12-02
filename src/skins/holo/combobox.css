@@ -17,3 +17,10 @@
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(.loom-listbox [role=option][aria-selected=true]) { color: var(--loom-ink); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(.loom-listbox [role=option][aria-selected=true]) { background: color-mix(in srgb, var(--loom-holo) 14%, transparent); }
+/* A list that opens over the page keeps its own frame: the overlay around it is bare, and the
+   popover casts its shadow, which follows the list's pixels as it opens and shuts. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] .loom-source:has(> .loom-listbox) { padding: 0; background: none; clip-path: none; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] .loom-source:has(> .loom-listbox)::before,
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] .loom-source:has(> .loom-listbox)::after { content: none; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] :where(.loom-listbox) { box-shadow: none; }
+[data-loom-float]:has(> :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))) { filter: drop-shadow(0 14px 28px rgb(0 0 0 / 0.45)); }

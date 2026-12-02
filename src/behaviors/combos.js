@@ -1,13 +1,20 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
+import { fitsUnder, floatList, floatOf } from './float.js';
+import { hideOverlay, showOverlay } from './overlays.js';
 
 let comboIds = 0;
+
+/** Each stage's Combos: the one whose stage holds a list draws its light. */
+const painters = new WeakMap();
 
 /**
  * <input list="…"> with its <datalist>: instead of the browser's popup (which a
  * canvas cannot draw), a listbox opens under the field inside the stage, filtered
  * as you type, driven by the arrow keys, Enter and Escape (the ARIA combobox
- * pattern). It unfolds and folds with motion.
+ * pattern). It unfolds and folds with motion. When it has no room in the stage under
+ * the field, it opens over the page instead, in a popover anchored to the field (see
+ * dom-loom/select), and the page does not move.
  */
 export class Combos {
   constructor(stage) {
@@ -15,6 +22,7 @@ export class Combos {
     this.combos = new Map();
     this.active = null; // the open combo
     this.marker = { el: null, rect: new RectSpring({ stiffness: 700, damping: 34, epsilon: 0.05 }), alpha: new Spring(0, { stiffness: 300, damping: 30, epsilon: 0.003 }) };
+    painters.set(stage, this);
     const root = stage.source;
     const comboOf = (el) => this.combos.get(el);
     stage.listen('input', (e) => {
@@ -78,7 +86,7 @@ export class Combos {
       input.setAttribute('aria-expanded', 'false');
       input.setAttribute('aria-controls', list.id);
       input.autocomplete = 'off';
-      this.combos.set(input, { input, datalist, list, options: [], index: -1, open: false });
+      this.combos.set(input, { input, datalist, list, options: [], index: -1, open: false, floating: false });
     }
     for (const [input, c] of this.combos) if (!input.isConnected) this.combos.delete(input) && c.list.remove();
   }
@@ -102,8 +110,14 @@ export class Combos {
     c.index = -1;
     c.input.removeAttribute('aria-activedescendant');
     if (openIt && !c.open) this.open(c);
-    this.marker.alpha.set(0);
-    this.stage.wake();
+    // Over the page, the popover follows the list's new size.
+    else if (c.open && c.floating) showOverlay(floatOf(this.stage).host, c.input, { matchWidth: true });
+    this.painter(c).marker.alpha.set(0);
+    this.painter(c).stage.wake();
+  }
+  /** The Combos that draws the light on a list: the one of the stage that holds it. */
+  painter(c) {
+    return painters.get(c.list.parentElement?.closest('loom-stage')) ?? this;
   }
   place(c) {
     // Under the field, as wide as it; above it when there is no room in the stage.
@@ -125,6 +139,12 @@ export class Combos {
     c.open = true;
     this.active = c;
     this.stage.play('open');
+    c.floating = !fitsUnder(this.stage, c.input, c.list, c.input.closest('label') ?? c.input);
+    if (c.floating) {
+      showOverlay(floatList(this.stage, c.list).host, c.input, { matchWidth: true });
+      c.input.setAttribute('aria-expanded', 'true');
+      return;
+    }
     this.stage._change(c.list, () => {
       c.list.hidden = false;
       this.place(c);
@@ -135,8 +155,15 @@ export class Combos {
     if (!c.open) return;
     c.open = false;
     if (this.active === c) this.active = null;
-    this.marker.alpha.set(0);
+    this.painter(c).marker.alpha.set(0);
     this.stage.play('close');
+    if (c.floating) {
+      // The popover shuts, then hides; the list stays in it until then.
+      hideOverlay(floatOf(this.stage).host);
+      c.input.setAttribute('aria-expanded', 'false');
+      c.input.removeAttribute('aria-activedescendant');
+      return;
+    }
     this.stage._change(c.list, () => {
       c.list.hidden = true;
       c.input.setAttribute('aria-expanded', 'false');
@@ -150,13 +177,15 @@ export class Combos {
     option.setAttribute('aria-selected', 'true');
     c.index = index;
     c.input.setAttribute('aria-activedescendant', option.id);
-    const to = this.stage.rectOf(option);
-    if (this.marker.alpha.x < 0.05 || this.marker.el?.parentElement !== c.list) this.marker.rect.snap(to);
-    this.marker.rect.set(to);
-    this.marker.alpha.set(1);
-    this.marker.el = option;
+    const painter = this.painter(c);
+    const m = painter.marker;
+    const to = painter.stage.rectOf(option);
+    if (m.alpha.x < 0.05 || m.el?.parentElement !== c.list) m.rect.snap(to);
+    m.rect.set(to);
+    m.alpha.set(1);
+    m.el = option;
     this.stage.play('hover');
-    this.stage.wake();
+    painter.stage.wake();
   }
   move(c, by) {
     const n = c.options.length;

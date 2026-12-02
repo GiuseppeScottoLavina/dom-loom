@@ -209,10 +209,11 @@
       <h2 id="lists">Select and suggestions</h2>
       <p>
         A browser's own popups cannot be drawn into a canvas, so a stage opens its own. A <code>&lt;select&gt;</code>
-        opened with the pointer shows its list inside the stage; from the keyboard or a screen reader it keeps the
-        browser's popup, which is fully accessible. An <code>&lt;input list&gt;</code> with its
+        opened with the pointer shows its list inside the stage when it fits under the select, and over the page
+        otherwise, in a popover anchored to the select: the page never moves. From the keyboard or a screen reader
+        it keeps the browser's popup, which is fully accessible. An <code>&lt;input list&gt;</code> with its
         <code>&lt;datalist&gt;</code> becomes a combobox (the ARIA pattern: arrow keys, Enter, Escape) whose list unfolds
-        under the field.
+        under the field, or opens over the page in the same way.
       </p>
       <section class="example" id="lists-example">
         <script type="text/html">

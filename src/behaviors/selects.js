@@ -1,13 +1,25 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
+import { fitsUnder, floatList, floatOf, roomUnder } from './float.js';
+import { hideOverlay, showOverlay } from './overlays.js';
 
 let selectIds = 0;
 
+/** Each stage's Selects: the one whose stage holds a list draws its light. */
+const painters = new WeakMap();
+
+/** An option's height in the default skin, to guess a list's height before it opens. */
+const OPTION_GUESS = 38;
+
 /**
- * <select> (one value, no size): a pointer opens a listbox under it inside the stage
- * instead of the browser's popup, which a canvas cannot draw. The keyboard and screen
- * readers keep the select's own behaviour and popup, which are fully accessible;
- * while the stage's list is open, the arrow keys, Enter and Escape drive it.
+ * <select> (one value, no size): a pointer opens a listbox under it instead of the
+ * browser's popup, which a canvas cannot draw. The list opens inside the stage when it
+ * fits under the select; otherwise it opens over the page, in the top layer: a popover
+ * with an overlay stage of its own, anchored to the select (above it when there is no
+ * room below), which opens and shuts with motion. Either way the page does not move.
+ * The keyboard and screen readers keep the select's own behaviour and popup, which are
+ * fully accessible; while the stage's list is open, the arrow keys, Enter and Escape
+ * drive it.
  */
 export class Selects {
   constructor(stage) {
@@ -15,8 +27,11 @@ export class Selects {
     this.lists = new Map();
     this.active = null;
     this.marker = { el: null, rect: new RectSpring({ stiffness: 700, damping: 34, epsilon: 0.05 }), alpha: new Spring(0, { stiffness: 300, damping: 30, epsilon: 0.003 }) };
+    painters.set(stage, this);
     const root = stage.source;
     const own = (el) => this.lists.get(el);
+    // A list in the popover is outside the stage's content, but its events bubble here.
+    const listOf = (option) => [...this.lists.values()].find((x) => x.list.contains(option));
     stage.listen('pointerdown', (e) => {
       const select = e.target.closest?.('select');
       const s = own(select);
@@ -26,6 +41,11 @@ export class Selects {
       select.focus({ preventScroll: true });
       if (s.open) this.close(s);
       else this.open(s);
+    });
+    // A pointer over a select whose list will open over the page: its popover gets ready.
+    stage.listen('pointerover', (e) => {
+      const s = own(e.target.closest?.('select'));
+      if (s && !roomUnder(stage, s.select, s.select.options.length * OPTION_GUESS + 10)) floatOf(stage);
     });
     stage.listen('keydown', (e) => {
       const s = own(e.target);
@@ -46,17 +66,18 @@ export class Selects {
       const s = own(e.target);
       if (s?.open && !s.list.contains(e.relatedTarget)) this.close(s);
     });
+    // Picking with the pointer keeps the focus on the select.
     stage.listen('pointerdown', (e) => {
       if (e.target.closest?.('.loom-listbox[data-for-select]') && root.contains(e.target)) e.preventDefault();
     });
     stage.listen('click', (e) => {
       const option = e.target.closest?.('.loom-listbox[data-for-select] [role=option]');
-      const s = option && [...this.lists.values()].find((x) => x.list.contains(option));
+      const s = option && listOf(option);
       if (s && option.getAttribute('aria-disabled') !== 'true') this.pick(s, option);
     });
     stage.listen('pointerover', (e) => {
       const option = e.target.closest?.('.loom-listbox[data-for-select] [role=option]');
-      const s = option && [...this.lists.values()].find((x) => x.list.contains(option));
+      const s = option && listOf(option);
       if (s) this.highlight(s, s.options.indexOf(option));
     });
     this.sync();
@@ -72,7 +93,7 @@ export class Selects {
       list.setAttribute('aria-hidden', 'true');
       list.hidden = true;
       (select.closest('label') ?? select).after(list);
-      this.lists.set(select, { select, list, options: [], index: -1, open: false });
+      this.lists.set(select, { select, list, options: [], index: -1, open: false, floating: false });
     }
     for (const [select, s] of this.lists) if (!select.isConnected) this.lists.delete(select) && s.list.remove();
   }
@@ -88,6 +109,10 @@ export class Selects {
     }));
     s.options = [...s.list.children];
     s.index = s.select.selectedIndex;
+  }
+  /** The Selects that draws the light on a list: the one of the stage that holds it. */
+  painter(s) {
+    return painters.get(s.list.parentElement?.closest('loom-stage')) ?? this;
   }
   place(s) {
     const parent = s.list.offsetParent ?? this.stage.source;
@@ -108,17 +133,28 @@ export class Selects {
     this.active = s;
     this.render(s);
     this.stage.play('open');
-    this.stage._change(s.list, () => {
-      s.list.hidden = false;
-      this.place(s);
-    }, 'unfold').then(() => this.highlight(s, s.index));
+    s.floating = !fitsUnder(this.stage, s.select, s.list, s.select.closest('label') ?? s.select);
+    if (!s.floating) {
+      this.stage._change(s.list, () => {
+        s.list.hidden = false;
+        this.place(s);
+      }, 'unfold').then(() => this.highlight(s, s.index));
+      return;
+    }
+    showOverlay(floatList(this.stage, s.list).host, s.select, { matchWidth: true });
+    requestAnimationFrame(() => this.highlight(s, s.index));
   }
   close(s) {
     if (!s.open) return;
     s.open = false;
     if (this.active === s) this.active = null;
-    this.marker.alpha.set(0);
+    this.painter(s).marker.alpha.set(0);
     this.stage.play('close');
+    // Over the page: the popover shuts, then hides (the list stays in it until then).
+    if (s.floating) {
+      hideOverlay(floatOf(this.stage).host);
+      return;
+    }
     this.stage._change(s.list, () => {
       s.list.hidden = true;
     }, 'fold');
@@ -127,12 +163,14 @@ export class Selects {
     const option = s.options[index];
     if (!option || !s.open) return;
     s.index = index;
-    const to = this.stage.rectOf(option);
-    if (this.marker.alpha.x < 0.05 || this.marker.el?.parentElement !== s.list) this.marker.rect.snap(to);
-    this.marker.rect.set(to);
-    this.marker.alpha.set(1);
-    this.marker.el = option;
-    this.stage.wake();
+    const painter = this.painter(s);
+    const m = painter.marker;
+    const to = painter.stage.rectOf(option);
+    if (m.alpha.x < 0.05 || m.el?.parentElement !== s.list) m.rect.snap(to);
+    m.rect.set(to);
+    m.alpha.set(1);
+    m.el = option;
+    painter.stage.wake();
   }
   pick(s, option) {
     if (!option) return;

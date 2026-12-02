@@ -1,4 +1,5 @@
 import { RectSpring, Spring } from '../core/spring.js';
+import { hideOverlay } from './overlays.js';
 
 const ITEM = '[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]';
 
@@ -39,9 +40,9 @@ export class Menus {
         }
       });
     }
+    // With motion, when the stage is an overlay (dom-loom/popover).
     const close = () => {
-      if (host?.matches(':popover-open')) host.hidePopover();
-      else if (host?.localName === 'dialog') host.close();
+      if (host?.matches(':popover-open') || (host?.localName === 'dialog' && host.open)) hideOverlay(host);
     };
     stage.listen('keydown', (e) => {
       const menu = menuOf(e.target);

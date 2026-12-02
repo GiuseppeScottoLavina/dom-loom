@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Select</title>
+  <!-- test/select.browser.mjs: a select's list with no room in its stage opens over the page,
+       one with room opens inside; menus close with motion. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    import { extendSkin, getSkin } from '/src/core/skin.js';
+    // Every frame of an overlay opening or closing.
+    window.__frames = [];
+    const draw = getSkin('holo').draw.aperture;
+    extendSkin('holo', {
+      aperture(scene, state, ctx) {
+        window.__frames.push({ host: state.el.id || (state.el.hasAttribute('data-loom-float') ? 'float' : '?'), open: state.open, from: state.from, closing: state.closing });
+        return draw(scene, state, ctx);
+      },
+    });
+    window.__changes = [];
+    document.addEventListener('change', (e) => window.__changes.push(e.target.value));
+  </script>
+  <style>
+    body { margin: 0; padding: 20px; background: #0a0e24; color: #e8f4ff; }
+    .bar { display: flex; gap: 12px; align-items: end; }
+    .bar label { display: grid; gap: 4px; }
+    #toolbar select { width: 220px; }
+    #form { margin-top: 20px; }
+    #form .loom-source { min-height: 360px; }
+    #below { height: 900px; }
+  </style>
+</head>
+<body>
+  <loom-stage id="toolbar">
+    <div class="bar">
+    <input aria-label="Search" placeholder="Search">
+    <label>Sort by
+      <select id="sort">
+        <option value="price">Price, low to high</option>
+        <option value="price-desc">Price, high to low</option>
+        <option value="name">Name, A to Z</option>
+        <option value="weight">Weight</option>
+        <option value="added">Recently added</option>
+      </select>
+    </label>
+    <label>Map <input id="map" list="maps"></label>
+    <datalist id="maps">
+      <option value="Harbour"></option>
+      <option value="Dunes"></option>
+      <option value="Foundry"></option>
+      <option value="Glacier"></option>
+    </datalist>
+    </div>
+  </loom-stage>
+  <loom-stage id="form">
+    <label>Region
+      <select id="region">
+        <option>Europe West</option>
+        <option>North America East</option>
+        <option>Asia Pacific</option>
+      </select>
+    </label>
+  </loom-stage>
+  <loom-stage id="menu-stage">
+    <button type="button" id="menu-button" popovertarget="menu" aria-haspopup="menu">Options</button>
+  </loom-stage>
+  <div popover id="menu">
+    <loom-stage overlay>
+      <div role="menu" aria-label="Options">
+        <button type="button" role="menuitem" id="menu-save">Save</button>
+        <button type="button" role="menuitem">Load</button>
+      </div>
+    </loom-stage>
+  </div>
+  <p id="below">Content under the stages.</p>
+</body>
+</html>
