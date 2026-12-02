@@ -2,7 +2,13 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.3.0 - 2026-11-25
+## Unreleased
+
+### Changed
+
+- The polyfill is `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.0.5, which follows Chrome's own HTML-in-Canvas in two more places: a drawable canvas is a stacking context, and `object-fit` (which a stage sets for the frames between a resize and its first picture of the new size) maps drawing and hit testing through the rectangle where the canvas shows its bitmap. Every stage of the demo draws the same pixels as on 1.0.4.
+
+## 0.3.0 - 2026-11-26
 
 The first public release. It depends on `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.0.4, whose snapshots embed only the font subsets a tile of simple text uses and resolve `rem` against the page's root.
 
