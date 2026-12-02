@@ -2,6 +2,19 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.3 - 2026-12-02
+
+### Added
+
+- `--loom-toasts-bottom` (16px) raises a page's toasts (`toasts="viewport"`) above a bar the page keeps at the bottom.
+- `bleed` on a stage gives what it draws past its controls (the reticle around the first and last link of a nav) room around the content without moving the layout: the stage reaches `--loom-bleed` (12px) past its box and pads its content by as much; `bleed="inline"` or `bleed="block"` for one axis.
+- `--loom-radius` rounds a holo panel (with `--loom-cut: 0`); a page stage paints the rounded corners in `--loom-void`, like the cut ones.
+
+### Fixed
+
+- In a select's or a combobox's list that scrolls, the arrow keys and the opening scroll the list to the lit option, and the light is drawn only where the option shows inside the list.
+- A page stage holds the screen with a view transition until its canvas has drawn on Chrome's own HTML-in-Canvas too, which can present the canvas before it has drawn; it did so only on the polyfill.
+
 ## 0.3.2 - 2026-12-02
 
 ### Fixed
