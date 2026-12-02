@@ -229,6 +229,36 @@ async function run(path, browser, url) {
     await page.mouse.move(500, 650);
   });
 
+  await check(`${path}: a stylesheet that arrives after the stages have started recolours them`, async () => {
+    const holo = () => page.evaluate(async () => {
+      const { extendSkin, getSkin } = await import('/src/core/skin.js');
+      const draw = getSkin('holo').draw.current;
+      let seen = null;
+      extendSkin('holo', { current(scene, state, ctx) { seen = [...ctx.colors.holo]; return draw(scene, state, ctx); } });
+      const stage = document.querySelector('#navstage');
+      for (let i = 0; i < 40 && !seen; i++) {
+        stage.wake();
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      extendSkin('holo', { current: draw });
+      return seen?.map((v) => Math.round(v * 255));
+    });
+    const before = await holo();
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.id = 'late';
+      style.textContent = 'loom-stage { --loom-holo: rgb(237, 184, 97); }';
+      document.head.append(style);
+    });
+    await page.waitForTimeout(150);
+    const after = await holo();
+    assert.notDeepEqual(before, [237, 184, 97], `the default first (${before})`);
+    assert.deepEqual(after, [237, 184, 97], `then the page's colour (${after})`);
+    await page.evaluate(() => document.querySelector('#late').remove());
+    await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { textContent: '' })));
+    await page.waitForTimeout(150);
+  });
+
   await check(`${path}: bleed="inline" gives the reticle room past the outer links, and nothing moves`, async () => {
     // The page as an app writes it: bleed in the markup, before the stage starts.
     const other = await browser.newPage({ viewport: { width: 1000, height: 700 } });

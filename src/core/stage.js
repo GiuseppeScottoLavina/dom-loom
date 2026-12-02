@@ -84,6 +84,34 @@ function parseRgb(value) {
   return m ? m.slice(0, 3).map((n) => Number(n) / 255) : [1, 1, 1];
 }
 
+/**
+ * Stylesheets that arrive after a stage has started (a bundler's dev server injects them as
+ * its modules run, a theme loaded later, a stylesheet edited in place) may set the skin's
+ * tokens: the stages read their colours again ('loom-styles' on the document), once a frame.
+ */
+let styleWatch = null;
+function watchStyles() {
+  if (styleWatch || typeof MutationObserver === 'undefined' || !document.head) return;
+  let frame = 0;
+  const changed = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      document.dispatchEvent(new Event('loom-styles'));
+    });
+  };
+  styleWatch = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === 'characterData' || record.target.localName === 'style') changed();
+      for (const node of record.addedNodes) {
+        if (node.localName === 'style') changed();
+        else if (node.localName === 'link' && /\bstylesheet\b/i.test(node.rel)) node.addEventListener('load', changed, { once: true });
+      }
+    }
+  });
+  styleWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
+}
+
 function moveSource(parent, source, before = null) {
   const root = source.getRootNode();
   if (parent.moveBefore && source.isConnected && parent.isConnected && root === parent.getRootNode()) {
@@ -261,6 +289,11 @@ export class LoomStage extends ElementBase {
     this.#listeners = new AbortController();
     this.#readColors();
     this.listenOn(this.#motion, 'change', () => this.wake());
+    watchStyles();
+    this.listenOn(document, 'loom-styles', () => {
+      this.#readColors();
+      this.wake();
+    });
     if (this.page) {
       this.#connectPage();
       return;
