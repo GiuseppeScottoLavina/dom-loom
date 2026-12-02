@@ -85,6 +85,11 @@ async function run(path, browser, url) {
     await page.evaluate(() => {
       window.__innerLog = [];
       new MutationObserver(() => window.__innerLog.push(document.querySelector('#inner')?.dataset.renderer)).observe(document.querySelector('#inner'), { attributes: true, attributeFilter: ['data-renderer'] });
+      // Whether a view transition holds the screen when the canvas comes in (it shows nothing yet).
+      window.__held = [];
+      new MutationObserver((records) => {
+        if (records.some((r) => [...r.addedNodes].some((n) => n.localName === 'canvas'))) window.__held.push(Boolean(document.activeViewTransition));
+      }).observe(document.querySelector('#view'), { childList: true });
       window.__done = false;
       // From right to left: the inner stage, on the left, is the old page the longest.
       document.querySelector('#view').transition(() => {
@@ -93,6 +98,7 @@ async function run(path, browser, url) {
       }, { direction: -1 }).then(() => (window.__done = true));
     });
     await page.waitForFunction(() => document.querySelector('#view').dataset.renderer === 'webgpu', null, { timeout: 5000 });
+    assert.deepEqual(await page.evaluate(() => window.__held), [true], 'a view transition holds the screen while the canvas comes in');
     const canvas = await page.evaluate(() => {
       const c = document.querySelector('#view > canvas');
       return { css: c.getBoundingClientRect().height, buffer: c.height, view: innerHeight };

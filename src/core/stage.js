@@ -1339,11 +1339,12 @@ export class LoomStage extends ElementBase {
     if (box.bottom <= 0 || height < 1) return false;
     this.#readColors();
     const native = String(runtime.mode).startsWith('native');
-    // The polyfill keeps a canvas's content invisible until its first picture is drawn, a
-    // frame or two after the move: a view transition holds the picture of the screen (base.css),
-    // and lets go once the canvas has drawn. (No frame is drawn during its callback: the move
-    // happens there, the wait after it.)
-    if (!native && typeof document.startViewTransition === 'function' && !document.activeViewTransition) {
+    // A canvas just moved in shows nothing until its first picture is drawn, a frame or two
+    // after the move: the polyfill keeps its content invisible, and Chrome's own HTML-in-Canvas
+    // can present it before it has drawn. A view transition holds the picture of the screen
+    // (base.css), and lets go once the canvas has drawn. (No frame is drawn during its
+    // callback: the move happens there, the wait after it.)
+    if (typeof document.startViewTransition === 'function' && !document.activeViewTransition) {
       const root = document.documentElement;
       root.classList.add('loom-page-swap');
       let entered = false;
