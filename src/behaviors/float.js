@@ -64,3 +64,24 @@ export function floatList(stage, list) {
   list.hidden = false;
   return float;
 }
+
+/** Scrolls a list (not the page) so that an option is in view. */
+export function revealOption(list, option) {
+  const box = list.getBoundingClientRect();
+  const at = option.getBoundingClientRect().top - box.top - list.clientTop;
+  if (at < 0) list.scrollTop += at;
+  else if (at + option.offsetHeight > list.clientHeight) list.scrollTop += at + option.offsetHeight - list.clientHeight;
+}
+
+/**
+ * The part of a rect (stage CSS px) that shows inside a list that scrolls: the light on an
+ * option stops at the list's edges. Null when none of it shows.
+ */
+export function insideList(stage, list, rect) {
+  const [lx, ly] = stage.rectOf(list);
+  const x0 = Math.max(rect[0], lx + list.clientLeft);
+  const y0 = Math.max(rect[1], ly + list.clientTop);
+  const x1 = Math.min(rect[0] + rect[2], lx + list.clientLeft + list.clientWidth);
+  const y1 = Math.min(rect[1] + rect[3], ly + list.clientTop + list.clientHeight);
+  return x1 - x0 < 1 || y1 - y0 < 1 ? null : [x0, y0, x1 - x0, y1 - y0];
+}

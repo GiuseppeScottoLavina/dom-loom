@@ -143,6 +143,44 @@ async function run(path, browser, url) {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'menu-button', 'the focus is back on the button');
   });
 
+  await check(`${path}: in a list that scrolls, the keys scroll it to the option, and the light stays inside it`, async () => {
+    await page.evaluate(() => { const s = document.querySelector('#sort'); for (let i = 0; i < 12; i++) s.add(new Option(`Extra ${i}`, `x${i}`)); });
+    await openSort(page);
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => (window.__options = []));
+    await page.waitForTimeout(100);
+    const seen = await page.evaluate((s) => {
+      const list = document.querySelector(s).querySelector('.loom-listbox');
+      const option = list.querySelectorAll('[role=option]')[9];
+      const l = list.getBoundingClientRect();
+      const o = option.getBoundingClientRect();
+      return { scrollTop: list.scrollTop, inside: o.top >= l.top - 0.5 && o.bottom <= l.bottom + 0.5 };
+    }, float);
+    assert.ok(seen.scrollTop > 0 && seen.inside, `the option is in view (${JSON.stringify(seen)})`);
+    // The list scrolls the option half away: the light follows it and stops at the list's edge.
+    await page.evaluate(() => (window.__options = []));
+    // Half of the option under the list's bottom edge.
+    await page.evaluate((s) => {
+      const list = document.querySelector(s).querySelector('.loom-listbox');
+      const option = list.querySelectorAll('[role=option]')[9];
+      list.scrollTop = option.offsetTop + option.offsetHeight / 2 - list.clientHeight;
+    }, float);
+    await page.waitForTimeout(400);
+    const drawn = await page.evaluate((s) => {
+      const list = document.querySelector(s).querySelector('.loom-listbox');
+      const canvas = document.querySelector(`${s} canvas`).getBoundingClientRect();
+      const l = list.getBoundingClientRect();
+      const bottom = l.top - canvas.top + list.clientTop + list.clientHeight;
+      return { bottom, past: window.__options.filter((o) => o.float && o.rect[1] + o.rect[3] > bottom + 0.5).length, frames: window.__options.length };
+    }, float);
+    assert.ok(drawn.frames > 0, 'the light is drawn on the half that shows');
+    assert.equal(drawn.past, 0, `no light past the list's edge (${JSON.stringify(drawn)})`);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+    await page.evaluate(() => { const s = document.querySelector('#sort'); while (s.options.length > 5) s.remove(5); });
+  });
+
   await check(`${path}: a combobox's list with no room opens over the page, picks with the keys, shuts with motion`, async () => {
     const stage = await box(page, '#toolbar');
     await page.evaluate(() => { window.__frames = []; window.__changes = []; });

@@ -1,6 +1,6 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
-import { fitsUnder, floatList, floatOf, roomUnder } from './float.js';
+import { fitsUnder, floatList, floatOf, insideList, revealOption, roomUnder } from './float.js';
 import { hideOverlay, showOverlay } from './overlays.js';
 
 let selectIds = 0;
@@ -53,7 +53,7 @@ export class Selects {
       const n = s.options.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        this.highlight(s, (s.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+        this.highlight(s, (s.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n, true);
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         this.pick(s, s.options[s.index]);
@@ -80,6 +80,10 @@ export class Selects {
       const s = option && listOf(option);
       if (s) this.highlight(s, s.options.indexOf(option));
     });
+    // A list that scrolls under the light: the light follows its option (and stops at the edges).
+    stage.listen('scroll', (e) => {
+      if (e.target.classList?.contains('loom-listbox')) painters.get(e.target.closest('loom-stage'))?.stage.wake();
+    }, { capture: true, passive: true });
     this.sync();
   }
   sync() {
@@ -138,11 +142,11 @@ export class Selects {
       this.stage._change(s.list, () => {
         s.list.hidden = false;
         this.place(s);
-      }, 'unfold').then(() => this.highlight(s, s.index));
+      }, 'unfold').then(() => this.highlight(s, s.index, true));
       return;
     }
     showOverlay(floatList(this.stage, s.list).host, s.select, { matchWidth: true });
-    requestAnimationFrame(() => this.highlight(s, s.index));
+    requestAnimationFrame(() => this.highlight(s, s.index, true));
   }
   close(s) {
     if (!s.open) return;
@@ -159,10 +163,12 @@ export class Selects {
       s.list.hidden = true;
     }, 'fold');
   }
-  highlight(s, index) {
+  /** Lights an option; `reveal` (keys, opening) scrolls the list to it, a pointer does not. */
+  highlight(s, index, reveal = false) {
     const option = s.options[index];
     if (!option || !s.open) return;
     s.index = index;
+    if (reveal) revealOption(s.list, option);
     const painter = this.painter(s);
     const m = painter.marker;
     const to = painter.stage.rectOf(option);
@@ -190,6 +196,9 @@ export class Selects {
   emit(scene) {
     const m = this.marker;
     if (m.alpha.x < 0.003 || !this.stage.visible(m.el)) return;
-    this.stage.draw('option', scene, { el: m.el, rect: m.rect.rect, alpha: m.alpha.x, motion: m.rect });
+    // Only the part inside the list, which may scroll.
+    const list = m.el.closest('.loom-listbox');
+    const rect = list ? insideList(this.stage, list, m.rect.rect) : m.rect.rect;
+    if (rect) this.stage.draw('option', scene, { el: m.el, rect, alpha: m.alpha.x, motion: m.rect });
   }
 }

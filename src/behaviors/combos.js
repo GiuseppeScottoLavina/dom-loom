@@ -1,6 +1,6 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
-import { fitsUnder, floatList, floatOf } from './float.js';
+import { fitsUnder, floatList, floatOf, insideList, revealOption } from './float.js';
 import { hideOverlay, showOverlay } from './overlays.js';
 
 let comboIds = 0;
@@ -66,6 +66,10 @@ export class Combos {
       const c = option && [...this.combos.values()].find((x) => x.list.contains(option));
       if (c) this.highlight(c, c.options.indexOf(option));
     });
+    // A list that scrolls under the light: the light follows its option (and stops at the edges).
+    stage.listen('scroll', (e) => {
+      if (e.target.classList?.contains('loom-listbox')) painters.get(e.target.closest('loom-stage'))?.stage.wake();
+    }, { capture: true, passive: true });
     this.sync();
   }
   sync() {
@@ -170,13 +174,15 @@ export class Combos {
       c.input.removeAttribute('aria-activedescendant');
     }, 'fold');
   }
-  highlight(c, index) {
+  /** Lights an option; `reveal` (keys) scrolls the list to it, a pointer does not. */
+  highlight(c, index, reveal = false) {
     const option = c.options[index];
     if (!option || c.index === index) return;
     c.options[c.index]?.setAttribute('aria-selected', 'false');
     option.setAttribute('aria-selected', 'true');
     c.index = index;
     c.input.setAttribute('aria-activedescendant', option.id);
+    if (reveal) revealOption(c.list, option);
     const painter = this.painter(c);
     const m = painter.marker;
     const to = painter.stage.rectOf(option);
@@ -189,7 +195,7 @@ export class Combos {
   }
   move(c, by) {
     const n = c.options.length;
-    if (n) this.highlight(c, (c.index + by + n) % n);
+    if (n) this.highlight(c, (c.index + by + n) % n, true);
   }
   pick(c, option) {
     this.close(c);
@@ -207,6 +213,9 @@ export class Combos {
   emit(scene) {
     const m = this.marker;
     if (m.alpha.x < 0.003 || !this.stage.visible(m.el)) return;
-    this.stage.draw('option', scene, { el: m.el, rect: m.rect.rect, alpha: m.alpha.x, motion: m.rect });
+    // Only the part inside the list, which may scroll.
+    const list = m.el.closest('.loom-listbox');
+    const rect = list ? insideList(this.stage, list, m.rect.rect) : m.rect.rect;
+    if (rect) this.stage.draw('option', scene, { el: m.el, rect, alpha: m.alpha.x, motion: m.rect });
   }
 }

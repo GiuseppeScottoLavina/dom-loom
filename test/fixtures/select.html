@@ -18,6 +18,15 @@
         return draw(scene, state, ctx);
       },
     });
+    // Every light drawn on an option, in the drawing stage's CSS px.
+    window.__options = [];
+    const option = getSkin('holo').draw.option;
+    extendSkin('holo', {
+      option(scene, state, ctx) {
+        window.__options.push({ rect: [...state.rect], float: Boolean(state.el.closest('[data-loom-float]')) });
+        return option(scene, state, ctx);
+      },
+    });
     window.__changes = [];
     document.addEventListener('change', (e) => window.__changes.push(e.target.value));
   </script>
