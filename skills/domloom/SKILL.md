@@ -21,7 +21,7 @@ Start with a working HTML interaction. Put the controls that belong together ins
 
 ## Run a complete interaction
 
-This guide targets DomLoom 0.4.2. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.7`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
+This guide targets DomLoom 0.5.0. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.7`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
 
 Create these two files side by side. In a blank app run `npx vite` from that directory and open the URL it prints.
 
@@ -129,7 +129,8 @@ Use native `input`, `change`, `click`, `submit` and `reset` events for applicati
 | A user presses, types, chooses, drags or opens a built-in control | Use its markup and feature import. Its behavior supplies the motion. |
 | Two views replace one another | Call `stage.transition(update)` on their common stage. Give corresponding elements the same `data-morph` value or CSS `view-transition-name`. Each key should occur once per **visible** view. Hide the old view or remove it inside the callback. |
 | Only one region needs a cut | Pass `{ scope: panel }` or `{ scope: panel, direction: -1 }`. A scoped cut skips automatic key matching. Add an explicit `morph` list if elements persist and move. |
-| Existing items move | Capture the actual nodes **before** the change. Pass them as `{ morph: nodes, cut: false }`. Keep each node's identity across the update. |
+| Existing items move | Capture the actual nodes **before** the change. Pass them as `{ morph: nodes, cut: false }`. Keep each node's identity across the update. If the update also adds or removes items, pass a function, `{ morph: () => list.children, cut: false }`: the new ones assemble and the removed ones crumble. |
+| One item of a long view changes (cards in a page stage) | Add `stay: true` to the options above, so the page keeps its scroll; `stage.discard(card)` already does. |
 | An item appears or disappears | For plain DOM call `stage.reveal(item)` after insertion, or `await stage.discard(item)` to remove it. Newly added removable items and toasts already have entry effects. For a removal as shards, add `exit="shatter"` to a `[removable]`, or pass `{ exit: 'shatter' }` to `discard(item, update, { exit })` or to `transition` with `morph` (entry `dom-loom/shatter`). |
 | The cut itself should look different | Pass `{ style: 'curl' }` for a page turn that peels the old view away (`dom-loom/curl`; `direction: -1` peels from the other side) or `{ style: 'melt' }` for an old view that drips down (`dom-loom/melt`). They work unscoped or with `scope`, and the new view stays live underneath. The default is the blade. |
 
@@ -266,6 +267,7 @@ extendSkin('holo', {
 | Styled controls, no expected effect | Inspect `await stage.ready` on the affected, visible stage. `'webgpu'` is the compositor and `stage.dataset.mode` identifies `native`, `native-bridged` (an earlier native draft completed by the polyfill) or `polyfill`. `'dom'` is expected with `static`, forced colors, or unavailable WebGPU. Reduced motion can suppress a transition even on WebGPU. Also check the feature import and markup in the table. |
 | Two views cut but their elements never morph | Keep the same stage, check equal visible keys on both sides, and use an unscoped transition for automatic key matching. For reordered nodes, check that each old node survives the update. |
 | An automated click immediately after startup misses | `ready` reports the renderer. Holo can still be revealing the control. For a settled-state pointer test, wait for its visible position to map to the intended live control before clicking. |
+| In Safari or Firefox a page stage shows the top of the page during a transition | The app's CSS hides `.loom-source::after` with `display: none`: the polyfill reads that pseudo-element to know the scroll. Remove the skin's decoration with `content: none` instead. |
 | A removed row reappears | Cancel the request event and remove the row from framework state inside the adapter's `discard` callback. |
 | A lazy page initializes every stage immediately | Reading `stage.ready` or passing React's `onReady` explicitly starts a lazy stage. Read readiness only for the stage you intend to activate. |
 | GPU enhancement fails unexpectedly | Listen for `loom-fallback` and inspect `event.detail.error`. Check the secure context and the packaged polyfill. Keep the form usable when `data-renderer="dom"`. |

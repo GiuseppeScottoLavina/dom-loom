@@ -2,6 +2,24 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 - 2026-12-15
+
+### Added
+
+- `transition({ morph })` takes a function that returns the elements, read before and after the update: those the update adds assemble block by block, next to those that fly and those that crumble.
+- `transition({ stay: true })` on a page stage, for a change within the view (a card that leaves, arrives or moves): the page keeps its scroll, and only what is on screen is drawn and moves. `discard()` works on a page stage at rest, in the same way.
+
+### Changed
+
+- The streak behind a flying element fades with its speed. It was there or not at all, and at landing, where the element slows down and overshoots, it blinked.
+- A listed element that does not move is drawn still: it went through the line-by-line reassembly in place.
+
+### Fixed
+
+- On a transparent canvas (a page's toasts, a page stage) what crumbles fades into the page. It turned black before it went.
+- When the older of two toasts (`toasts="viewport"`) has left, the other one no longer disappears for a frame.
+- A press held while a page stage's transition starts or ends keeps its click.
+
 ## 0.4.2 - 2026-12-15
 
 ### Fixed

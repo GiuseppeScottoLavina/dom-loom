@@ -28,6 +28,20 @@
         <p>Forty raw materials.</p>`;
       return view;
     };
+    // A book of cards, taller than the window: one leaves, one arrives, the others fly.
+    window.card = (name) => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.id = `card-${name}`;
+      card.innerHTML = `<h2>Mix ${name}</h2><button type="button" onclick="this.dataset.n = +(this.dataset.n ?? 0) + 1">Open</button>`;
+      return card;
+    };
+    window.book = (count) => {
+      const view = document.createElement('section');
+      view.id = 'book';
+      view.append(...Array.from({ length: count }, (_, i) => window.card(i)));
+      return view;
+    };
   </script>
   <style>
     body { margin: 0; background: #0a0e24; color: #e8f4ff; font: 16px system-ui, sans-serif; }
@@ -37,6 +51,8 @@
     #open { font: inherit; padding: 10px 16px; }
     .tall { height: 2900px; background: linear-gradient(#13204a, #2b3766); }
     #inner { width: 380px; }
+    .card { box-sizing: border-box; height: 150px; margin: 0 0 14px; padding: 16px; background: #24407a; }
+    .card h2 { margin: 0 0 16px; font-size: 22px; }
   </style>
 </head>
 <body>

@@ -7,8 +7,11 @@ export interface TransitionOptions {
   scope?: Element | Element[] | null;
   /** 1: the blade runs left to right; -1: right to left. */
   direction?: 1 | -1;
-  /** Elements that fly from where they were to where they are after the update. */
-  morph?: Iterable<Element> | null;
+  /**
+   * Elements that fly from where they were to where they are after the update; those it removes
+   * crumble. A function that returns them is read before and after: those it adds assemble.
+   */
+  morph?: Iterable<Element> | (() => Iterable<Element>) | null;
   /** false: no blade, only the elements fly. */
   cut?: boolean;
   /** The skin's sound to play. */
@@ -17,6 +20,8 @@ export interface TransitionOptions {
   style?: string | null;
   /** The name of a registered exit style for the removed elements of `morph` ('shatter', with dom-loom/shatter); they crumble by default. */
   exit?: string | null;
+  /** On a page stage: the page stays where it is scrolled (a change within the view). */
+  stay?: boolean;
 }
 
 export interface DiscardOptions {

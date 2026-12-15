@@ -104,7 +104,9 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         For a reorder or a move, pass the elements that move as <code>morph</code>, captured before the update, and
         <code>cut: false</code> for no blade. They fly from where they were to where they are after the update; those that
         are no longer shown crumble where they were. Keep each element's identity across the update (move the nodes, do
-        not rebuild them).
+        not rebuild them). When the update also adds elements, pass a function that returns the list,
+        <code>morph: () =&gt; list.children</code>: it is read before and after the update, and the new ones assemble block
+        by block.
       </p>
       <section class="example" id="reorder-example">
         <script type="text/html">
@@ -174,6 +176,12 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         <code>transition()</code> draws only the visible part of the view for the time of the cut: the stages inside are
         in the picture as they are, the <code>data-morph</code> elements visible in both views fly, the new view takes
         clicks during the cut, and the page gets its HTML back where the new view was shown.
+      </p>
+      <p>
+        The new view shows from its top. For a change within the view (a card that leaves, arrives or moves), add
+        <code>stay: true</code>: the page stays where it is scrolled, and only the elements on screen move, as in
+        <code>stage.transition(update, { morph: () =&gt; view.querySelectorAll('.card'), cut: false, stay: true })</code>.
+        <code>stage.discard(card)</code> does it for a removal.
       </p>
       <section class="example" id="page-example">
         <script type="text/html">
@@ -274,9 +282,10 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         <tbody>
           <tr><td><code>scope</code></td><td>An element or a list of them: only their region is cut.</td></tr>
           <tr><td><code>direction</code></td><td><code>1</code> (the default) runs the cut left to right, <code>-1</code> right to left.</td></tr>
-          <tr><td><code>morph</code></td><td>The elements that fly from where they were to where they are; with it, the rest of the stage's keys are ignored.</td></tr>
+          <tr><td><code>morph</code></td><td>The elements that fly from where they were to where they are, or a function that returns them, read before and after the update: those it adds assemble. With it, the rest of the stage's keys are ignored.</td></tr>
           <tr><td><code>cut</code></td><td><code>false</code> for no blade: only the elements of <code>morph</code> fly.</td></tr>
           <tr><td><code>style</code></td><td><code>'curl'</code> or <code>'melt'</code>, drawn in place of the blade.</td></tr>
           <tr><td><code>exit</code></td><td><code>'shatter'</code>: the elements of <code>morph</code> that the update removes break into shards instead of crumbling.</td></tr>
+          <tr><td><code>stay</code></td><td><code>true</code>: a page stage keeps the page where it is scrolled, for a change within the view.</td></tr>
         </tbody>
       </table>

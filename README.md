@@ -166,7 +166,7 @@ It works like `document.startViewTransition(update)`. The compositor keeps a pic
 
 `stage.transition(update, { scope: element, direction: -1 })` cuts only the region of `scope` (an element or a list of them, measured before and after the update), right to left.
 
-`stage.transition(update, { morph: elements, cut: false })` has no blade: the listed elements fly from where they were to where they are after `update` (a reorder, a move to another column), and those that are no longer shown crumble where they were.
+`stage.transition(update, { morph: elements, cut: false })` has no blade: the listed elements fly from where they were to where they are after `update` (a reorder, a move to another column), and those that are no longer shown crumble where they were. Pass a function that returns the list, `morph: () => list.children`, when `update` also adds elements: it is read before and after, and the new ones assemble block by block.
 
 `stage.transition(update, { style: 'curl' })` (`dom-loom/curl`) swaps the blade for a page turn: the old page peels away from one side, over the new one, which is live underneath. `scope` and `direction` work as for the blade (`direction: -1` peels from the right). `{ style: 'melt' }` (`dom-loom/melt`) drips the old page down and reveals the new one from the top. Without the entry the style is not registered and the blade is used.
 
@@ -188,7 +188,8 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 
 - At rest it is plain HTML: no canvas, no compositor, no skin, and no cost when the view changes with the user's input. The stages inside it work as usual (a stage can hold stages).
 - `transition()` moves the visible part of the view, from the stage's top (or the top of the screen) to the bottom of the viewport, into a canvas of that size, whatever the height of the view. The blade, `curl` or `melt` cut runs over it with the stages inside shown as they are, `data-morph` elements visible in both views fly (only `data-morph` is read in a page stage), and the new view takes clicks during the cut.
-- The new view shows from its top. The page scrolls to its top for a stage in the first screen (an app's main view), else to the stage's top, as far as the new view lets it, and nothing moves when the transition ends.
+- For a change within the view (a card removed, added or moved), `{ morph: () => view.querySelectorAll('.card'), cut: false, stay: true }` leaves the page where it is scrolled; only the elements on screen move. `discard(card)` does it for a removal.
+- Without `stay`, the new view shows from its top. The page scrolls to its top for a stage in the first screen (an app's main view), else to the stage's top, as far as the new view lets it, and nothing moves when the transition ends.
 - With reduced motion, without WebGPU, or with `static`, `update` runs at once.
 
 ### Attributes and API
@@ -206,7 +207,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | `fill` | The stage's parent sets its height (a stretched flex or grid item, a fixed height) and its content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content |
 | `loading="lazy"` | Keeps the HTML interactive and starts the GPU within 240 CSS pixels of the viewport once scrolling settles. Focus, a pointer press or switching to `eager` starts it immediately. The default is eager. |
 | `stage.ready` | Resolves with `'webgpu'` or `'dom'`. Reading it explicitly starts a lazy stage, as does supplying React's `onReady`. |
-| `stage.transition(update, {scope, direction, morph, cut, style, exit})` | See above; `style` is `'curl'` or `'melt'` (a cut drawn in place of the blade), `exit` is `'shatter'`. Resolves when the transition has ended |
+| `stage.transition(update, {scope, direction, morph, cut, style, exit, stay})` | See above; `morph` is a list of elements or a function that returns it; `stay` keeps a page stage's scroll; `style` is `'curl'` or `'melt'` (a cut drawn in place of the blade), `exit` is `'shatter'`. Resolves when the transition has ended |
 | `skin` | The skin that draws the stage (default `holo`) |
 | `stage.discard(el, update?, {exit})` | Removes an element with motion: it crumbles (`exit: 'shatter'` breaks it into shards), and what follows it flies into the space it leaves. A framework passes `update`, which removes it from its state |
 | `stage.reveal(el)` | Has an element that was just added assemble block by block |

@@ -433,6 +433,71 @@ async function run(path, browser, url) {
     await page.waitForTimeout(300);
   });
 
+  await check(`${path}: what a toast leaves behind is the page, and the toast under it shows in every frame`, async () => {
+    const box = await page.evaluate(async () => {
+      // A light page behind the toasts: what is not drawn must let it through.
+      const back = document.createElement('div');
+      back.id = 'back';
+      back.style.cssText = 'position: fixed; inset: 0; background: #fff; z-index: 2147482000;';
+      document.body.append(back);
+      // Higher than the bottom: after a resize the screencast leaves out the last rows.
+      document.body.style.setProperty('--loom-toasts-bottom', '200px');
+      const list = document.querySelector('[toasts=viewport]');
+      for (const id of ['older', 'newer']) {
+        const li = document.createElement('li');
+        li.id = id;
+        li.dataset.timeout = '60s';
+        li.textContent = id;
+        list.append(li);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return ['#older', '#newer'].map((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y) + 6, width: 60, height: Math.round(r.height) - 12 };
+      });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const shots = [];
+    cdp.on('Page.screencastFrame', (f) => {
+      shots.push(f.data);
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => document.querySelector('#dock').discard(document.querySelector('#older')));
+    await page.waitForTimeout(500);
+    await cdp.send('Page.stopScreencast');
+    await cdp.detach();
+    // The mean brightness of both places, frame by frame.
+    const light = await page.evaluate(async ([shots, box]) => {
+      const out = [];
+      for (const b64 of shots) {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        out.push(box.map((b) => {
+          const c = new OffscreenCanvas(b.width, b.height);
+          c.getContext('2d').drawImage(bitmap, -b.x, -b.y);
+          const d = c.getContext('2d').getImageData(0, 0, b.width, b.height).data;
+          return Math.round(d.reduce((sum, v, i) => sum + (i % 4 < 3 ? v : 0), 0) / (d.length / 4 * 3));
+        }));
+      }
+      return out;
+    }, [shots, box]);
+    const line = light.map((l) => l.join('/')).join(' ');
+    assert.ok(light.length > 10, `frames: ${light.length}`);
+    assert.equal(light.at(-1)[0], 255, `the page shows where the older one was (${line})`);
+    const older = light.map((l) => l[0]);
+    const darkest = older.lastIndexOf(Math.min(...older));
+    assert.ok(older[0] - older[darkest] < 12, `it fades into the page, not into black (${line})`);
+    const newer = light.map((l) => l[1]);
+    assert.ok(Math.max(...newer) - Math.min(...newer) < 25, `the newer one is always there (${line})`);
+    await page.evaluate(() => {
+      document.querySelector('#newer').remove();
+      document.querySelector('#back').remove();
+      document.body.style.removeProperty('--loom-toasts-bottom');
+    });
+    await page.waitForTimeout(300);
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

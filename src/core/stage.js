@@ -540,6 +540,10 @@ export class LoomStage extends ElementBase {
    * - direction: 1 (the blade runs left to right) or -1.
    * - morph: a list of elements that fly from where they were to where they are
    *   (a reorder, a move); with it, the names of the rest of the stage are ignored.
+   *   Those the update removes crumble, those it adds assemble block by block. A
+   *   function that returns the list is read before and after the update.
+   * - stay: on a page stage, the page stays where it is scrolled (a change within the
+   *   view). Without it the new view shows from its top.
    * - cut: false to have no blade: only the elements fly.
    * - style: the name of a registered primitive with a `cut` capability, drawn in place
    *   of the blade (an unknown name keeps the blade).
@@ -561,13 +565,14 @@ export class LoomStage extends ElementBase {
       return;
     }
     const scopes = scope ? [scope].flat().filter(Boolean) : null;
-    const movers = morph ? [...morph] : null;
-    const measure = () => (movers ? this.#measured(movers) : scopes ? new Map() : this.#keyed());
+    const listed = () => [...(typeof morph === 'function' ? morph() : morph)];
+    const movers = morph ? listed() : null;
+    const measure = () => (movers ? this.#measured(typeof morph === 'function' ? listed() : movers) : scopes ? new Map() : this.#keyed());
     const before = measure();
     const scopeBefore = scopes ? this.#rectsOf(scopes) : [];
     const cutStyle = style ? primitives.all().find((d) => d.name === style && d.cut) : null;
     const transition = {
-      start: NaN, pending: true, ghosted: false, pairs: [], exits: [], movers, resolve: null, cut: cut !== false,
+      start: NaN, pending: true, ghosted: false, pairs: [], exits: [], arrives: false, movers, resolve: null, cut: cut !== false,
       exit: exit ? primitives.all().find((d) => d.exit?.name === exit) ?? null : null, exitFx: [],
       scope: null, direction: direction < 0 ? -1 : 1,
       style: cutStyle?.kind ?? 0,
@@ -593,14 +598,32 @@ export class LoomStage extends ElementBase {
       // picture is in flight.
       const after = measure();
       const most = movers ? MAX_MOVERS : MAX_KEYED;
+      // A page stage draws a window of the view: what stays outside it does not count, and an
+      // element cut by its edge in one picture flies with the other one.
+      const view = this.page ? [this.#source.clientWidth, this.#source.clientHeight] : null;
+      const shows = (rect) => !view || (rect[1] + rect[3] > 0 && rect[1] < view[1] && rect[0] + rect[2] > 0 && rect[0] < view[0]);
+      const whole = (rect) => !view || (rect[1] >= -1 && rect[1] + rect[3] <= view[1] + 1);
       for (const [key, a] of before) {
         const b = after.get(key);
-        if (b && transition.pairs.length < most) transition.pairs.push({ a: a.rect, b: b.rect, el: b.el });
-        else if (!b && movers) {
+        if (!shows(a.rect) && (!b || !shows(b.rect))) continue;
+        if (b && transition.pairs.length < most) {
+          // A listed element that stays where it is does not change picture: it is drawn still,
+          // and it takes the clicks even before the new picture is there.
+          const still = movers && a.rect.every((side, i) => Math.abs(side - b.rect[i]) < 1);
+          const picture = still ? 0.998 : whole(a.rect) === whole(b.rect) ? null : whole(b.rect) ? 0.998 : 0;
+          transition.pairs.push({ a: a.rect, b: b.rect, el: b.el, picture });
+        } else if (!b && movers) {
           transition.exits.push(a.rect);
           // An exit with its own picture breaks from where the pointer pressed, if it did just now.
           const press = this.#press && performance.now() - this.#press.at < 3000 ? this.#press.point : null;
           transition.exitFx.push({ seed: (Math.random() * 65536) | 0, origin: press });
+        }
+      }
+      if (movers) {
+        for (const [key, b] of after) {
+          if (before.has(key) || !shows(b.rect)) continue;
+          transition.arrives = true;
+          this.#arrivals.push({ el: b.el, start: NaN });
         }
       }
       this.play(sound ?? (!transition.cut ? 'shuffle' : scopes ? 'swipe' : 'whoosh'));
@@ -618,12 +641,15 @@ export class LoomStage extends ElementBase {
    * Removes an element with motion (named discard, not remove: an element's own
    * remove() takes the stage itself out): it crumbles where it was, and what comes
    * after it flies into the space it leaves. Resolves once it is gone. A framework that
-   * owns the element passes its own `update` (which removes it from its state).
+   * owns the element passes its own `update` (which removes it from its state). On a
+   * page stage the page stays where it is scrolled.
    * `exit` names another way out ('shatter': it breaks into shards).
    */
   async discard(el, update = () => el.remove(), { exit = null } = {}) {
     if (!el?.isConnected) return;
-    if (!this.#canPresent() || !this.visible(el)) {
+    // A page stage at rest has no compositor: the transition starts it, for the visible part.
+    const page = this.page && !this.#paging;
+    if ((!page && !this.#canPresent()) || !this.visible(el)) {
       await this.#withoutVisual(update);
       return;
     }
@@ -634,7 +660,7 @@ export class LoomStage extends ElementBase {
     }
     const release = holdToasts(el.parentElement);
     try {
-      await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit });
+      await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit, stay: page });
     } finally {
       release();
     }
@@ -866,8 +892,20 @@ export class LoomStage extends ElementBase {
     // The frame being drawn still has the old size. Until one of the new size is drawn,
     // the old picture keeps its scale, pinned to the top (base.css): cut when the stage
     // shrinks, short when it grows, never squashed.
-    canvas.style.objectFit = height < parseFloat(canvas.style.height) ? 'cover' : 'contain';
+    const shrinks = height < parseFloat(canvas.style.height);
+    canvas.style.objectFit = shrinks ? 'cover' : 'contain';
+    canvas.style.objectPosition = shrinks && this.#onBottom() ? 'bottom' : '';
     canvas.style.height = h;
+  }
+
+  /** A page's toasts stand on the bottom of the viewport: when they get shorter, it is from the top. */
+  #onBottom() {
+    return !!this.#source?.querySelector('[toasts=viewport]');
+  }
+
+  /** @internal Where the top of a picture `height` px tall is drawn in a canvas `box` px tall. */
+  _pictureTop(box, height) {
+    return height > box + 0.5 && this.#onBottom() ? box - height : 0;
   }
 
   /**
@@ -1215,7 +1253,7 @@ export class LoomStage extends ElementBase {
         const e = now - t.start;
         // Without a cut the whole new page is there at once; only the elements fly.
         u[U.wipeFront] = t.cut ? easeInOutCubic(clamp01(e / t.ms)) * (1 + t.band) : 1 + t.band;
-        let end = t.cut ? t.ms : 0;
+        let end = Math.max(t.cut ? t.ms : 0, t.arrives ? ARRIVE_MS : 0);
         t.exits.forEach((rect, i) => {
           if (t.exit) {
             // An exit of its own (core/primitives.js: `exit`): the shards of the old picture.
@@ -1229,7 +1267,7 @@ export class LoomStage extends ElementBase {
           if (k < 1) scene.push(GHOST, rect, ZERO4, ZERO4, 0, Math.sqrt(k), 1);
           end = Math.max(end, EXIT_MS);
         });
-        t.pairs.forEach(({ a, b, el }, i) => {
+        t.pairs.forEach(({ a, b, el, picture }, i) => {
           const delay = t.cut ? 40 + i * 35 : 20 + Math.min(i, 14) * 24;
           const r = flight(a, b, i, e - delay);
           // The streak: where the element was ~90 ms ago, as a vector toward it.
@@ -1241,7 +1279,7 @@ export class LoomStage extends ElementBase {
             vx *= 160 / speed;
             vy *= 160 / speed;
           }
-          const dissolve = clamp01((e - delay - 140) / 480);
+          const dissolve = picture ?? clamp01((e - delay - 140) / 480);
           // The trail looks back along the motion: from a point behind, ahead is the element.
           scene.push(MORPH, r, a, b, dissolve, vx, vy);
           if (el) this.#flights.push({ el, to: b, now: r });
@@ -1285,6 +1323,8 @@ export class LoomStage extends ElementBase {
     }
     this.#arrivals = this.#arrivals.filter((a) => a.el.isConnected);
     for (const a of this.#arrivals) {
+      // Added by a transition: it assembles once the new picture is there.
+      if (this.#transition?.pending && Number.isNaN(a.start)) continue;
       active = true;
       if (Number.isNaN(a.start)) a.start = now;
       const k = clamp01((now - a.start) / ARRIVE_MS);
@@ -1360,6 +1400,10 @@ export class LoomStage extends ElementBase {
     this.#contentSync = [];
     if (!navigator.gpu || this.hasAttribute('static')) return;
     const connection = this.#listeners.signal;
+    this.listen('pointerdown', (e) => this.#pressing.add(e.pointerId), { capture: true });
+    const released = (e) => this.#pressing.delete(e.pointerId);
+    this.listenGlobal('pointerup', released, { capture: true });
+    this.listenGlobal('pointercancel', released, { capture: true });
     (globalThis.requestIdleCallback ?? setTimeout)(() => {
       if (connection.aborted) return;
       loadRuntime()
@@ -1396,11 +1440,14 @@ export class LoomStage extends ElementBase {
       this.#pageInner = true;
       await this.transition(async () => {
         await update?.();
-        this.#placeNewView();
+        if (options.stay) this.#placeSameView();
+        else this.#placeNewView();
       }, options);
     } catch (error) {
       this.dispatchEvent(new CustomEvent('loom-fallback', { bubbles: true, detail: { error } }));
     } finally {
+      // The view goes back to the page: not under a press, which would lose its click.
+      if (active) await this.#released();
       if (active) this.#deactivatePage();
       this.#paging = false;
     }
@@ -1411,6 +1458,7 @@ export class LoomStage extends ElementBase {
     const runtime = await loadRuntime();
     await document.fonts?.ready;
     await warmCompositor(await sharedDevice(), navigator.gpu.getPreferredCanvasFormat());
+    await this.#released();
     if (generation !== this.#generation || !this.isConnected) return false;
     // Measured after the awaits: the page may have scrolled. The window runs from the top of
     // the stage's visible part to the bottom of the viewport: the new view may be taller.
@@ -1459,8 +1507,11 @@ export class LoomStage extends ElementBase {
     Object.assign(canvas.style, {
       position: 'fixed', left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${height}px`, margin: '0',
     });
-    // The content becomes a window of the visible part, scrolled to where the page is.
-    Object.assign(source.style, { width: `${box.width}px`, height: `${height}px`, overflow: 'hidden' });
+    // The content becomes a window of the visible part, scrolled to where the page is (with
+    // room under a view that ends above the bottom of the screen).
+    Object.assign(source.style, {
+      width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
+    });
     source.setAttribute('drawable', '');
     this.insertBefore(canvas, source);
     canvas.setAttribute('content', 'drawable');
@@ -1491,7 +1542,7 @@ export class LoomStage extends ElementBase {
   #placeNewView() {
     const source = this.#source;
     const windowTop = parseFloat(this.#canvas.style.top);
-    source.style.paddingTop = '0px';
+    source.style.paddingTop = source.style.paddingBottom = '0px';
     source.scrollTop = 0;
     const stageDocTop = this.getBoundingClientRect().top + scrollY;
     const docHeight = document.documentElement.scrollHeight - this.offsetHeight + source.scrollHeight;
@@ -1500,6 +1551,27 @@ export class LoomStage extends ElementBase {
     window.scrollTo(0, target);
     // Below the top of the visible part: the window shows the page (transparent) above it.
     source.style.paddingTop = `${Math.max(0, stageDocTop - target - windowTop)}px`;
+  }
+
+  /**
+   * After a change within a page stage's view: the page takes the view's new height at once
+   * and stays where it is scrolled (or at its new end, when it got too short for that), and
+   * the canvas shows what the page will show there.
+   */
+  #placeSameView() {
+    const source = this.#source;
+    const windowTop = parseFloat(this.#canvas.style.top);
+    const { height } = source.style;
+    const windowHeight = parseFloat(height);
+    Object.assign(source.style, { paddingTop: '0px', paddingBottom: '0px', height: 'auto' });
+    this.style.height = `${source.offsetHeight}px`;
+    source.style.height = height;
+    const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    if (scrollY > end) window.scrollTo(scrollX, end);
+    const box = this.getBoundingClientRect();
+    source.style.paddingTop = `${Math.max(0, box.top - windowTop)}px`;
+    source.style.paddingBottom = `${Math.max(0, windowTop + windowHeight - box.bottom)}px`;
+    source.scrollTop = Math.max(0, windowTop - box.top);
   }
 
   /** Gives a page stage's view back to the page, where it was last shown. */
@@ -1516,9 +1588,10 @@ export class LoomStage extends ElementBase {
     this.#host = null;
     this.#compositor = null;
     this.#finishVisual();
+    this.#arrivals = [];
     this.#canvas = null;
     source.removeAttribute('drawable');
-    Object.assign(source.style, { width: '', height: '', overflow: '', paddingTop: '' });
+    Object.assign(source.style, { width: '', height: '', overflow: '', paddingTop: '', paddingBottom: '' });
     moveSource(this, source, canvas);
     canvas.remove();
     this.style.height = restore.height;
@@ -1526,6 +1599,21 @@ export class LoomStage extends ElementBase {
     for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
     this.dataset.renderer = 'dom';
     delete this.dataset.mode;
+  }
+
+  /** Waits for the presses under way on the stage to end, and their clicks to land. */
+  async #released() {
+    while (this.#pressing.size) {
+      await new Promise((resolve) => {
+        const end = () => {
+          removeEventListener('pointerup', end, true);
+          removeEventListener('pointercancel', end, true);
+          setTimeout(resolve);
+        };
+        addEventListener('pointerup', end, true);
+        addEventListener('pointercancel', end, true);
+      });
+    }
   }
 
   async #enhance(generation) {
@@ -1539,17 +1627,7 @@ export class LoomStage extends ElementBase {
       await warmCompositor(await sharedDevice(), navigator.gpu.getPreferredCanvasFormat());
       // A press under way ends first (and its click lands): moved between its down and its
       // up, its element would get no click.
-      while (this.#pressing.size) {
-        await new Promise((resolve) => {
-          const end = () => {
-            removeEventListener('pointerup', end, true);
-            removeEventListener('pointercancel', end, true);
-            setTimeout(resolve);
-          };
-          addEventListener('pointerup', end, true);
-          addEventListener('pointercancel', end, true);
-        });
-      }
+      await this.#released();
       if (generation !== this.#generation || !this.isConnected) return 'dom';
 
       const source = this.#source;

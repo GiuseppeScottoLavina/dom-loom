@@ -20,7 +20,7 @@ struct Uniforms {
   present: vec4f, // the kinds in the scene, as a bit mask, 16 bits a slot: kinds 0..15 in x, .. 48..63 in w
   alpha: vec4f,   // 1: a transparent canvas; the output is premultiplied
   field: vec4f,   // displacement field: cols, rows, active
-  source: vec4f,  // css w, h of the live picture
+  source: vec4f,  // css w, h of the live picture, and its top (see sampleSrc)
 }
 struct Item { h: vec4f, r: vec4f, p: vec4f, q: vec4f }
 
@@ -102,7 +102,10 @@ fn overBg(c: vec4f) -> vec3f {
 // On a transparent canvas a pixel is as opaque as the pictures it shows: the live page, the
 // old one (a transition, a ghost), or both. Each sample records its alpha here.
 var<private> shownAlpha: f32 = 0.0;
-fn sampleSrc(p: vec2f) -> vec3f {
+// source.z: where its top is drawn. Not 0 only for a page's toasts that lost one: they stand on
+// the bottom of the viewport, so the older, taller picture stays at the bottom.
+fn sampleSrc(at: vec2f) -> vec3f {
+  let p = vec2f(at.x, at.y - u.source.z);
   if (p.x > u.source.x + 0.5 || p.y > u.source.y + 0.5) { return overBg(vec4f(0.0)); }
   let c = textureSampleLevel(src, samp, p / u.source.xy, 0.0);
   shownAlpha = max(shownAlpha, c.a);
@@ -141,6 +144,7 @@ fn livePicture(p: vec2f) -> vec3f {
 fn liveAlpha(p: vec2f) -> f32 {
   var q = p;
   if (present(SPATIAL, SPATIAL_HI)) { q = p + offsetAt(p); }
+  q.y -= u.source.z;
   if (q.x < -0.5 || q.y < -0.5 || q.x > u.source.x + 0.5 || q.y > u.source.y + 0.5) { return 0.0; }
   return textureSampleLevel(src, samp, clamp(q, vec2f(0.0), u.source.xy) / u.source.xy, 0.0).a;
 }
@@ -206,7 +210,11 @@ fn morphTrail(p: vec2f) -> vec4f {
     let it = items[i];
     if (u32(it.h.x + 0.5) != 4u) { continue; }
     let v = it.h.zw;
-    if (length(v) < 3.0) { continue; }
+    let speed = length(v);
+    if (speed < 3.0) { continue; }
+    // It comes and goes with the speed: at landing the element slows down and overshoots, and
+    // a streak that is there or not would blink.
+    let strength = smoothstep(3.0, 30.0, speed);
     // All samples p + v*f lie on the segment f ∈ [0, 1]. Keep one CSS pixel
     // of slack at the edges for floating-point rounding.
     let lo = it.r.xy - max(v, vec2f(0.0)) - 1.0;
@@ -220,7 +228,7 @@ fn morphTrail(p: vec2f) -> vec4f {
       if (!insideR(q, it.r)) { continue; }
       let uv = (q - it.r.xy) / it.r.zw;
       let c = mix(sampleGhost(it.p.xy + uv * it.p.zw), sampleSrc(it.q.xy + uv * it.q.zw), it.h.y);
-      let w = 1.0 - f * 0.85;
+      let w = (1.0 - f * 0.85) * strength;
       acc += c * w;
       weight += w;
     }
@@ -245,11 +253,22 @@ fn inMorphDest(p: vec2f, ghostSide: bool) -> bool {
 fn composeTransition(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
   var c = composeCut(p, light);
   // Elements that left: their old picture crumbles over the page (under the flights).
+  // On a transparent canvas what fades lets the page through: its alpha fades with it.
+  let under = shownAlpha;
   if (!inMorphNow(p)) {
+    shownAlpha = 0.0;
     let g = ghostPicture(p);
-    if (g.w >= 0.0) { c = mix(c, g.rgb, g.w); }
+    if (g.w >= 0.0) {
+      c = mix(c, g.rgb, g.w);
+      shownAlpha = mix(under, shownAlpha, g.w);
+    } else {
+      shownAlpha = under;
+    }
   }
+  let below = shownAlpha;
+  shownAlpha = 0.0;
   let trail = morphTrail(p);
+  shownAlpha = mix(below, shownAlpha, trail.w);
   if (trail.w > 0.0) {
     c = mix(c, trail.rgb * 0.8 + u.holo.rgb * 0.18, trail.w);
   }
@@ -437,7 +456,10 @@ ${chain(views, (d) => d.view.wgsl)}
       if (g.w >= 1.0) {
         base = g.rgb;
       } else if (g.w >= 0.0) {
+        let left = shownAlpha;
+        shownAlpha = 0.0;
         base = mix(livePicture(p), g.rgb, g.w);
+        shownAlpha = mix(shownAlpha, left, g.w);
       } else {
         base = livePicture(p);
       }

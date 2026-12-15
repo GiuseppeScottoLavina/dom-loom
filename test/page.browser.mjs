@@ -182,6 +182,155 @@ async function run(path, browser, url) {
     assert.ok(end.title > 200, `the title landed in its place (${end.title})`);
   });
 
+  // The book of cards, scrolled so that card 4 is at the top of the window, and what the page
+  // shows while it changes: every frame, where the cards are placed and drawn.
+  const book = async (count, top) => {
+    await page.evaluate(([count, top]) => {
+      document.querySelector('#view .loom-source').firstElementChild.replaceWith(window.book(count));
+      scrollTo(0, document.querySelector(top).getBoundingClientRect().top + scrollY - 20);
+    }, [count, top]);
+    await page.waitForTimeout(200);
+  };
+  const watch = () => page.evaluate(() => {
+    const view = document.querySelector('#view');
+    window.__frames = [];
+    window.__done = false;
+    const frame = () => {
+      if (window.__done) return;
+      const canvas = view.querySelector(':scope > canvas');
+      if (canvas && view.dataset.renderer === 'webgpu') {
+        const s = view.querySelector('.loom-source').getBoundingClientRect();
+        window.__frames.push(Object.fromEntries([...view.querySelectorAll('.card')].map((card) => {
+          const placed = card.getBoundingClientRect();
+          const drawn = view.rectOf(card);
+          return [card.id, { placed: placed.top, drawn: drawn[1] + s.top }];
+        })));
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  const ended = () => page.waitForFunction(() => window.__done, null, { timeout: 8000 });
+  const tops = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.card')].map((c) => [c.id, c.getBoundingClientRect().top])));
+
+  await check(`${path}: a card discarded from a scrolled view leaves the page where it is, and only the cards after it fly`, async () => {
+    await book(12, '#card-4');
+    const before = { scrollY: await page.evaluate(() => scrollY), tops: await tops() };
+    await watch();
+    await page.evaluate(() => {
+      document.querySelector('#view').discard(document.querySelector('#card-5')).then(() => (window.__done = true));
+    });
+    await ended();
+    const frames = (await page.evaluate(() => window.__frames)).filter((f) => !f['card-5']);
+    assert.ok(frames.length > 10, `the canvas drew it (${frames.length} frames)`);
+    for (const f of frames) {
+      assert.ok(Math.abs(f['card-4'].drawn - before.tops['card-4']) < 1, `the card above does not move (${f['card-4'].drawn})`);
+      assert.ok(Math.abs(f['card-6'].placed - before.tops['card-5']) < 1, `the next one has the place of the one that left (${f['card-6'].placed})`);
+    }
+    assert.ok(frames.some((f) => Math.abs(f['card-6'].drawn - f['card-6'].placed) > 40), 'and flies there');
+    const after = { scrollY: await page.evaluate(() => scrollY), tops: await tops(), canvas: await page.evaluate(() => !!document.querySelector('#view > canvas')) };
+    assert.equal(after.scrollY, before.scrollY, 'the page has not scrolled');
+    assert.equal(after.canvas, false);
+    assert.ok(Math.abs(after.tops['card-4'] - before.tops['card-4']) < 1);
+  });
+
+  await check(`${path}: a card an update adds assembles, with the page where it is (morph as a function, stay)`, async () => {
+    await book(12, '#card-4');
+    const before = { scrollY: await page.evaluate(() => scrollY), tops: await tops() };
+    const cdp = await page.context().newCDPSession(page);
+    const shots = [];
+    cdp.on('Page.screencastFrame', (f) => {
+      shots.push(f.data);
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await watch();
+    await page.evaluate(() => {
+      const view = document.querySelector('#view');
+      view.transition(() => document.querySelector('#card-4').after(window.card('new')), {
+        morph: () => view.querySelectorAll('.card'), cut: false, stay: true,
+      }).then(() => (window.__done = true));
+    });
+    await ended();
+    await page.waitForTimeout(300);
+    await cdp.send('Page.stopScreencast');
+    await cdp.detach();
+    assert.equal(await page.evaluate(() => scrollY), before.scrollY);
+    const frames = (await page.evaluate(() => window.__frames)).filter((f) => f['card-new']);
+    assert.ok(frames.length > 20, `it takes its time to assemble (${frames.length} frames)`);
+    for (const f of frames) assert.ok(Math.abs(f['card-new'].placed - before.tops['card-5']) < 1, 'in its place');
+    // On screen: some frames show the new card neither absent nor whole.
+    const coverage = await page.evaluate(async ([shots, y]) => {
+      const out = [];
+      for (const b64 of shots) {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const c = new OffscreenCanvas(200, 100);
+        c.getContext('2d').drawImage(bitmap, -600, -(y + 25));
+        const d = c.getContext('2d').getImageData(0, 0, 200, 100).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x24) + Math.abs(d[i + 1] - 0x40) + Math.abs(d[i + 2] - 0x7a) < 12) n++;
+        out.push(n / (d.length / 4));
+      }
+      return out;
+    }, [shots, before.tops['card-5']]);
+    assert.ok(coverage.some((c) => c > 0.1 && c < 0.9), `half assembled in some frames (${coverage.map((c) => c.toFixed(2)).join(' ')})`);
+    assert.ok(coverage.at(-1) > 0.99, 'whole at the end');
+  });
+
+  await check(`${path}: a view that gets too short for its scroll ends at its new bottom, without a step when the HTML comes back`, async () => {
+    await book(12, '#card-4');
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    await watch();
+    await page.evaluate(() => {
+      document.querySelector('#view').discard(document.querySelector('#card-10')).then(() => (window.__done = true));
+    });
+    await ended();
+    const last = (await page.evaluate(() => window.__frames)).at(-1);
+    const after = await tops();
+    assert.ok(Math.abs(last['card-11'].drawn - after['card-11']) < 2, `drawn at ${last['card-11'].drawn}, then at ${after['card-11']}`);
+    assert.equal(await page.evaluate(() => Math.abs(document.documentElement.scrollHeight - innerHeight - scrollY) < 1), true, 'at the end of the page');
+  });
+
+  await check(`${path}: a card in flight takes the click where it is drawn, and a press held past the end keeps its click`, async () => {
+    await book(12, '#card-4');
+    // Measured at rest: with the pointer over a card in flight, the stage places the content so
+    // that the browser hits what is drawn there, and every rect reads moved by as much.
+    const still = await page.evaluate(() => {
+      const r = document.querySelector('#card-4 button').getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    await watch();
+    await page.evaluate(() => {
+      document.querySelector('#view').discard(document.querySelector('#card-5')).then(() => (window.__done = true));
+    });
+    // The button of card 7 on its way: the drawn card is far from its place.
+    const at = await (await page.waitForFunction(() => {
+      const view = document.querySelector('#view');
+      const card = document.querySelector('#card-7');
+      if (document.querySelector('#card-5') || view.dataset.renderer !== 'webgpu') return false;
+      const s = view.querySelector('.loom-source').getBoundingClientRect();
+      const [x, y] = view.rectOf(card);
+      const c = card.getBoundingClientRect();
+      const b = card.querySelector('button').getBoundingClientRect();
+      const off = y + s.top - c.top;
+      if (off < 4 || off > 60) return false;
+      return [x + s.left + b.x - c.x + b.width / 2, y + s.top + b.y - c.y + b.height / 2];
+    }, null, { timeout: 4000, polling: 'raf' })).jsonValue();
+    await page.mouse.click(at[0], at[1]);
+    assert.equal(await page.evaluate(() => document.querySelector('#card-7 button').dataset.n), '1', 'the click reached the flying card');
+    // Pressed on a card that stays, before the end, and released long after it.
+    await page.mouse.move(...still);
+    await page.mouse.down();
+    assert.equal(await page.evaluate(() => window.__done), false, 'pressed before the end');
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => !!document.querySelector('#view > canvas')), true, 'the view waits for the release');
+    await page.mouse.up();
+    await ended();
+    assert.equal(await page.evaluate(() => document.querySelector('#card-4 button').dataset.n), '1', 'the click is not lost');
+    assert.equal(await page.evaluate(() => !!document.querySelector('#view > canvas')), false);
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

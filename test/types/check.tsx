@@ -32,6 +32,7 @@ if (stage) {
   const name: string | undefined = stage.skin?.name;
   void name;
   void stage.discard(document.body, undefined, { exit: 'shatter' });
+  void stage.transition(() => {}, { morph: () => document.querySelectorAll('li'), cut: false, stay: true });
 }
 void Pill;
 void NotInCore;

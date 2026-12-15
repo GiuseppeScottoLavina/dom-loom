@@ -353,6 +353,7 @@ export function createCompositor(runtime, stage) {
           uniforms.set(scene.uniforms.subarray(8), 8);
           uniforms[U.source] = frame.cssWidth;
           uniforms[U.source + 1] = heightOf(frame);
+          uniforms[U.source + 2] = stage._pictureTop(frame.cssHeight, uniforms[U.source + 1]);
           // The mask is two 32-bit words: a float holds 24 bits exactly, so it goes 16 bits at a time.
           uniforms[U.present] = scene.mask & 0xffff;
           uniforms[U.present + 1] = scene.mask >>> 16;
