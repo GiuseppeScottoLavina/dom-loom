@@ -2,6 +2,15 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.1 - 2026-12-15
+
+### Fixed
+
+- While one of the page's toasts (`toasts="viewport"`) leaves, the ones under it stay where they are and take clicks. The list got shorter from the top at once, and the toast that crumbled was drawn over the one that stayed: for half a second its button (an "Undo") could not be pressed.
+- The list of a combobox or a select that opens under a still pointer takes the first click. That click took the focus from the field, which closed the list and lost the choice.
+
+0.4.0 was tagged but not published to npm: this release carries its changes.
+
 ## 0.4.0 - 2026-12-15
 
 ### Added
