@@ -1,6 +1,6 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
-import { fitsUnder, floatList, floatOf, insideList, revealOption } from './float.js';
+import { fitsUnder, floatList, floatOf, insideList, listenPicks, revealOption } from './float.js';
 import { hideOverlay, showOverlay } from './overlays.js';
 
 let comboIds = 0;
@@ -23,7 +23,6 @@ export class Combos {
     this.active = null; // the open combo
     this.marker = { el: null, rect: new RectSpring({ stiffness: 700, damping: 34, epsilon: 0.05 }), alpha: new Spring(0, { stiffness: 300, damping: 30, epsilon: 0.003 }) };
     painters.set(stage, this);
-    const root = stage.source;
     const comboOf = (el) => this.combos.get(el);
     stage.listen('input', (e) => {
       const c = comboOf(e.target);
@@ -52,13 +51,8 @@ export class Combos {
         this.close(c);
       }
     });
-    // Picking with the pointer must not take the focus from the field.
-    stage.listen('pointerdown', (e) => {
-      if (e.target.closest?.('.loom-listbox') && root.contains(e.target)) e.preventDefault();
-    });
-    stage.listen('click', (e) => {
-      const option = e.target.closest?.('.loom-listbox [role=option]');
-      const c = option && [...this.combos.values()].find((x) => x.list.contains(option));
+    listenPicks(stage, '.loom-listbox', (option) => {
+      const c = [...this.combos.values()].find((x) => x.list.contains(option));
       if (c) this.pick(c, option);
     });
     stage.listen('pointerover', (e) => {

@@ -85,3 +85,38 @@ export function insideList(stage, list, rect) {
   const y1 = Math.min(rect[1] + rect[3], ly + list.clientTop + list.clientHeight);
   return x1 - x0 < 1 || y1 - y0 < 1 ? null : [x0, y0, x1 - x0, y1 - y0];
 }
+
+/** How far a pointer may travel between its press and its release and still pick the option it pressed. */
+const PICK_SLOP = 10;
+
+/** The presses that a stage holding the list prevented, for the focus: the stage around it still counts them. */
+const keptFocus = new WeakSet();
+
+/**
+ * Calls `pick(option)` for a click on an option of a stage's lists (`selector` matches the
+ * lists), and keeps the focus on the field meanwhile. A press on an option that is released
+ * in place picks it also when the list moved under the pointer in between (its popover
+ * follows a field that a layout change moves): the browser then sends the click to the list.
+ */
+export function listenPicks(stage, selector, pick) {
+  const optionOf = (e) => e.target.closest?.(`${selector} [role=option]`);
+  let press = null;
+  stage.listen('pointerdown', (e) => {
+    press = null;
+    // A press that is already prevented was sent elsewhere by an effect.
+    const here = !e.defaultPrevented || keptFocus.has(e);
+    const option = here && e.isPrimary && e.button === 0 && optionOf(e);
+    if (option) press = { option, x: e.clientX, y: e.clientY };
+    if (!e.target.closest?.(selector) || !stage.source.contains(e.target)) return;
+    if (here) keptFocus.add(e);
+    e.preventDefault();
+  });
+  stage.listen('pointercancel', () => (press = null));
+  stage.listen('click', (e) => {
+    const held = press;
+    press = null;
+    const option = optionOf(e);
+    if (option) pick(option);
+    else if (held?.option.isConnected && e.detail > 0 && Math.hypot(e.clientX - held.x, e.clientY - held.y) <= PICK_SLOP) pick(held.option);
+  });
+}

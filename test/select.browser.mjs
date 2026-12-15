@@ -204,6 +204,57 @@ async function run(path, browser, url) {
     assert.equal(await page.evaluate(() => document.querySelector('#map').getAttribute('aria-expanded')), 'false');
   });
 
+  await check(`${path}: an option pressed and released in place is picked also when its list moves in between`, async () => {
+    const optionAt = (index) => page.evaluate(([s, i]) => {
+      const r = document.querySelector(s).querySelectorAll('.loom-listbox:not([hidden]) [role=option]')[i].getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2, r.height];
+    }, [float, index]);
+    const shift = (px) => page.evaluate(([s, y]) => (document.querySelector(s).style.translate = y ? `0 ${y}px` : ''), [float, px]);
+    const shut = () => page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+    const openMap = async () => {
+      await page.fill('#map', '');
+      await page.click('#map');
+      await page.keyboard.type('a');
+      await page.waitForFunction((s) => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      await page.waitForTimeout(700);
+    };
+    const clicks = () => page.evaluate(() => (window.__clicked ??= (addEventListener('click', (e) => window.__clicked.push(Boolean(e.target.closest('[role=option]'))), true), [])).splice(0));
+
+    await openMap();
+    await clicks();
+    let [x, y, height] = await optionAt(1);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await shift(height);
+    await page.mouse.up();
+    assert.deepEqual(await clicks(), [false], 'the click itself misses the option');
+    assert.equal(await page.evaluate(() => document.querySelector('#map').value), 'Glacier', 'the combobox takes the pressed option');
+    await shut();
+    await shift(0);
+
+    // A pointer that leaves the option before its release picks nothing.
+    await openMap();
+    [x, y, height] = await optionAt(0);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + height);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => document.querySelector('#map').value), 'a', 'released on another option');
+    await page.keyboard.press('Escape');
+    await shut();
+
+    await page.evaluate(() => (document.querySelector('#sort').selectedIndex = 0));
+    await openSort(page);
+    [x, y, height] = await optionAt(2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await shift(height);
+    await page.mouse.up();
+    assert.equal(await page.evaluate(() => document.querySelector('#sort').value), 'name', 'the select takes the pressed option');
+    await shut();
+    await shift(0);
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

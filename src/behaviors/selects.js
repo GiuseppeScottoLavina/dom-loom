@@ -1,6 +1,6 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
-import { fitsUnder, floatList, floatOf, insideList, revealOption, roomUnder } from './float.js';
+import { fitsUnder, floatList, floatOf, insideList, listenPicks, revealOption, roomUnder } from './float.js';
 import { hideOverlay, showOverlay } from './overlays.js';
 
 let selectIds = 0;
@@ -28,7 +28,6 @@ export class Selects {
     this.active = null;
     this.marker = { el: null, rect: new RectSpring({ stiffness: 700, damping: 34, epsilon: 0.05 }), alpha: new Spring(0, { stiffness: 300, damping: 30, epsilon: 0.003 }) };
     painters.set(stage, this);
-    const root = stage.source;
     const own = (el) => this.lists.get(el);
     // A list in the popover is outside the stage's content, but its events bubble here.
     const listOf = (option) => [...this.lists.values()].find((x) => x.list.contains(option));
@@ -66,13 +65,8 @@ export class Selects {
       const s = own(e.target);
       if (s?.open && !s.list.contains(e.relatedTarget)) this.close(s);
     });
-    // Picking with the pointer keeps the focus on the select.
-    stage.listen('pointerdown', (e) => {
-      if (e.target.closest?.('.loom-listbox[data-for-select]') && root.contains(e.target)) e.preventDefault();
-    });
-    stage.listen('click', (e) => {
-      const option = e.target.closest?.('.loom-listbox[data-for-select] [role=option]');
-      const s = option && listOf(option);
+    listenPicks(stage, '.loom-listbox[data-for-select]', (option) => {
+      const s = listOf(option);
       if (s && option.getAttribute('aria-disabled') !== 'true') this.pick(s, option);
     });
     stage.listen('pointerover', (e) => {
