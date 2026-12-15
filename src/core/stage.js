@@ -133,16 +133,17 @@ const toastHolds = new WeakMap();
  * The page's toasts stand on the bottom of the viewport: a region that loses one would get
  * shorter from the top at once, and those that stay, which do not move on the screen, would
  * seem to have moved in it (they would fly, covered by what crumbles, and take no clicks).
- * The region keeps its height until the motion ends. Returns what lets it go.
+ * The region keeps its height until the motion ends. Returns what lets it go: at the start of
+ * a frame, because the motion can end while sizes are being observed (a ResizeObserver loop).
  */
 function holdToasts(region) {
   if (region?.getAttribute('toasts') !== 'viewport') return () => {};
   const hold = {};
   toastHolds.set(region, hold);
   region.style.minHeight = `${region.offsetHeight}px`;
-  return () => {
+  return () => requestAnimationFrame(() => {
     if (toastHolds.get(region) === hold) region.style.minHeight = '';
-  };
+  });
 }
 
 /**
