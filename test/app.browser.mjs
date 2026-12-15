@@ -390,6 +390,49 @@ async function run(path, browser, url) {
     await page.waitForFunction(() => !document.querySelector('#toast'), null, { timeout: 4000 });
   });
 
+  await check(`${path}: while a toast of the page leaves, the one under it stays and takes clicks`, async () => {
+    await page.evaluate(() => {
+      const list = document.querySelector('[toasts=viewport]');
+      window.__undone = 0;
+      for (const id of ['older', 'newer']) {
+        const li = document.createElement('li');
+        li.id = id;
+        li.dataset.timeout = '60s';
+        li.textContent = id;
+        list.append(li);
+      }
+      const button = document.createElement('button');
+      button.id = 'undo';
+      button.textContent = 'Undo';
+      button.addEventListener('click', () => window.__undone++);
+      document.querySelector('#newer').append(button);
+    });
+    await page.waitForTimeout(1200);
+    const at = () => page.evaluate(() => {
+      const r = document.querySelector('#undo').getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    const before = await at();
+    await page.evaluate(() => {
+      const older = document.querySelector('#older');
+      window.__left = document.querySelector('#dock').discard(older);
+    });
+    await page.waitForFunction(() => !document.querySelector('#older'));
+    for (let i = 1; i <= 4; i++) {
+      await page.mouse.click(...before);
+      assert.equal(await page.evaluate(() => window.__undone), i, `click ${i} while the older one crumbles`);
+      await page.waitForTimeout(60);
+    }
+    assert.deepEqual(await at(), before, 'it has not moved');
+    await page.evaluate(() => window.__left);
+    await page.waitForTimeout(200);
+    assert.deepEqual(await at(), before, 'nor when the list gets shorter');
+    const [list, newer] = await page.evaluate(() => ['[toasts=viewport]', '#newer'].map((s) => document.querySelector(s).getBoundingClientRect().height));
+    assert.equal(Math.round(list), Math.round(newer), 'the list is as tall as what it holds');
+    await page.evaluate(() => document.querySelector('#newer').remove());
+    await page.waitForTimeout(300);
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

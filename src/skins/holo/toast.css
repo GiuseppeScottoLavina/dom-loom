@@ -14,10 +14,12 @@
   list-style: none;
 }
 /* The page's toasts: the stage is placed (base.css); the list fills it. No offsets: as a direct
- * child of the content the list is position: relative (above), and the corner's would shift it. */
+ * child of the content the list is position: relative (above), and the corner's would shift it.
+ * While a toast leaves, the list keeps its height: the others stay at the bottom. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([toasts=viewport]) {
   position: static;
   inset: auto;
+  align-content: end;
   justify-items: stretch;
   max-width: none;
 }

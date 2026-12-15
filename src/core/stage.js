@@ -126,6 +126,25 @@ function moveSource(parent, source, before = null) {
   if (active?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) active.focus({ preventScroll: true });
 }
 
+/** The holds of the regions below: the last one lets go. */
+const toastHolds = new WeakMap();
+
+/**
+ * The page's toasts stand on the bottom of the viewport: a region that loses one would get
+ * shorter from the top at once, and those that stay, which do not move on the screen, would
+ * seem to have moved in it (they would fly, covered by what crumbles, and take no clicks).
+ * The region keeps its height until the motion ends. Returns what lets it go.
+ */
+function holdToasts(region) {
+  if (region?.getAttribute('toasts') !== 'viewport') return () => {};
+  const hold = {};
+  toastHolds.set(region, hold);
+  region.style.minHeight = `${region.offsetHeight}px`;
+  return () => {
+    if (toastHolds.get(region) === hold) region.style.minHeight = '';
+  };
+}
+
 /**
  * <loom-stage>: a region of ordinary HTML drawn through one WebGPU compositor.
  * The children stay the real, accessible, focusable elements; the stage adds motion
@@ -612,7 +631,12 @@ export class LoomStage extends ElementBase {
     for (let node = el.parentElement; node && node !== this.#source; node = node.parentElement) {
       for (let next = node.nextElementSibling; next; next = next.nextElementSibling) movers.push(next);
     }
-    await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit });
+    const release = holdToasts(el.parentElement);
+    try {
+      await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit });
+    } finally {
+      release();
+    }
   }
 
   /** Has an element (just added) assemble block by block. */
