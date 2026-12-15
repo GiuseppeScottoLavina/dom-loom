@@ -2,6 +2,19 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 - 2026-12-15
+
+### Added
+
+- `fps` caps the frames a stage draws, to spare the GPU and the battery: `fps="30"` on a stage, or on an element around stages (`<html>` for a whole app). The motion keeps its speed. `stage.fps` reads and sets it, and `<LoomStage fps={30}>` in React.
+- `[water]` (`dom-loom/water`): an element under moving water, with a slow swell and caustics. It is the first effect that moves without the user, so it comes to rest by itself and draws no frame: after `water-idle` seconds (20) without a pointer, a key or a scroll, off screen, in a hidden page, behind a modal dialog, and always with reduced motion. Clicks land where the swell shows them.
+- `[vessel]` (`dom-loom/vessel`): a stacked chart whose layers pour from the old levels to the new ones and slosh. It goes on from where it was when the page draws it again with the same name. Plain CSS draws it at rest and without WebGPU.
+- Primitives `WATER` (kind 37) and `VESSEL` (kind 38), and the draw hooks `water` and `vessel`.
+
+### Fixed
+
+- An option of a combobox or a select that is pressed and released in place is picked also when its list moves under the pointer in between. The choice was lost.
+
 ## 0.3.5 - 2026-12-02
 
 ### Added
