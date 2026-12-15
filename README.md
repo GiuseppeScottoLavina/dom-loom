@@ -27,7 +27,7 @@ It is built on [HTML-in-Canvas](https://github.com/WICG/html-in-canvas) and on t
 - **For interfaces that should feel like a game:** web games and their menus, launch and event sites, dashboards meant to impress, portfolios, tools for players. Every interaction answers with motion, light and sound.
 - **What CSS cannot do.** CSS moves, scales and clips whole boxes. DomLoom works per pixel on a picture of the live page: a shock front bends the lines of text it crosses, the old page breaks into blocks ahead of a blade, a removed panel shatters into shards that carry its own pixels, a magnifying glass really magnifies, and the new page stays clickable while the old one is still on screen.
 - **Still HTML.** You write `<form>`, `<button>`, `<meter>`, `<details>`, ARIA tabs. No new component API to learn: DomLoom recognises the standard elements inside a `<loom-stage>`. Accessibility, form validation, autofill and frameworks keep working, and without WebGPU the same markup falls back to plain CSS.
-- **Light at rest.** One canvas per stage, a shader built from the effects the page imports, and no frame rendered while nothing moves. Every component together: about 62 KB of JavaScript, minified and gzipped.
+- **Light at rest.** One canvas per stage, a shader built from the effects the page imports, and no frame rendered while nothing moves. Every component together: about 71 KB of JavaScript, minified and gzipped.
 
 ## See it
 
@@ -102,18 +102,18 @@ import 'dom-loom/tabs';
 
 | Entry (JavaScript, minified, gzip) | |
 | --- | --- |
-| `dom-loom/core` | 26 KB |
-| `dom-loom/core` + `dom-loom/tabs` | 28 KB |
-| `dom-loom/forms` | 31 KB |
-| `dom-loom` (all) | 62 KB |
+| `dom-loom/core` | 29 KB |
+| `dom-loom/core` + `dom-loom/tabs` | 30 KB |
+| `dom-loom/forms` | 34 KB |
+| `dom-loom` (all) | 71 KB |
 
 Measured with esbuild (`--bundle --minify`) and `gzip -9`, without the polyfill, which the first stage loads in its own chunk.
 
-The stylesheets of the components that are not standard HTML: `toast.css` (with `removable.css`, which draws the dismiss button), `removable.css`, `badge.css`, `busy.css`, `rating.css`, `dropzone.css`, `combobox.css` (also used by `select`), `carousel.css`, `split.css`, `tilt.css`, `loupe.css`, `lit.css`, `fluid.css`, `overlay.css` (`dialog`, `popover`) and `menu.css` (with `overlay.css`). `base.css` covers the standard elements.
+The stylesheets of the components that are not standard HTML: `toast.css` (with `removable.css`, which draws the dismiss button), `removable.css`, `badge.css`, `busy.css`, `rating.css`, `dropzone.css`, `combobox.css` (also used by `select`), `carousel.css`, `split.css`, `tilt.css`, `loupe.css`, `lit.css`, `fluid.css`, `vessel.css`, `overlay.css` (`dialog`, `popover`) and `menu.css` (with `overlay.css`). `base.css` covers the standard elements.
 
 ### What each element does
 
-Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, `popover`, `menu`, `select`, `gauge`, `tabs`, `details`, `table`, `current`, `rating`, `dropzone`, `removable`, `combobox`, `toast`, `alert`, `badge`, `busy`, `tilt`, `carousel`, `split`, `loupe`, `lit`, `fluid`. Cuts and exits: `curl`, `melt`, `shatter` (see Transitions). A component imported later (a lazy chunk) joins the stages already running. The polyfill and the effects host are loaded by the first stage that starts, in their own chunks.
+Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, `popover`, `menu`, `select`, `gauge`, `tabs`, `details`, `table`, `current`, `rating`, `dropzone`, `removable`, `combobox`, `toast`, `alert`, `badge`, `busy`, `tilt`, `carousel`, `split`, `loupe`, `lit`, `fluid`, `water`, `vessel`. Cuts and exits: `curl`, `melt`, `shatter` (see Transitions). A component imported later (a lazy chunk) joins the stages already running. The polyfill and the effects host are loaded by the first stage that starts, in their own chunks.
 
 | You write | What happens |
 | --- | --- |
@@ -148,6 +148,8 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `[loupe]` (a table, a block of small text; `dom-loom/loupe`) | A magnifying glass follows the mouse over the element: `loupe="3"` sets the magnification (default 2), `loupe-size="160"` its diameter. The glass really magnifies the picture, and a click inside it lands on the magnified element. On touch, press and hold shows the glass above the finger; a plain tap is left alone |
 | `[lit]` (a bordered panel; `dom-loom/lit`) | The pointer is a point light: text and borders emboss under it. `lit="0.6"` sets the intensity |
 | `[fluid]` (a readout panel; `dom-loom/fluid`) | Dragging the pointer across it stirs the content like water, and it settles. `fluid="0.5"` sets the strength. The holo skin sets `touch-action: pan-y pinch-zoom` on it, so a finger stirs sideways and still scrolls and zooms the page; give the element the same in a custom skin |
+| `[water]` (a header, a picture; `dom-loom/water`) | It lies under water: a slow swell bends it by a pixel or two, and caustics wander over it. `water="0.5"` sets the strength. It is the one effect that moves without the user, so it rests by itself (no frames): after `water-idle` seconds (20; `0` for never) without a pointer, a key or a scroll, off screen, in a hidden page and behind a modal dialog; the next move wakes it. Set `fps` with it. `fluid` on the same element lets the pointer stir it too |
+| `[vessel]` (a stacked chart; `dom-loom/vessel`) | Its children are layers of liquid, the first at the bottom: `<i data-key="corn" style="--share: 30; background: #8ea37b"></i>` is 30 % of the height. When the layers change they pour to the new levels, sloshing, and settle; at rest, and without WebGPU, plain CSS draws them. A vessel that the page draws again goes on from the old levels when it has the same name (`vessel="mix"`), and `data-key` names a layer across changes. Give the numbers in text next to it and `aria-hidden="true"` to the vessel |
 | `<dialog>` or `[popover]` holding `<loom-stage overlay>` | The stage is transparent around its panel (cut corners are cut out) and opens from a line of light; `overlay="left"`, `"right"`, `"top"` or `"bottom"` opens it from that edge (a drawer), and `overlay="zoom"` opens the whole panel at scale, from 94 % as it fades in (the compositor scales it, so clicks land where they are seen; without WebGPU it fades in). An overlay is as wide as its content unless the page gives its stage a width, and an overlay that waited in a closed dialog starts to open only once its first picture at its own size is drawn. A dialog closed by Escape, a `<form method="dialog">` or a `command="close"` button shuts first, then closes, with its `returnValue`; a popover shuts first when a `command="hide-popover"` button or a menu closes it. `dialog.close()` and `hidePopover()` from a script close at once, and so does a popover dismissed by a click outside |
 | `[role=menu]` in a popover's overlay stage | The ARIA menu pattern: the first item takes the focus; arrows, Home, End and a letter move it (a light follows); `menuitemcheckbox` and `menuitemradio` toggle; choosing shuts the menu with motion, and so do Escape and Tab; the focus returns to the button. A popover opened by a `popovertarget` button is anchored under it (above if there is no room) and opens from that side |
 | `<select>` | A pointer opens the stage's own list (the browser's popup cannot be drawn into a canvas): inside the stage when it fits under the select, otherwise over the page, in a popover in the top layer with an overlay stage of its own, anchored to the select (above it when the viewport has no room below). The page never moves, and the list unfolds and folds, or opens and shuts like an overlay. The popover is a child of the stage, next to its canvas: a style the page gives to the stage's descendants reaches it too. The keyboard and screen readers keep the select's own behaviour and popup |
@@ -200,6 +202,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | `page` | A page stage, around an app's main view: plain HTML at rest, drawn only for its transitions (see [A page stage](#a-page-stage-for-an-apps-views)) |
 | `boot="none"` | The stage starts without the boot sweep: its content shows at once when the compositor takes over. On the stage, or on an element around stages (`<html>` while an app starts, so that it opens still; stages that start after it is removed sweep as usual). Read when the stage starts |
 | `bleed` | Room around the content for what the stage draws past its controls (the reticle around the first and last link of a nav), without moving the layout: the stage reaches `--loom-bleed` (12px) past its box on each side and pads its content by as much. `bleed="inline"` or `bleed="block"` does it on one axis. Set it in the markup: a stage that sizes to its content measures it when it starts |
+| `fps` | The most frames a second the stage draws: `fps="30"` on it, or on the nearest element around it (on `<html>` for a whole app), to spare the GPU and the battery. The motion keeps its speed. A stage's own value is followed as it changes; one around it is read when the stage starts. Without it a moving stage draws at the display's rate |
 | `fill` | The stage's parent sets its height (a stretched flex or grid item, a fixed height) and its content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content |
 | `loading="lazy"` | Keeps the HTML interactive and starts the GPU within 240 CSS pixels of the viewport once scrolling settles. Focus, a pointer press or switching to `eager` starts it immediately. The default is eager. |
 | `stage.ready` | Resolves with `'webgpu'` or `'dom'`. Reading it explicitly starts a lazy stage, as does supplying React's `onReady`. |
@@ -247,7 +250,7 @@ They animate boxes: move, scale, fade, clip. DomLoom's effects work on the pixel
 The controls are the browser's own elements, so focus, keyboard, screen readers, form validation and autofill are unchanged. A hold-to-confirm button also confirms with a double activation, for assistive technology that can only send a click. Reduced motion and forced colours are honoured. The browser suite compares the accessibility tree with and without the GPU.
 
 **What does it cost?**
-About 62 KB of JavaScript (minified, gzip) for every component, 26 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
+About 71 KB of JavaScript (minified, gzip) for every component, 29 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
 
 **Does it work with React, Vue, Svelte?**
 Yes: `<loom-stage>` is a custom element. React and Vue have small helpers (`dom-loom/react`, `dom-loom/vue`) that flush your state updates inside a transition. See [Frameworks](#frameworks).
@@ -387,6 +390,8 @@ Draw hooks receive `(scene, state, ctx)`; `ctx` holds `colors` (from `tokens`), 
 | `loupe` | `rect`, `center`, `focus`, `radius`, `mag`, `open`, `phase` |
 | `lit` | `rect`, `point`, `reach`, `power`, `open` |
 | `fluid` | `rect`, `strength` |
+| `water` | `rect`, `strength`, `amount` (0 still .. 1 moving), `time` (s) |
+| `vessel` | `rect` (its inside), `radius`, `background`, `layers` (from the bottom: `surface`, the y of its top, and `color`), `slosh` (0..1), `phase`, `lean` (1 or -1) |
 | `gauge` with `ring` | as `gauge`, with `ring: true` |
 
 Every state also has `el`, the element. A skin's stylesheet styles the controls at rest; scope its rules to `loom-stage[skin="mine"]`, and load it next to `dom-loom/base.css`, which holds what every skin relies on. `dom-loom/style.css` is base plus holo.
@@ -404,7 +409,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 - **The shader is built from what the page uses.** Each primitive (`src/primitives/*`: a dent, a lens, a tilted card, an arc…) is one module with its WGSL and the JavaScript twin of what it does to the picture. The compositor compiles the primitives the page has imported, and every frame tells the shader which kinds are in the scene, so a pass for an effect that is not on screen costs nothing.
 - **The input mapper is the shader.** A fragment shader maps backwards, from the pixel shown to the source point it shows, and that is exactly the question the host's input mapper answers for a pointer. Each primitive's JavaScript twin sits next to its WGSL. Each presented frame freezes its own numbers for the mapper, and the browser test checks the twins against real GPU pixels.
 - **Why it needs the GPU.** CSS can move, scale and clip whole boxes. It cannot bend the lines of text a shock front crosses, refract a label under a moving piece of glass, break a picture of the old page into blocks, smear a flying element along its path, or keep the new page clickable while the old one is still on screen. Those are per-pixel operations on a picture of live HTML, which is what HTML-in-Canvas provides; the mapper keeps every one of them clickable where it is seen.
-- **Zero work at rest.** The plugin is `continuous` only while a spring moves. A page at rest renders no frame.
+- **Zero work at rest.** The plugin is `continuous` only while a spring moves. A page at rest renders no frame. `[water]`, which moves by itself, comes to rest when nobody is there to see it.
 - **Starting.** Until the compositor is compiled, a stage's content is the page's: shown and clickable as plain HTML. It moves into the canvas only when the first frame can follow at once, never under a press in progress, and until that frame a click goes to what is under it. The boot sweep is only seen: it takes no input.
 - **Fallbacks.** Without WebGPU, in forced colours, or after a GPU failure, the same markup is styled in plain CSS and the behaviours (hold, validation, transitions as an instant swap) keep working. With reduced motion, springs snap, transitions swap at once and nothing shakes.
 
@@ -435,7 +440,7 @@ npm run test:startup     # no click lost while stages start, on a hardware and a
 npm run test:dialog      # overlays born in closed dialogs, and overlay="zoom"
 npm run test:select      # select and combobox lists over the page, and menus that shut with motion
 npm run test:page        # a page stage around an app's views
-npm run test:effects     # the loupe, lit, fluid, shatter, melt and curl suites
+npm run test:effects     # the loupe, lit, fluid, shatter, melt, curl, water and vessel suites
 npm run test:guide       # every example of the guide, on both paths
 npm run test:types       # the public TypeScript types
 npm run build            # the demo and the guide in dist/
@@ -443,7 +448,7 @@ npm run build            # the demo and the guide in dist/
 
 `npm run test:browser` uses `/Applications/Google Chrome.app` or `CHROME_PATH`. It checks that no frame renders at rest, compares pressed GPU pixels with the input mapper, and checks the hold guard, form validation, a click on an element in flight, the damage trail of a meter, the scoped cut of the tabs, a click on a sliding summary, sorting, the mapping of a press on a row in flight, pagination and steppers, the DOM fallback and reduced motion.
 
-`npm run test:effects` runs each `test/effects-*.browser.mjs` suite in its own process, on the native path and the polyfill path. It checks that the glass really magnifies and a click inside it reaches the magnified button, that a lit surface moves no pixel, that a stirred panel settles by itself and a click lands on the button shown where the water displaced it, that shards leave through the input mapper and the picture alike, that a curling or melting page takes input only where the new page is live, and that every stage rests, with reduced motion and without WebGPU.
+`npm run test:effects` runs each `test/effects-*.browser.mjs` suite in its own process, on the native path and the polyfill path. It checks that the glass really magnifies and a click inside it reaches the magnified button, that a lit surface moves no pixel, that a stirred panel settles by itself and a click lands on the button shown where the water displaced it, that water stops when nobody is there and `fps` caps its frames, that a vessel pours from the old levels to the new ones, that shards leave through the input mapper and the picture alike, that a curling or melting page takes input only where the new page is live, and that every stage rests, with reduced motion and without WebGPU.
 
 ### Publish the demo
 

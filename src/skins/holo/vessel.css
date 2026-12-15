@@ -1,0 +1,18 @@
+/* DomLoom skin "holo": vessel (see base.css for the scope and the rules). */
+/* A stacked chart: the first child is the bottom layer, as tall as its --share percent. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel]) {
+  display: flex;
+  flex-direction: column-reverse;
+  box-sizing: border-box;
+  overflow: hidden;
+  height: 140px;
+  /* Room above a full vessel, so its surface can slosh. */
+  padding-top: 10px;
+  border: 1px solid var(--loom-line);
+  background-color: var(--loom-void);
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel] > *) {
+  flex: 0 0 calc(var(--share, 0) * 1%);
+  min-height: 0;
+  background-color: var(--loom-holo);
+}

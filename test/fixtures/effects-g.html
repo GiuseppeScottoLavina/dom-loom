@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" fps="30">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Effects G: water, vessel and the frame cap</title>
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    window.__log = [];
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest?.('button');
+      if (b?.id) window.__log.push(b.id);
+    });
+  </script>
+  <style>
+    body { margin: 0; padding: 24px; background: #0a0e24; display: grid; gap: 24px; align-content: start; justify-items: start; }
+    loom-stage { width: 560px; }
+    #lake [water] { padding: 22px; background: linear-gradient(100deg, #14202a, #5c4a2c 70%, #2a3a34); }
+    #lake h2 { margin: 0 0 12px; }
+    #lake button { width: 200px; height: 46px; }
+    #deep { margin-top: 1600px; }
+    #deep [water] { height: 160px; background: #24506a; }
+    #tank [vessel] { width: 130px; border-radius: 14px; }
+  </style>
+</head>
+<body>
+  <loom-stage id="lake">
+    <section water water-idle="4">
+      <h2>Under water</h2>
+      <button type="button" id="a">A</button><button type="button" id="b">B</button>
+    </section>
+  </loom-stage>
+
+  <loom-stage id="tank">
+    <div id="slot"><div vessel="mix" aria-hidden="true">
+      <i data-key="fish" style="--share: 50; background: #e4af58"></i>
+      <i data-key="corn" style="--share: 30; background: #8ea37b"></i>
+      <i data-key="egg" style="--share: 20; background: #ce7854"></i>
+    </div></div>
+  </loom-stage>
+
+  <!-- Its own cap wins over the page's. -->
+  <loom-stage id="fast" fps="60"><button type="button" id="p">Plain</button></loom-stage>
+
+  <dialog id="over"><p>On top</p></dialog>
+
+  <!-- Below the first screen. -->
+  <loom-stage id="deep"><div water="1" water-idle="0"></div></loom-stage>
+</body>
+</html>

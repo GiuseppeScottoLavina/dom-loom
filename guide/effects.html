@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Effects · DomLoom guide</title>
-  <meta name="description" content="Live examples of DomLoom's surface effects: tilting foil cards, carousels that bend like film, elastic splitters, a magnifying glass that really magnifies, a point light and panels you stir like water.">
+  <meta name="description" content="Live examples of DomLoom's surface effects: tilting foil cards, carousels that bend like film, elastic splitters, a magnifying glass that really magnifies, a point light, panels you stir like water, a header under moving water and a chart that pours.">
   <link rel="canonical" href="https://giuseppescottolavina.github.io/dom-loom/guide/effects.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="DomLoom">
   <meta property="og:title" content="Effects · DomLoom guide">
-  <meta property="og:description" content="Live examples of DomLoom's surface effects: tilting foil cards, carousels that bend like film, elastic splitters, a magnifying glass that really magnifies, a point light and panels you stir like water.">
+  <meta property="og:description" content="Live examples of DomLoom's surface effects: tilting foil cards, carousels that bend like film, elastic splitters, a magnifying glass that really magnifies, a point light, panels you stir like water, a header under moving water and a chart that pours.">
   <meta property="og:url" content="https://giuseppescottolavina.github.io/dom-loom/guide/effects.html">
   <meta property="og:image" content="https://giuseppescottolavina.github.io/dom-loom/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -176,6 +176,68 @@
           </loom-stage>
         </script>
         <p class="try">Drag across the panel and watch it settle. Click Surface while the water still moves.</p>
+      </section>
+
+      <h2 id="water">Under moving water</h2>
+      <p>
+        <code>water</code> puts an element under water: a slow swell, and caustics that wander over it.
+        <code>water="0.5"</code> sets the strength. It is the one effect that moves by itself, so it comes to rest, and
+        draws no frame, when nobody is there: after 20 seconds without a pointer, a key or a scroll
+        (<code>water-idle="60"</code> for more), off screen, in a hidden page and behind a modal dialog. The next move
+        wakes it. One on a screen is enough, with <code>fps="30"</code> to spare the battery; <code>fluid</code> on the
+        same element lets the pointer stir it too.
+      </p>
+      <section class="example" id="water-example">
+        <script type="text/html">
+          <loom-stage loading="lazy" fps="30">
+            <section class="lake" water fluid>
+              <h3>Lake Orta</h3>
+              <p>Depth 12 m · Water 9 °C</p>
+              <button type="button">Dive</button>
+            </section>
+          </loom-stage>
+        </script>
+        <style class="example-css">
+          .lake { padding: 26px; background: linear-gradient(110deg, #0f2a3a, #2f6a6a 60%, #7a6a3c); }
+        </style>
+        <p class="try">Watch the light, then drag across it. Leave it alone for 20 seconds and it calms down.</p>
+      </section>
+
+      <h2 id="vessel">A chart that pours</h2>
+      <p>
+        <code>vessel</code> is a stacked chart: its children are layers, the first at the bottom, as tall as their
+        <code>--share</code> per cent. Change them, or draw them again, and they pour to the new levels. The vessel's name
+        and each layer's <code>data-key</code> tell what is the same thing before and after. Say the numbers in text too:
+        the vessel is a picture of them.
+      </p>
+      <section class="example" id="vessel-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <div vessel="mix" aria-hidden="true">
+              <i data-key="flour" style="--share: 60; background: #e4af58"></i>
+              <i data-key="milk" style="--share: 40; background: #8ea37b"></i>
+            </div>
+            <p id="mix-text">Flour 60 % · Milk 40 %</p>
+            <button type="button" id="mix-eggs">Add eggs</button>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          const eggs = document.querySelector('#mix-eggs');
+          const draw = (layers) => {
+            document.querySelector('[vessel]').innerHTML = layers
+              .map(([key, , share, color]) => `<i data-key="${key}" style="--share: ${share}; background: ${color}"></i>`)
+              .join('');
+            document.querySelector('#mix-text').textContent = layers.map(([, name, share]) => `${name} ${share} %`).join(' · ');
+          };
+          const flour = (share) => ['flour', 'Flour', share, '#e4af58'];
+          const milk = (share) => ['milk', 'Milk', share, '#8ea37b'];
+          eggs.addEventListener('click', () => {
+            const add = eggs.textContent === 'Add eggs';
+            draw(add ? [flour(45), ['eggs', 'Eggs', 25, '#ce7854'], milk(30)] : [flour(60), milk(40)]);
+            eggs.textContent = add ? 'Take them out' : 'Add eggs';
+          });
+        </script>
+        <p class="try">Press the button, and again while it still pours.</p>
       </section>
 
       <nav id="guide-pager" aria-label="Pages"></nav>

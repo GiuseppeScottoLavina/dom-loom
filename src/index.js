@@ -30,6 +30,8 @@ import './components/table.js';
 import './components/tabs.js';
 import './components/tilt.js';
 import './components/toast.js';
+import './components/vessel.js';
+import './components/water.js';
 
 export * from './core/index.js';
 // For skin authors: every primitive of the compositor.
@@ -64,5 +66,7 @@ export { STRETCH } from './primitives/stretch.js';
 export { SWEEP } from './primitives/sweep.js';
 export { TILT } from './primitives/tilt.js';
 export { TONE } from './primitives/tone.js';
+export { VESSEL } from './primitives/vessel.js';
 export { VORTEX } from './primitives/vortex.js';
+export { WATER } from './primitives/water.js';
 export { ZOOM } from './primitives/zoom.js';

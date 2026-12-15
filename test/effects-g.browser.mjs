@@ -1,0 +1,187 @@
+// End-to-end checks of the water ([water]), the vessel ([vessel]) and the frame cap (fps) in
+// Chrome with WebGPU, on Chrome's own HTML-in-Canvas and on the polyfill.
+//   node test/effects-g.browser.mjs            both paths
+//   node test/effects-g.browser.mjs --native   only the native path
+import assert from 'node:assert/strict';
+import { launch, startServer } from './harness.mjs';
+
+const only = process.argv.includes('--native') ? ['native'] : ['native', 'polyfill'];
+const results = [];
+
+async function check(name, fn) {
+  const started = Date.now();
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`  ok   ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    results.push({ name, ok: false });
+    console.log(`  FAIL ${name}\n       ${error.message.split('\n').join('\n       ')}`);
+  }
+}
+
+async function open(browser, url, { reduced = false, noGpu = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 }, deviceScaleFactor: 1, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  if (noGpu) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text());
+  });
+  await page.goto(`${url}test/fixtures/effects-g.html`);
+  const renderers = await page.evaluate(() =>
+    customElements.whenDefined('loom-stage').then(() => Promise.all([...document.querySelectorAll('loom-stage')].map((s) => s.ready))));
+  await page.waitForTimeout(1100); // the boot sweep
+  return { page, context, errors, renderers };
+}
+
+const framesDuring = (page, ms, id) => page.evaluate(async ({ ms, id }) => {
+  const canvas = document.querySelector(`${id} canvas`);
+  let n = 0;
+  const count = () => n++;
+  canvas.addEventListener('effectframe', count);
+  await new Promise((r) => setTimeout(r, ms));
+  canvas.removeEventListener('effectframe', count);
+  return n;
+}, { ms, id });
+
+const amount = (page, id) => page.evaluate((id) => document.querySelector(id).behavior('waters').amount, id);
+const until = async (what, fn, limit = 9000) => {
+  const started = Date.now();
+  while (Date.now() - started < limit) {
+    if (await fn()) return;
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  throw new Error(`${what}: not in ${limit} ms`);
+};
+
+/** The colour in the middle of the vessel, at a share of its height (0 the bottom, 1 the top). */
+async function layerAt(page, share) {
+  const b = await page.locator('[vessel]').boundingBox();
+  const png = await page.screenshot({ clip: { x: b.x + 30, y: b.y + b.height - 2 - share * (b.height - 12), width: 1, height: 1 } });
+  return page.evaluate(async (b64) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, png.toString('base64'));
+}
+const near = (a, b, d = 6) => a.every((v, i) => Math.abs(v - b[i]) <= d);
+const FISH = [228, 175, 88];
+const CORN = [142, 163, 123];
+const EGG = [206, 120, 84];
+
+const mix = (page, layers) => page.evaluate((layers) => {
+  document.querySelector('#slot').innerHTML = `<div vessel="mix" aria-hidden="true">${layers.map(([key, share, color]) =>
+    `<i data-key="${key}" style="--share: ${share}; background: ${color}"></i>`).join('')}</div>`;
+}, layers);
+
+async function run(path, browser, url) {
+  console.log(`\n${path}`);
+  const { page, context, errors, renderers } = await open(browser, url);
+
+  await check(`${path}: every stage is drawn by the compositor, on the right path`, async () => {
+    assert.deepEqual(renderers, Array(4).fill('webgpu'));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('loom-stage')].map((s) => s.dataset.mode)), Array(4).fill(path));
+  });
+
+  await check(`${path}: the page's fps caps a stage, and a stage's own wins`, async () => {
+    assert.deepEqual(await page.evaluate(() => ['#lake', '#fast'].map((s) => document.querySelector(s).fps)), [30, 60]);
+    await page.mouse.move(700, 700);
+    await page.mouse.move(702, 702);
+    await until('the water moves', async () => (await amount(page, '#lake')) === 1);
+    const capped = await framesDuring(page, 2000, '#lake');
+    assert.ok(capped >= 40 && capped <= 63, `${capped} frames in 2 s with fps="30"`);
+    await page.mouse.move(700, 700);
+    await page.evaluate(() => { document.querySelector('#lake').fps = 10; });
+    const slower = await framesDuring(page, 2000, '#lake');
+    assert.ok(slower >= 12 && slower <= 23, `${slower} frames in 2 s once it is set to 10`);
+    await page.evaluate(() => { document.querySelector('#lake').fps = null; });
+    assert.equal(await page.evaluate(() => document.querySelector('#lake').fps), 30);
+  });
+
+  await check(`${path}: a click under water reaches the button that is shown there`, async () => {
+    const b = await page.locator('#b').boundingBox();
+    await page.mouse.click(b.x + 12, b.y + 20);
+    await page.mouse.click(b.x - 12, b.y + 20);
+    assert.deepEqual(await page.evaluate(() => window.__log.splice(0)), ['b', 'a']);
+  });
+
+  await check(`${path}: the water calms down when the user does nothing, then no frame is drawn; a move wakes it`, async () => {
+    await page.mouse.move(700, 720);
+    await until('rest', async () => (await amount(page, '#lake')) === 0);
+    await page.waitForTimeout(200);
+    assert.equal(await framesDuring(page, 1000, '#lake'), 0);
+    await page.mouse.move(690, 710);
+    await page.waitForTimeout(400);
+    assert.ok((await framesDuring(page, 500, '#lake')) > 5);
+  });
+
+  await check(`${path}: water behind a modal dialog and water below the screen draw nothing`, async () => {
+    assert.equal(await framesDuring(page, 500, '#deep'), 0, 'below the screen');
+    await page.evaluate(() => document.querySelector('#over').showModal());
+    await page.waitForTimeout(500);
+    await page.mouse.move(600, 600);
+    assert.equal(await framesDuring(page, 600, '#lake'), 0, 'behind the dialog');
+    await page.evaluate(() => document.querySelector('#over').close());
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(700);
+    assert.ok((await framesDuring(page, 500, '#deep')) > 5, 'in sight after a scroll');
+    assert.equal(await framesDuring(page, 500, '#lake'), 0, 'and the other one, now above it, rests');
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(300);
+  });
+
+  await check(`${path}: a vessel rests on its layers, pours to the new ones and rests again`, async () => {
+    assert.equal(await framesDuring(page, 500, '#tank'), 0);
+    assert.ok(near(await layerAt(page, 0.4), FISH) && near(await layerAt(page, 0.65), CORN) && near(await layerAt(page, 0.9), EGG));
+    await mix(page, [['fish', 20, '#e4af58'], ['corn', 60, '#8ea37b'], ['egg', 20, '#ce7854']]);
+    assert.ok(near(await layerAt(page, 0.3), FISH), 'just after the change it still shows the old level');
+    assert.ok((await framesDuring(page, 500, '#tank')) > 8, 'it moves');
+    await until('the vessel rests', async () => (await framesDuring(page, 250, '#tank')) === 0);
+    assert.ok(near(await layerAt(page, 0.3), CORN) && near(await layerAt(page, 0.1), FISH) && near(await layerAt(page, 0.9), EGG));
+    await page.evaluate(() => { document.querySelector('[data-key="fish"]').style.setProperty('--share', '60'); document.querySelector('[data-key="corn"]').style.setProperty('--share', '20'); });
+    assert.ok((await framesDuring(page, 500, '#tank')) > 8, 'a share set in place pours too');
+  });
+
+  await check(`${path}: no errors`, async () => assert.deepEqual(errors, []));
+  await context.close();
+
+  await check(`${path}: with reduced motion nothing moves, and the vessel is right at once`, async () => {
+    const still = await open(browser, url, { reduced: true });
+    await still.page.mouse.move(500, 500);
+    await still.page.waitForTimeout(300);
+    assert.equal(await framesDuring(still.page, 700, '#lake'), 0);
+    await mix(still.page, [['corn', 100, '#8ea37b']]);
+    await still.page.waitForTimeout(250);
+    assert.ok(near(await layerAt(still.page, 0.3), CORN));
+    assert.deepEqual(still.errors, []);
+    await still.context.close();
+  });
+
+  await check(`${path}: without WebGPU the page is plain HTML with the same layers`, async () => {
+    const plain = await open(browser, url, { noGpu: true });
+    assert.deepEqual(plain.renderers, Array(4).fill('dom'));
+    assert.ok(near(await layerAt(plain.page, 0.4), FISH) && near(await layerAt(plain.page, 0.9), EGG));
+    await mix(plain.page, [['corn', 100, '#8ea37b']]);
+    await plain.page.waitForTimeout(150);
+    assert.ok(near(await layerAt(plain.page, 0.3), CORN));
+    assert.deepEqual(plain.errors, []);
+    await plain.context.close();
+  });
+}
+
+const { server, url } = await startServer();
+for (const path of only) {
+  const browser = await launch({ polyfill: path === 'polyfill' });
+  try {
+    await run(path, browser, url);
+  } finally {
+    await browser.close();
+  }
+}
+await server.close();
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed} of ${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

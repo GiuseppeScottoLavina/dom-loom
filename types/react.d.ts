@@ -17,6 +17,8 @@ export interface LoomStageProps extends HTMLAttributes<LoomStageElement> {
   bleed?: boolean | 'inline' | 'block';
   /** 'none': the stage starts without the boot sweep. */
   boot?: 'none';
+  /** The most frames a second the stage draws, to spare the GPU and the battery (default: the nearest `fps` around it, or the display's rate). */
+  fps?: number;
   /** A stage inside a dialog or a popover: transparent; the value is the edge it opens from. */
   overlay?: boolean | 'center' | 'left' | 'right' | 'top' | 'bottom' | 'zoom';
   onFallback?: (error: unknown) => void;
@@ -48,6 +50,13 @@ interface DomLoomAttributes {
   'loupe-size'?: string;
   lit?: string;
   fluid?: string;
+  water?: string;
+  /** Seconds without the user before the water rests (20; '0': never). */
+  'water-idle'?: string;
+  /** The name of a stacked chart whose layers pour when they change. */
+  vessel?: string;
+  /** On an element around stages: the most frames a second they draw. */
+  fps?: number | string;
   exit?: 'shatter' | string;
   split?: '' | 'split';
   ring?: '' | 'ring';

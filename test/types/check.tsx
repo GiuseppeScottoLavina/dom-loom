@@ -26,6 +26,9 @@ if (stage) {
   stage.skin = 'mine';
   stage.overlay = 'right';
   stage.overlay = false;
+  stage.fps = 30;
+  const cap: number = stage.fps;
+  void cap;
   const name: string | undefined = stage.skin?.name;
   void name;
   void stage.discard(document.body, undefined, { exit: 'shatter' });
@@ -65,6 +68,7 @@ export function Shell() {
       <LoomStage bare fill bleed="inline" boot="none"><nav aria-label="Sections" /></LoomStage>
       <LoomStage bare><ol toasts="viewport" /></LoomStage>
       <LoomStage page><main /></LoomStage>
+      <LoomStage fps={30}><section water="0.5" water-idle="60" fluid="" /><div vessel="mix" aria-hidden="true" /></LoomStage>
       <LoomStage><div removable="row" /><button className="loom-plain" /></LoomStage>
     </>
   );
