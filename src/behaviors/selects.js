@@ -63,9 +63,9 @@ export class Selects {
     });
     stage.listen('focusout', (e) => {
       const s = own(e.target);
-      if (s?.open && !s.list.contains(e.relatedTarget)) this.close(s);
+      if (s?.open && !s.list.contains(e.relatedTarget) && !holds(s.list, s.select)) this.close(s);
     });
-    listenPicks(stage, '.loom-listbox[data-for-select]', (option) => {
+    const holds = listenPicks(stage, '.loom-listbox[data-for-select]', (option) => {
       const s = listOf(option);
       if (s && option.getAttribute('aria-disabled') !== 'true') this.pick(s, option);
     });

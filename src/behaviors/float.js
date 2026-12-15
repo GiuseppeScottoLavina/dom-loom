@@ -97,10 +97,23 @@ const keptFocus = new WeakSet();
  * lists), and keeps the focus on the field meanwhile. A press on an option that is released
  * in place picks it also when the list moved under the pointer in between (its popover
  * follows a field that a layout change moves): the browser then sends the click to the list.
+ *
+ * Returns `holds(list, field)`, for a field that loses the focus: whether a press on its list
+ * took it. A press that the browser hit elsewhere than where the list is shown (the list
+ * opened under a still pointer) is sent on to the option by the renderer, which takes the
+ * focus from the field first: the list must stay for the click, and the field has the focus back.
  */
 export function listenPicks(stage, selector, pick) {
   const optionOf = (e) => e.target.closest?.(`${selector} [role=option]`);
   let press = null;
+  let at = null;
+  stage.listen('pointerdown', (e) => {
+    const [x, y] = stage.pointOf(e);
+    at = { x, y };
+  }, { capture: true });
+  // The renderer sends its click while the release is handled.
+  stage.listenGlobal('pointerup', () => setTimeout(() => (at = null)), { capture: true });
+  stage.listenGlobal('pointercancel', () => (at = null), { capture: true });
   stage.listen('pointerdown', (e) => {
     press = null;
     // A press that is already prevented was sent elsewhere by an effect.
@@ -119,4 +132,14 @@ export function listenPicks(stage, selector, pick) {
     if (option) pick(option);
     else if (held?.option.isConnected && e.detail > 0 && Math.hypot(e.clientX - held.x, e.clientY - held.y) <= PICK_SLOP) pick(held.option);
   });
+  return (list, field) => {
+    if (!at || list.hidden || list.closest('loom-stage') !== stage) return false;
+    const point = stage.mapPoint(at);
+    const [x, y, width, height] = stage.rectOf(list);
+    if (!point || point.x < x || point.y < y || point.x > x + width || point.y > y + height) return false;
+    queueMicrotask(() => {
+      if (field.isConnected) field.focus({ preventScroll: true });
+    });
+    return true;
+  };
 }

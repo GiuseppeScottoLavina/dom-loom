@@ -976,6 +976,32 @@ async function inputChecks(path, page) {
     assert.equal(await page.evaluate(() => document.querySelector('.loom-listbox').hidden), true);
   });
 
+  await check(`${path}: an option that opened under a still pointer takes the first click`, async () => {
+    const field = page.locator('input[name=exfil]');
+    await field.fill('');
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    await page.keyboard.type('r');
+    await page.waitForFunction(() => document.querySelector('input[name=exfil]').getAttribute('aria-expanded') === 'true');
+    // While the list unfolds the pointer comes to rest where nothing is shown yet.
+    const [x, y, text] = await page.evaluate(() => {
+      const list = document.getElementById(document.querySelector('input[name=exfil]').getAttribute('aria-controls'));
+      const o = list.children[2];
+      const r = o.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2, o.textContent];
+    });
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(700);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    assert.equal(await value('input[name=exfil]'), text);
+    assert.equal(await field.getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.evaluate(() => document.activeElement.name), 'exfil', 'the field keeps the focus');
+    await page.mouse.move(2, 2);
+  });
+
   await check(`${path}: a removed chip goes, the focus stays in the list, a new chip arrives`, async () => {
     await page.focus('#tags li:nth-child(2) button.loom-remove');
     await page.keyboard.press('Delete');

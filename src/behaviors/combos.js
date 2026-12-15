@@ -30,11 +30,11 @@ export class Combos {
     });
     stage.listen('focusin', (e) => {
       const c = comboOf(e.target);
-      if (c && e.target.value === '') this.filter(c, true);
+      if (c && !c.open && e.target.value === '') this.filter(c, true);
     });
     stage.listen('focusout', (e) => {
       const c = comboOf(e.target);
-      if (c && !c.list.contains(e.relatedTarget)) this.close(c);
+      if (c?.open && !c.list.contains(e.relatedTarget) && !holds(c.list, c.input)) this.close(c);
     });
     stage.listen('keydown', (e) => {
       const c = comboOf(e.target);
@@ -51,7 +51,7 @@ export class Combos {
         this.close(c);
       }
     });
-    listenPicks(stage, '.loom-listbox', (option) => {
+    const holds = listenPicks(stage, '.loom-listbox', (option) => {
       const c = [...this.combos.values()].find((x) => x.list.contains(option));
       if (c) this.pick(c, option);
     });
