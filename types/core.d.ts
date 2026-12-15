@@ -46,6 +46,10 @@ export declare class LoomStage extends HTMLElement {
   get overlay(): boolean;
   /** Sets the `overlay` attribute: true or '' for a line of light, an edge to open from, 'zoom' to open at scale, false or null to remove it. */
   set overlay(value: boolean | '' | 'center' | 'left' | 'right' | 'top' | 'bottom' | 'zoom' | null);
+  /** The most frames a second it draws: its `fps` attribute or the nearest one around it; 0: the display's rate. */
+  get fps(): number;
+  /** Sets the `fps` attribute (0, false or null removes it). */
+  set fps(value: number | false | null);
   readonly reduced: boolean;
   /** The element that holds the stage's content. */
   readonly source: HTMLElement;

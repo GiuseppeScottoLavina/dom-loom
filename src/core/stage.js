@@ -198,12 +198,13 @@ export class LoomStage extends ElementBase {
   };
 
   static get observedAttributes() {
-    return ['skin', 'loading'];
+    return ['skin', 'loading', 'fps'];
   }
 
   attributeChangedCallback(name) {
     if (name === 'skin' && this.#source) this.#restyle();
     if (name === 'loading' && this.getAttribute('loading') !== 'lazy') this.#startEnhancement?.();
+    if (name === 'fps') this.#capFrames();
   }
 
   /**
@@ -213,6 +214,28 @@ export class LoomStage extends ElementBase {
    */
   get page() {
     return this.getAttribute('page') !== null;
+  }
+
+  /**
+   * The most frames a second the stage draws: the `fps` attribute on it, or on the nearest
+   * element around it (an app sets it once, on <html>). 0 without one: the display's rate.
+   */
+  get fps() {
+    const cap = parseInt(this.closest('[fps]')?.getAttribute('fps') ?? '', 10);
+    return cap > 0 ? Math.min(cap, 240) : 0;
+  }
+
+  /** Sets the `fps` attribute; 0, false or null removes it. */
+  set fps(value) {
+    if (!(value > 0)) this.removeAttribute('fps');
+    else this.setAttribute('fps', String(Math.round(value)));
+  }
+
+  /** The cap goes on the canvas, where the renderer paces the frames. */
+  #capFrames(canvas = this.#canvas) {
+    const cap = canvas ? this.fps : 0;
+    if (cap) canvas.setAttribute('framecap', String(cap));
+    else canvas?.removeAttribute('framecap');
   }
 
   /** A stage in a dialog or a popover: transparent around its panel (the `overlay` attribute). */
@@ -1407,6 +1430,7 @@ export class LoomStage extends ElementBase {
     this.style.height = `${this.offsetHeight}px`;
     const canvas = document.createElement('canvas');
     canvas.className = 'loom-canvas';
+    this.#capFrames(canvas);
     Object.assign(canvas.style, {
       position: 'fixed', left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${height}px`, margin: '0',
     });
@@ -1506,6 +1530,7 @@ export class LoomStage extends ElementBase {
       const source = this.#source;
       const canvas = document.createElement('canvas');
       canvas.className = 'loom-canvas';
+      this.#capFrames(canvas);
       // From here to the first frame the content is in the canvas, neither shown nor hit:
       // a click on the canvas goes to the element under it.
       canvas.addEventListener('click', this.#forwardClick, true);
