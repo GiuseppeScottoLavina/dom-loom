@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.2 - 2026-12-15
+
+### Fixed
+
+- A stage that starts (or goes back to plain HTML) below the top of the page no longer moves the view in Safari. For an instant it held both the canvas and its content, one under the other; WebKit's scroll anchoring followed the content down and stayed there: the page jumped by the height of the stage, and a click in progress was lost.
+
 ## 0.4.1 - 2026-12-15
 
 ### Fixed

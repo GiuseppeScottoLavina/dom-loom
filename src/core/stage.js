@@ -1564,11 +1564,13 @@ export class LoomStage extends ElementBase {
       source.style.width = canvas.style.width = `${this.#contentWidth()}px`;
       canvas.style.height = `${source.offsetHeight}px`;
       source.setAttribute('drawable', '');
-      this.insertBefore(canvas, source);
-      // On a connected canvas this mounts the polyfill's empty live layer
-      // synchronously, so the focused subtree moves directly to its final parent.
-      canvas.setAttribute('content', 'drawable');
-      moveSource(canvas, source);
+      this.#inPlace(canvas, () => {
+        this.insertBefore(canvas, source);
+        // On a connected canvas this mounts the polyfill's empty live layer
+        // synchronously, so the focused subtree moves directly to its final parent.
+        canvas.setAttribute('content', 'drawable');
+        moveSource(canvas, source);
+      });
       this.#canvas = canvas;
       this.dataset.renderer = 'loading';
 
@@ -1610,6 +1612,24 @@ export class LoomStage extends ElementBase {
     }
   }
 
+  /**
+   * Moves the content into or out of the canvas with nothing moving on the page. Between the
+   * two steps the stage holds both: one under the other they made the page longer and pushed
+   * the content down, and at a layout in between (a focus, the polyfill) WebKit's scroll
+   * anchoring moved the view after it and left it there.
+   */
+  #inPlace(canvas, move) {
+    const { height } = this.style;
+    if (this.isConnected) this.style.height = getComputedStyle(this).height;
+    canvas.style.position = 'absolute';
+    try {
+      move();
+    } finally {
+      canvas.style.position = '';
+      this.style.height = height;
+    }
+  }
+
   #fallback(generation, error) {
     if (generation !== this.#generation) return;
     this.#release();
@@ -1637,8 +1657,10 @@ export class LoomStage extends ElementBase {
       this.#source.removeAttribute('drawable');
       this.#source.style.width = '';
       this.#source.style.minHeight = '';
-      moveSource(this, this.#source, canvas.parentNode === this ? canvas : null);
-      canvas.remove();
+      this.#inPlace(canvas, () => {
+        moveSource(this, this.#source, canvas.parentNode === this ? canvas : null);
+        canvas.remove();
+      });
     }
     if (this.isConnected) this.dataset.renderer = 'dom';
     delete this.dataset.mode;

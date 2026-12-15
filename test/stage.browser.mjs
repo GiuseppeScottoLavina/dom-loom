@@ -178,6 +178,67 @@ async function run(path, browser, url) {
       await context.close();
     }
   });
+  // WebKit's scroll anchoring follows what a layout moves and does not come back: while the
+  // content changes place, nothing on the page may move, not even between two steps.
+  await check(`${path}: a stage that starts or gives its content back moves nothing, at any step`, async () => {
+    const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(url);
+      await page.evaluate(() => document.querySelector('#loadout').ready);
+      const seen = await page.evaluate(async () => {
+        const stage = document.createElement('loom-stage');
+        const block = document.createElement('div');
+        block.style.height = '300px';
+        block.textContent = 'Nightjar';
+        const after = document.createElement('p');
+        after.textContent = 'After';
+        stage.append(block);
+        const steps = [];
+        const top = (el) => Math.round(el.getBoundingClientRect().top - stage.getBoundingClientRect().top);
+        // In the canvas the content is drawn: where its own box is does not matter.
+        const look = (step) => steps.push({
+          step, height: Math.round(stage.offsetHeight), below: top(after), content: block.closest('canvas, hic-layer') ? null : top(block),
+        });
+        const { insertBefore } = Node.prototype;
+        const { remove } = Element.prototype;
+        Node.prototype.insertBefore = function (...args) {
+          const result = insertBefore.apply(this, args);
+          if (this === stage) look('insert');
+          return result;
+        };
+        Element.prototype.remove = function () {
+          const canvas = this.parentNode === stage && this.matches('.loom-canvas');
+          if (canvas) look('before remove');
+          remove.call(this);
+          if (canvas) look('remove');
+        };
+        try {
+          document.body.append(stage, after);
+          look('start');
+          const renderer = await stage.ready;
+          look('drawn');
+          stage.querySelector('canvas').dispatchEvent(new CustomEvent('effecterror'));
+          look('back');
+          return { renderer, back: stage.dataset.renderer, held: stage.style.height, steps };
+        } finally {
+          Node.prototype.insertBefore = insertBefore;
+          Element.prototype.remove = remove;
+          stage.remove();
+          after.remove();
+        }
+      });
+      assert.deepEqual([seen.renderer, seen.back], ['webgpu', 'dom']);
+      const [{ height, below, content }] = seen.steps;
+      for (const at of seen.steps)
+        assert.deepEqual({ ...at, content: at.content ?? content }, { step: at.step, height, below, content }, JSON.stringify(seen.steps));
+      assert.deepEqual([...new Set(seen.steps.map(({ step }) => step))], ['start', 'insert', 'drawn', 'before remove', 'remove', 'back']);
+      assert.equal(seen.held, '', 'the height held during the move is let go');
+    } finally {
+      await context.close();
+    }
+  });
+
   await check(`${path}: lazy stages start near the viewport or on focus, keeping the editable selection`, async () => {
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
     try {
