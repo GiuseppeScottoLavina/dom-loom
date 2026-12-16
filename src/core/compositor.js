@@ -126,6 +126,7 @@ export function createCompositor(runtime, stage) {
       let ghost = null; // { texture, view, cssW, cssH }
       const ghostRequests = new Set();
       const versionWaiters = new Set();
+      const frameWaiters = new Set();
       let destroyed = false;
       let lastNow = NaN;
       let sourceVersion = -1;
@@ -298,6 +299,10 @@ export function createCompositor(runtime, stage) {
           if (sourceVersion > version && fits(height) && !destroyed && !signal?.aborted) return Promise.resolve(true);
           return waitForFrame(versionWaiters, version, timeoutMs, signal, height);
         },
+        /** Draws a frame, and resolves right after it: the canvas can be copied then (see _still). */
+        shown(timeoutMs = 250) {
+          return waitForFrame(frameWaiters, null, timeoutMs);
+        },
         requestRender: () => context.requestRender(),
         viewport: () => context.viewport(),
       };
@@ -403,6 +408,7 @@ export function createCompositor(runtime, stage) {
           // The host submits this encoder before any later upload, so the ghost holds
           // this picture even if the page changes right after these promises resolve.
           if (captures) for (const waiter of captures) waiter.finish(true);
+          if (frame.sourceReady) for (const waiter of frameWaiters) waiter.finish(true);
         },
         captureInputMapper() {
           if (!presented) {
@@ -425,6 +431,7 @@ export function createCompositor(runtime, stage) {
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);
           for (const waiter of versionWaiters) waiter.finish(false);
+          for (const waiter of frameWaiters) waiter.finish(false);
           ghost?.texture.destroy();
           blank.destroy();
           uniformBuffer.destroy();

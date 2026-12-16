@@ -24,14 +24,17 @@ function queueFor(doc) {
     }
   }
 
+  // The next one to start; none while those nearby wait for the page stage around them.
   function nextStage() {
-    if (nearby.size === 1) return nearby.values().next().value;
+    const ready = [...nearby].filter(stage => !stage._held);
+    if (ready.length < 2) return ready[0];
+    ranked = ranked.filter(stage => ready.includes(stage));
     if (!ranked.length) {
       // IO rectangles can be from before the scroll. Read the live rectangles
       // together once after it settles, before any enhancement changes layout.
       const w = win.innerWidth;
       const h = win.innerHeight;
-      const candidates = [...nearby].map(stage => {
+      const candidates = ready.map(stage => {
         const r = stage.getBoundingClientRect();
         const visible = r.right > 0 && r.left < w && r.bottom > 0 && r.top < h;
         const x = (r.left + r.right - w) / 2;
@@ -41,9 +44,7 @@ function queueFor(doc) {
       candidates.sort((a, b) => Number(b.visible) - Number(a.visible) || a.distance - b.distance);
       ranked = candidates.map(c => c.stage);
     }
-    let stage;
-    do { stage = ranked.shift(); } while (!nearby.has(stage));
-    return stage;
+    return ranked.shift();
   }
 
   function arm(delay) {
@@ -68,7 +69,8 @@ function queueFor(doc) {
       arm(remaining);
       return;
     }
-    starts.get(nextStage())();
+    const stage = nextStage();
+    if (stage) starts.get(stage)();
     if (nearby.size) arm(START_GAP_MS);
   }
 

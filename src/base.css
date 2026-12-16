@@ -13,6 +13,15 @@ loom-stage > .loom-canvas {
   object-position: top; /* a picture older than a resize stays at the top (see the stage) */
 }
 
+/* Pictures over a page stage's view: the last one of a transition, until the stages in the new
+ * view have drawn; and before one, the copy of each canvas that was read for it. */
+loom-stage > .loom-cover {
+  position: fixed;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+}
+
 loom-stage .loom-source {
   position: relative;
   box-sizing: border-box;

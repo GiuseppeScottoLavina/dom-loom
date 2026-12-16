@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.1 - 2026-12-16
+
+### Fixed
+
+- In Safari (and wherever the polyfill draws), the stages of a view stay full through a page stage's transition. Those of the view that left and of the one that came were empty boxes for the two or three seconds of the turn. Three causes:
+  - The stages of the new view started during the transition, and the picture of the view had their empty canvases. They now wait for its end: until then their content is plain HTML, and in the picture. On Chrome's own HTML-in-Canvas they start at once, as before.
+  - Safari decodes a large picture inside an SVG image late, and the stages of the old view were missing from the only drawing that is kept.
+  - After the transition a stage shows nothing until its first frame. The last picture of the view stays over them until they have drawn: two seconds at most, and it goes at the first press, key or scroll.
+
+For a large photo in a stage's content, use an `<img decoding="sync">` rather than a CSS background: Safari leaves a large background out of the stage's first picture.
+
 ## 0.5.0 - 2026-12-15
 
 ### Added

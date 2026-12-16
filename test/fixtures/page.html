@@ -28,6 +28,16 @@
         <p>Forty raw materials.</p>`;
       return view;
     };
+    // A view with stages of its own: one starts at once, one when it comes near.
+    window.panels = () => {
+      const view = document.createElement('section');
+      view.id = 'panels';
+      view.innerHTML = `
+        <h1 data-morph="title">Panels</h1>
+        <loom-stage id="eager"><button type="button">Weigh</button></loom-stage>
+        <loom-stage id="lazy" loading="lazy"><button type="button">Roll</button></loom-stage>`;
+      return view;
+    };
     // A book of cards, taller than the window: one leaves, one arrives, the others fly.
     window.card = (name) => {
       const card = document.createElement('article');

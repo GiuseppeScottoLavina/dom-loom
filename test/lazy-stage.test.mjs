@@ -153,3 +153,19 @@ test('scroll and exits between scheduled starts invalidate the previous ranking'
   assert.deepEqual(started, [stages[0], stages[2]]);
   assert.equal(env.timers, 0);
 });
+
+test('a stage held by a page stage around it waits, does not stop the others, and starts once let go', () => {
+  const env = fixture();
+  const [held, free] = [Object.assign(env.stage(320), { _held: true }), env.stage(850)];
+  const started = [];
+  for (const stage of [held, free]) scheduleLazyStage(stage, () => started.push(stage), new AbortController().signal);
+  env.observer.deliver({ target: held, isIntersecting: true }, { target: free, isIntersecting: true });
+  assert.deepEqual(started, [free]);
+  for (let i = 0; i < 10; i++) env.advance(120);
+  assert.deepEqual(started, [free]);
+  held._held = false;
+  env.advance(120);
+  assert.deepEqual(started, [free, held]);
+  assert.equal(env.timers, 0);
+  assert.ok(env.observer.disconnected);
+});

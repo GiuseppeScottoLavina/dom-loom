@@ -25,6 +25,7 @@ async function check(name, fn) {
 async function open(browser, url, options = {}) {
   const page = await browser.newPage({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1, ...options });
   if (options.noGpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+  if (options.vendor) await page.addInitScript((vendor) => Object.defineProperty(Navigator.prototype, 'vendor', { get: () => vendor }), options.vendor);
   // Every canvas the page stage takes, and every change of its renderer.
   await page.addInitScript(() => {
     window.__canvases = 0;
@@ -329,6 +330,79 @@ async function run(path, browser, url) {
     await ended();
     assert.equal(await page.evaluate(() => document.querySelector('#card-4 button').dataset.n), '1', 'the click is not lost');
     assert.equal(await page.evaluate(() => !!document.querySelector('#view > canvas')), false);
+  });
+
+  if (path === 'polyfill') for (const vendor of ['Google Inc.', 'Apple Computer, Inc.']) {
+    await check(`${path}: the stages of a new view start after the transition, under its last picture (${vendor})`, async () => {
+      const turn = await open(browser, url, { vendor });
+      turn.on('pageerror', (e) => errors.push(e.message));
+      await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
+      await turn.waitForTimeout(300);
+      const seen = await turn.evaluate(async () => {
+        const view = document.querySelector('#view');
+        const lab = document.querySelector('#lab');
+        const inner = document.querySelector('#inner');
+        const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, gap: 0 };
+        let running = true;
+        const ink = (canvas) => {
+          const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 300) n++;
+          return n;
+        };
+        // What has been put over a view is a child of its stage: its content is not shown.
+        new MutationObserver((records) => {
+          for (const r of records) for (const n of r.addedNodes) {
+            if (n.className !== 'loom-cover') continue;
+            if (n.parentElement && n.parentElement.localName !== 'loom-stage') seen.misplaced++;
+            else if (r.target === inner) seen.copies += ink(n) > 50;
+            else if (r.target === view) { seen.covers += ink(n) > 50; seen.over = JSON.stringify(n.getBoundingClientRect()); }
+          }
+        }).observe(view, { childList: true, subtree: true });
+        (function watch() {
+          const started = ['#eager', '#lazy'].some((id) => document.querySelector(id)?.dataset.renderer !== 'dom' && document.querySelector(id));
+          if (view.dataset.mode && started) seen.early++;
+          if (running) requestAnimationFrame(watch);
+        })();
+        await view.transition(() => lab.replaceWith(window.panels()), { cut: 'page' });
+        seen.mode = view.dataset.mode ?? 'none';
+        for (let i = 0; i < 300; i++) {
+          const drawn = ['#eager', '#lazy'].every((id) => document.querySelector(id).dataset.renderer === 'webgpu');
+          const covered = !!view.querySelector(':scope > .loom-cover');
+          if (!drawn && !covered) seen.gap++;
+          if (drawn && !covered) break;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        running = false;
+        seen.left = document.querySelectorAll('.loom-cover').length;
+        seen.started = ['#eager', '#lazy'].map((id) => document.querySelector(id).dataset.renderer).join();
+        seen.own = Object.hasOwn(inner.querySelector('canvas') ?? {}, 'toDataURL');
+        return seen;
+      });
+      const over = JSON.parse(seen.over ?? '{}');
+      delete seen.over;
+      assert.deepEqual(seen, { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 1, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false });
+      assert.ok(over.width >= 850 && over.height >= 530, `the picture covers the view: ${JSON.stringify(over)}`);
+      await turn.close();
+    });
+  }
+
+  if (path === 'polyfill') await check(`${path}: a press takes the last picture away at once, and lands`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => document.querySelector('#view').transition(() => {
+      const view = window.panels();
+      view.querySelector('#eager button').onclick = () => (window.__pressed = true);
+      document.querySelector('#lab').replaceWith(view);
+    }, { cut: 'page' }));
+    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 1);
+    const box = await turn.evaluate(() => { const b = document.querySelector('#eager button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    await turn.mouse.move(...box);
+    await turn.mouse.down();
+    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 0);
+    await turn.mouse.up();
+    await turn.waitForFunction(() => window.__pressed, null, { timeout: 3000 });
+    await turn.close();
   });
 
   await check(`${path}: nothing throws`, async () => {

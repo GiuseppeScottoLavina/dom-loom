@@ -41,6 +41,8 @@ const FLIGHT_MS = 720;
 const MAX_KEYED = 12;
 const MAX_MOVERS = 48;
 const EXIT_MS = 420;
+const COVER_MS = 2000; // the last picture of a page stage never stays longer than this
+const COVER_REST_MS = 250;
 const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
@@ -184,6 +186,9 @@ export class LoomStage extends ElementBase {
   #parked = false;
   /** A page stage: a transition under way, and what to put back after it. */
   #paging = false;
+  #wrapped = []; // canvases whose toDataURL() is the one of #picturesAtOnce
+  #covered = false; // starts under the last picture of a page stage: without the boot sweep
+  #uncover = null; // takes that picture away
   #pageInner = false;
   #pageRestore = null;
   #observers = [];
@@ -377,7 +382,7 @@ export class LoomStage extends ElementBase {
     for (const button of this.#source.querySelectorAll('button[hold]')) this.#describeHold(button);
     this.#observe();
     const generation = ++this.#generation;
-    if (this.getAttribute('loading') === 'lazy' && typeof this.ownerDocument?.defaultView?.IntersectionObserver === 'function') {
+    if ((this.getAttribute('loading') === 'lazy' || this._held) && typeof this.ownerDocument?.defaultView?.IntersectionObserver === 'function') {
       this.#startEnhancement = scheduleLazyStage(this, () => {
         this.#startEnhancement = null;
         this.#ready = this.#enhance(generation);
@@ -407,6 +412,7 @@ export class LoomStage extends ElementBase {
 
   #teardown() {
     ++this.#generation;
+    this.#uncover?.();
     this.#startEnhancement = null;
     this.#listeners?.abort();
     for (const o of this.#observers) o.disconnect();
@@ -846,6 +852,8 @@ export class LoomStage extends ElementBase {
         if (node.nodeType === 1 && node.localName === 'hic-layer') continue;
         // A list's popover in the top layer (see selects): next to the canvas, not in it.
         if (node.nodeType === 1 && node.hasAttribute('data-loom-float')) continue;
+        // A picture over the view (see #picturesAtOnce, #coverUntilDrawn): not content.
+        if (node.nodeType === 1 && node.className === 'loom-cover') continue;
         this.#source.append(node);
       }
     });
@@ -931,9 +939,34 @@ export class LoomStage extends ElementBase {
     return Math.min(width, document.documentElement.clientWidth);
   }
 
+  /**
+   * @internal Whether the stage waits to start: it is in the new view of a page stage that
+   * is changing view on the polyfill. The polyfill shows the view as a picture, with what a
+   * canvas in it shows at that moment: a stage that starts then has drawn nothing yet, and
+   * stayed empty until the end of the transition. As plain HTML its content is in the picture.
+   */
+  get _held() {
+    const outer = this.parentElement?.closest('loom-stage[page]');
+    return Boolean(outer?.dataset.mode && !outer.dataset.mode.startsWith('native'));
+  }
+
   /** @internal Draws a frame now (a stage at rest that a page stage has just moved into its canvas). */
   _repaint() {
     this.#compositor?.requestRender();
+  }
+
+  /**
+   * @internal A copy of what the stage shows, or null. A frame is drawn for it and copied in
+   * the same task: after that a WebGPU canvas may be empty for whoever reads it.
+   */
+  async _still() {
+    const canvas = this.#canvas;
+    if (!canvas || !this.#compositor?.drawn || !(await this.#compositor.shown()) || canvas !== this.#canvas) return null;
+    const still = document.createElement('canvas');
+    still.width = canvas.width;
+    still.height = canvas.height;
+    still.getContext('2d').drawImage(canvas, 0, 0);
+    return still;
   }
 
   /** @internal Sizes the canvas to its content now (an overlay whose dialog has just opened). */
@@ -1429,6 +1462,7 @@ export class LoomStage extends ElementBase {
       await update?.();
       return;
     }
+    this.#uncover?.();
     this.#paging = true;
     let active = false;
     try {
@@ -1448,9 +1482,103 @@ export class LoomStage extends ElementBase {
     } finally {
       // The view goes back to the page: not under a press, which would lose its click.
       if (active) await this.#released();
-      if (active) this.#deactivatePage();
+      if (active) await this.#giveBack();
       this.#paging = false;
     }
+  }
+
+  /** The stages of the view that are on screen. */
+  #stagesInSight() {
+    return [...this.#source.querySelectorAll('loom-stage')].filter((stage) => {
+      const r = stage.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    });
+  }
+
+  /**
+   * The polyfill puts in its picture of the view the toDataURL() of each canvas in it, as an
+   * <img>. Two things go wrong with that in Safari (measured on 27.2), and the stages of the
+   * view were left empty or black:
+   * - a canvas at rest loses what it shows when it is moved or read: each draws a frame for its
+   *   copy before the move. The copy lies over the canvas, which is empty once read;
+   * - a large picture inside an SVG image is decoded late, and the first drawing, the one that
+   *   is kept, has none. In an SVG image of its own, with decoding="sync", it is there at once.
+   * Returns the copies, for the caller to remove when the view moves.
+   */
+  async #picturesAtOnce() {
+    const copies = [];
+    if (!navigator.vendor?.startsWith('Apple')) return copies;
+    const stages = this.#stagesInSight().filter((stage) => stage.#canvas);
+    await Promise.all(stages.map(async (stage) => {
+      const still = await stage._still();
+      const canvas = stage.#canvas;
+      if (!still || !canvas) return;
+      still.className = 'loom-cover';
+      still.setAttribute('aria-hidden', 'true');
+      Object.assign(still.style, {
+        position: 'absolute', left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`,
+      });
+      canvas.after(still);
+      copies.push(still);
+      const { width, height } = still;
+      const picture = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${still.toDataURL()}"/></svg>`)}`;
+      canvas.toDataURL = () => picture;
+      this.#wrapped.push(canvas);
+      stage._repaint();
+    }));
+    // The copies are on screen before the view transition of #activatePage takes its picture of
+    // it: without this wait the picture had empty stages.
+    if (copies.length) for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    return copies;
+  }
+
+  /**
+   * The end of a page stage's transition: the page gets its HTML back. The stages of the new
+   * view that waited for it (see _held) start now, and show nothing until their first frame:
+   * the last picture of the view stays over them until then, or until somebody does something.
+   */
+  async #giveBack() {
+    const waiting = this.#stagesInSight().filter((stage) => stage._held && stage.#startEnhancement);
+    const eager = [...this.#source.querySelectorAll('loom-stage:not([loading=lazy])')].filter((stage) => stage._held && stage.#startEnhancement);
+    const cover = waiting.length ? await this._still() : null;
+    const { left, top, width, height } = this.#canvas?.style ?? {};
+    this.#deactivatePage();
+    // Not awaited: the page is the visitor's again.
+    if (cover && this.isConnected) this.#coverUntilDrawn(cover, { left, top, width, height }, waiting);
+    for (const stage of eager) if (!waiting.includes(stage) || !cover) void stage.ready;
+  }
+
+  async #coverUntilDrawn(cover, place, waiting) {
+    cover.className = 'loom-cover';
+    cover.setAttribute('aria-hidden', 'true');
+    Object.assign(cover.style, place);
+    this.append(cover);
+    const { scrollY: shownAt } = window;
+    const done = new AbortController();
+    const uncover = () => {
+      done.abort();
+      cover.remove();
+      if (this.#uncover === uncover) this.#uncover = null;
+    };
+    this.#uncover = uncover;
+    for (const type of ['pointerdown', 'wheel', 'keydown', 'resize']) addEventListener(type, uncover, { capture: true, passive: true, signal: done.signal });
+    addEventListener('scroll', () => Math.abs(scrollY - shownAt) > 1 && uncover(), { passive: true, signal: done.signal });
+    setTimeout(uncover, COVER_MS);
+    for (const stage of waiting) stage.#covered = true;
+    // One after the other, as a lazy stage does: each takes some of the main thread.
+    for (const stage of waiting) {
+      if (done.signal.aborted) break;
+      await stage.ready;
+    }
+    while (!done.signal.aborted && waiting.some((stage) => stage.isConnected && stage.#compositor && !stage.#compositor.drawn)) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    for (const stage of waiting) stage.#covered = false;
+    // Safari leaves a large background image out of the first picture of a stage, too.
+    if (!done.signal.aborted) await new Promise((resolve) => setTimeout(resolve, COVER_REST_MS));
+    if (done.signal.aborted) return;
+    await cover.animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out' }).finished.catch(() => {});
+    uncover();
   }
 
   /** Moves the visible part of a page stage's view into a canvas over it, and starts its compositor. */
@@ -1468,6 +1596,11 @@ export class LoomStage extends ElementBase {
     if (box.bottom <= 0 || height < 1) return false;
     this.#readColors();
     const native = String(runtime.mode).startsWith('native');
+    const copies = native ? [] : await this.#picturesAtOnce();
+    const enter = () => {
+      for (const copy of copies) copy.remove();
+      return this.#enterPage(runtime, box, top, height, generation, native);
+    };
     // A canvas just moved in shows nothing until its first picture is drawn, a frame or two
     // after the move: the polyfill keeps its content invisible, and Chrome's own HTML-in-Canvas
     // can present it before it has drawn. A view transition holds the picture of the screen
@@ -1478,7 +1611,7 @@ export class LoomStage extends ElementBase {
       root.classList.add('loom-page-swap');
       let entered = false;
       const swap = document.startViewTransition(async () => {
-        entered = await this.#enterPage(runtime, box, top, height, generation, native);
+        entered = await enter();
       });
       swap.finished.catch(() => {}).finally(() => root.classList.remove('loom-page-swap'));
       try {
@@ -1489,7 +1622,7 @@ export class LoomStage extends ElementBase {
       }
       return entered;
     }
-    const entered = await this.#enterPage(runtime, box, top, height, generation, native);
+    const entered = await enter();
     // The old view's picture first: the transition keeps it as the page that leaves.
     if (entered) await this._settled(800);
     return entered;
@@ -1584,6 +1717,7 @@ export class LoomStage extends ElementBase {
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
     // plus the room left above a view that starts lower).
     const shownTop = parseFloat(canvas.style.top) - source.scrollTop + (parseFloat(source.style.paddingTop) || 0);
+    for (const wrapped of this.#wrapped.splice(0)) delete wrapped.toDataURL;
     this.#host?.destroy();
     this.#host = null;
     this.#compositor = null;
@@ -1666,7 +1800,7 @@ export class LoomStage extends ElementBase {
       // An overlay opens with its own motion (dom-loom/dialog), not with the boot sweep; and
       // boot="none" on the stage or around it (an app's start-up) starts it without one.
       const still = this.closest('[boot]')?.getAttribute('boot') === 'none';
-      this.#boot = this.reduced || !this.skin.boot || this.overlay || still ? null : { start: NaN };
+      this.#boot = this.reduced || !this.skin.boot || this.overlay || still || this.#covered ? null : { start: NaN };
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 
