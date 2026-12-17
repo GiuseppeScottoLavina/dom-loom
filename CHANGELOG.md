@@ -2,6 +2,18 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.4 - 2026-12-17
+
+### Changed
+
+- The polyfill is `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.0.7. A new canvas gets its first picture sooner when other canvases are busy, the effect host gives its canvas its final size before that picture, and a write that changes nothing no longer throws away a picture being made. With DomLoom that is a page stage's turn: its view goes into a new canvas, among the stages of the page. 1.0.7 is published under npm's `next` tag, so `^1.0.6` still installed 1.0.6: the range names 1.0.7. In Safari on an iPad Pro 11" (iPadOS 27.2.1), in an app whose page stage turns between three sections, the new page is at rest sooner after the turn's update: 296 ms against 410 for one section, 642 against 695 for another, 288 against 289 for the third (means of 9 turns each).
+
+### Fixed
+
+- A page stage says it is drawn by WebGPU (`data-renderer`, `data-mode`) before its view goes into the canvas. It said so once its compositor had started: the CSS of the view changed (base.css hides the native parts the skin draws) while the polyfill was making its first picture, which was thrown away and made again. In the same app on the same iPad, the turn to the section with the most content was at rest after 542 ms against 642 (the slowest of 9, 582 against 834), and none of its first pictures was thrown away, against all nine.
+- A stage writes `data-draws` only when its value changes. A page stage wrote it again at every turn, and the polyfill before 1.0.7 rebuilt its pictures for it.
+- A page stage whose compositor cannot start (no WebGPU context, a pipeline that fails) gives its view back to the page, and the view changes without a transition. The view stayed in the canvas, and the change never happened.
+
 ## 0.5.3 - 2026-12-17
 
 The code is 0.5.2's: this release brings the corrected documentation to the package.

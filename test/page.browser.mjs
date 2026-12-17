@@ -2,6 +2,8 @@
 // own HTML-in-Canvas and on the polyfill: plain HTML at rest; a transition draws only the
 // visible part of a tall view, keeps the stages inside it in the picture, flies a title,
 // takes clicks on the new view during the cut, and gives the page back where it was shown.
+// It says it is drawn by WebGPU before its view goes into the canvas (a later write threw
+// the first picture away), and when its compositor cannot start, the view changes as HTML.
 //   node test/page.browser.mjs            both paths
 //   node test/page.browser.mjs --native   only the native path
 import assert from 'node:assert/strict';
@@ -386,6 +388,65 @@ async function run(path, browser, url) {
       await turn.close();
     });
   }
+
+  await check(`${path}: a page stage says it is drawn by WebGPU before its view goes into the canvas, and no picture of the view is thrown away`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    const r = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      // The stage's attributes that its CSS tests, and its canvas coming and going, in order.
+      // One written while the view is in the canvas changes the CSS of a view whose first
+      // picture is being made: the polyfill throws that picture away and makes it again.
+      const order = [];
+      new MutationObserver((records) => {
+        for (const m of records) {
+          if (m.type === 'attributes') order.push(`${m.attributeName}=${m.attributeName === 'data-mode' ? Boolean(view.dataset.mode) : view.getAttribute(m.attributeName)}`);
+          for (const n of m.addedNodes) if (n.localName === 'canvas') order.push('canvas in');
+          for (const n of m.removedNodes) if (n.localName === 'canvas') order.push('canvas out');
+        }
+      }).observe(view, { attributes: true, attributeFilter: ['data-renderer', 'data-mode', 'data-draws'], childList: true });
+      // The polyfill's pictures thrown away before they were shown (its counters are the
+      // page's). Chrome builds the first one only after createHost: there a late write throws
+      // nothing away, and the order above is what tells. Safari on an iPad was still decoding.
+      const dropped = () => Math.max(0, ...(window[Symbol.for('hic.installed')]?.report().canvases ?? []).map((c) => c.stats.snapshot.dropped));
+      const before = dropped();
+      await view.transition(() => document.querySelector('#lab').replaceWith(window.recipes()));
+      return { order, dropped: dropped() - before };
+    });
+    assert.deepEqual(r.order, ['data-renderer=webgpu', 'data-mode=true', 'canvas in', 'canvas out', 'data-renderer=dom', 'data-mode=false']);
+    assert.equal(r.dropped, 0, 'no picture of the view thrown away');
+    await turn.close();
+  });
+
+  await check(`${path}: a page stage whose compositor cannot start gives its view back, and the view changes all the same`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    const r = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      // The page stage's canvas gets no WebGPU context: its effect host fails to start.
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type === 'webgpu' && this.parentElement === view ? null : get.call(this, type, ...rest);
+      };
+      const fallbacks = [];
+      view.addEventListener('loom-fallback', () => fallbacks.push(view.dataset.renderer));
+      try {
+        await view.transition(() => document.querySelector('#lab').replaceWith(window.recipes()));
+      } finally {
+        HTMLCanvasElement.prototype.getContext = get;
+      }
+      return {
+        fallbacks,
+        renderer: view.dataset.renderer,
+        mode: view.dataset.mode ?? null,
+        canvas: !!view.querySelector(':scope > canvas'),
+        view: !!view.querySelector(':scope > .loom-source > #recipes'),
+        height: view.style.height,
+      };
+    });
+    assert.deepEqual(r, { fallbacks: ['dom'], renderer: 'dom', mode: null, canvas: false, view: true, height: '' });
+    await turn.close();
+  });
 
   if (path === 'polyfill') await check(`${path}: a press takes the last picture away at once, and lands`, async () => {
     const turn = await open(browser, url);

@@ -848,7 +848,10 @@ export class LoomStage extends ElementBase {
 
   #readColors() {
     // The native parts this skin paints itself (base.css hides them on the GPU path).
-    this.dataset.draws = (this.skin?.draws ?? ['focus', 'thumbs', 'gauges']).join(' ');
+    // Written only when it changes: a write of the same value rebuilt the pictures of the
+    // polyfill before 1.0.7.
+    const draws = (this.skin?.draws ?? ['focus', 'thumbs', 'gauges']).join(' ');
+    if (this.dataset.draws !== draws) this.dataset.draws = draws;
     const probes = Object.entries(this.skin?.tokens ?? {}).map(([name, [property, fallback]]) => {
       const probe = document.createElement('span');
       probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;';
@@ -1641,6 +1644,8 @@ export class LoomStage extends ElementBase {
         entered = await enter();
       });
       swap.finished.catch(() => {}).finally(() => root.classList.remove('loom-page-swap'));
+      // Skipped before it shows (a stage that could not start): its ready rejects.
+      swap.ready.catch(() => {});
       try {
         await swap.updateCallbackDone;
         if (entered) await this._settled(800);
@@ -1672,6 +1677,11 @@ export class LoomStage extends ElementBase {
     Object.assign(source.style, {
       width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
     });
+    // The stage says it is drawn by WebGPU before its view goes into the canvas: base.css then
+    // hides the native parts the skin draws. Said after the move, it changed the CSS of a view
+    // whose first picture was being made, and the polyfill threw that picture away.
+    this.dataset.renderer = 'webgpu';
+    this.dataset.mode = runtime.mode;
     source.setAttribute('drawable', '');
     this.insertBefore(canvas, source);
     canvas.setAttribute('content', 'drawable');
@@ -1682,15 +1692,24 @@ export class LoomStage extends ElementBase {
     // no picture of a canvas just moved in until it draws: a frame each. (The polyfill copies
     // what a canvas shows.)
     if (native) for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
-    await Promise.resolve();
-    const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
-    this.#host = host;
-    this.#boot = null;
-    await host.addPlugin(createCompositor(runtime, this), {});
-    if (generation !== this.#generation) return true;
-    this.dataset.renderer = 'webgpu';
-    this.dataset.mode = runtime.mode;
-    return true;
+    try {
+      await Promise.resolve();
+      const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
+      // Taken down meanwhile: the stage has already given its view back (#release).
+      if (generation !== this.#generation) {
+        host.destroy();
+        return false;
+      }
+      this.#host = host;
+      this.#boot = null;
+      await host.addPlugin(createCompositor(runtime, this), {});
+    } catch (error) {
+      // The view goes back to the page as plain HTML, and the change of view happens without
+      // a transition.
+      this.#fallback(generation, error);
+      return false;
+    }
+    return generation === this.#generation;
   }
 
   /**
