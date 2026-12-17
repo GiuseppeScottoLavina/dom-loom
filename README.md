@@ -448,6 +448,8 @@ npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 npm run build            # the demo and the guide in dist/
 ```
 
+The browser suites need a GPU. CI runs the unit tests, the types, the build and `npm run test:startup` on a software WebGPU (SwiftShader); the other suites run locally before every release.
+
 `npm run test:browser` uses `/Applications/Google Chrome.app` or `CHROME_PATH`. It checks that no frame renders at rest, compares pressed GPU pixels with the input mapper, and checks the hold guard, form validation, a click on an element in flight, the damage trail of a meter, the scoped cut of the tabs, a click on a sliding summary, sorting, the mapping of a press on a row in flight, pagination and steppers, the DOM fallback and reduced motion.
 
 `npm run test:effects` runs each `test/effects-*.browser.mjs` suite in its own process, on the native path and the polyfill path. It checks that the glass really magnifies and a click inside it reaches the magnified button, that a lit surface moves no pixel, that a stirred panel settles by itself and a click lands on the button shown where the water displaced it, that water stops when nobody is there and `fps` caps its frames, that a vessel pours from the old levels to the new ones, that shards leave through the input mapper and the picture alike, that a curling or melting page takes input only where the new page is live, and that every stage rests, with reduced motion and without WebGPU.

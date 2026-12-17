@@ -1,8 +1,9 @@
-# Checks every push and pull request.
+# Checks every push to a branch and every pull request (a tag points to a commit already checked).
 name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -22,11 +23,15 @@ jobs:
       - run: npm run test:types
       - run: npm run build
 
-  # The browser suite on Chrome with a software WebGPU (SwiftShader). Experimental:
-  # it has not run on GitHub yet, so it does not block; the suite runs locally on a GPU.
+  # In Chrome with a software WebGPU (SwiftShader): stages start on both paths and no
+  # click is lost meanwhile (test:startup, whose "hardware" pass runs on SwiftShader here).
+  # The other browser suites compare GPU pixels and frame timing, which SwiftShader on a
+  # hosted runner cannot keep up with (measured on 2026-12-17: app, dialog, select and page
+  # fail half their checks or more, effects and guide time out), and GitHub's macOS runners
+  # with a GPU are rarely available: they run locally on a GPU (CONTRIBUTING.md, "Checks").
   browser:
     runs-on: ubuntu-latest
-    continue-on-error: true
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,28 +43,8 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
-      - run: xvfb-run --auto-servernum npm run test:browser
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface
-      - run: xvfb-run --auto-servernum npm run test:app
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface
-      - run: xvfb-run --auto-servernum npm run test:dialog
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface
-      - run: xvfb-run --auto-servernum npm run test:select
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface
-      - run: xvfb-run --auto-servernum npm run test:page
-        env:
-          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface
-      # Here the "hardware" pass already runs on SwiftShader (CHROME_ARGS).
       - run: xvfb-run --auto-servernum npm run test:startup -- --gpu=hardware
+        timeout-minutes: 10
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           CHROME_ARGS: --use-webgpu-adapter=swiftshader --enable-features=Vulkan --use-vulkan=swiftshader --use-angle=swiftshader --disable-vulkan-surface

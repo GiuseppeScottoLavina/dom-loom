@@ -36,6 +36,8 @@ npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 
 `npm run test:visual` reports how many pixels changed per stage. A change that is meant to look different shows up there too: say so in the pull request.
 
+The browser suites need Chrome on a machine with a GPU: they compare GPU pixels with the input mapper and time frames. GitHub's CI runs `npm test`, `npm run test:types`, the build and `npm run test:startup` on a software WebGPU (SwiftShader); the other browser suites cannot keep up there, so run them locally and say in the pull request which ones passed.
+
 ## The rules of the codebase
 
 - **The DOM holds still, the GPU moves.** Hover, press, drag and focus change shader uniforms, never CSS. The DOM changes only when a control's state does.
