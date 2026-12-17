@@ -105,11 +105,12 @@ try {
           });
           await split.goto(`${url}test/fixtures/startup.html`);
           // The content has moved into the canvas, and the renderer does not route input yet.
-          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer !== 'dom', null, { polling: 'raf', timeout: 15000 });
+          // Generous waits: on a software WebGPU in CI a stage takes over 10 s to start.
+          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer !== 'dom', null, { polling: 'raf', timeout: 60000 });
           const at = await split.evaluate(() => { const r = document.querySelector('#b1').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
           await split.mouse.move(...at);
           await split.mouse.down();
-          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer === 'webgpu', null, { timeout: 30000 });
+          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer === 'webgpu', null, { timeout: 60000 });
           await split.waitForTimeout(800);
           await split.mouse.up();
           await split.waitForTimeout(200);
