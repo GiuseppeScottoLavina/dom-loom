@@ -18,7 +18,7 @@ export class Fields {
     stage.listen('focusin', (e) => {
       if (!e.target.matches?.(TEXTUAL) || !root.contains(e.target)) return;
       const s = state(e.target);
-      s.scanAt = e.timeStamp;
+      s.scanAt = performance.now();
       s.under.set(1);
       if (stage.reduced) s.under.snap();
       stage.play('scan');
@@ -39,9 +39,10 @@ export class Fields {
     stage.listen('invalid', (e) => {
       if (!root.contains(e.target)) return;
       const target = e.target.matches(CHOICE) ? (e.target.closest('label') ?? e.target) : e.target;
-      state(target).glitchAt = e.timeStamp;
-      if (e.timeStamp - this.lastError > 200) stage.play('error');
-      this.lastError = e.timeStamp;
+      const now = performance.now();
+      state(target).glitchAt = now;
+      if (now - this.lastError > 200) stage.play('error');
+      this.lastError = now;
       stage.wake();
     }, { capture: true });
   }

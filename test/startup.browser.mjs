@@ -1,7 +1,8 @@
 // A stage's start, on a hardware GPU and on software WebGPU (SwiftShader, where compiling
 // the compositor takes seconds), on Chrome's own HTML-in-Canvas and on the polyfill: a click
-// is never lost while a stage starts, a lazy stage that comes into view takes clicks at
-// once, and a start that fails leaves the content as it was.
+// is never lost while a stage starts, not even one whose press begins before the stage has
+// drawn and ends after, a lazy stage that comes into view takes clicks at once, and a start
+// that fails leaves the content as it was.
 //   node test/startup.browser.mjs            every path
 //   node test/startup.browser.mjs --native   only Chrome's own HTML-in-Canvas
 //   node test/startup.browser.mjs --gpu=software   only software WebGPU (or --gpu=hardware)
@@ -93,6 +94,31 @@ try {
           assert.deepEqual(errors, []);
         });
         await page.close();
+
+        // A new page costs minutes on software WebGPU, and the press splits the same way there.
+        if (gpu === 'hardware') await check(`${path}, ${gpu}: a press that begins before the stage has drawn and ends after it clicks once`, async () => {
+          const split = await browser.newPage({ viewport: { width: 800, height: 600 } });
+          split.on('pageerror', (e) => errors.push(e.message));
+          await split.addInitScript(() => {
+            window.__down = [];
+            addEventListener('pointerdown', (e) => window.__down.push(e.target.localName), true);
+          });
+          await split.goto(`${url}test/fixtures/startup.html`);
+          // The content has moved into the canvas, and the renderer does not route input yet.
+          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer !== 'dom', null, { polling: 'raf', timeout: 15000 });
+          const at = await split.evaluate(() => { const r = document.querySelector('#b1').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+          await split.mouse.move(...at);
+          await split.mouse.down();
+          await split.waitForFunction(() => document.querySelector('#eager').dataset.renderer === 'webgpu', null, { timeout: 30000 });
+          await split.waitForTimeout(800);
+          await split.mouse.up();
+          await split.waitForTimeout(200);
+          const r = await split.evaluate(() => ({ down: window.__down[0], n: Number(document.querySelector('#b1').dataset.n ?? 0) }));
+          // Chrome's own HTML-in-Canvas hits the content from the start: there, nothing is split.
+          if (path === 'polyfill') assert.equal(r.down, 'canvas', 'the press begins on the bare canvas');
+          assert.equal(r.n, 1, 'the button gets one click');
+          await split.close();
+        });
 
         await check(`${path}, ${gpu}: a start that fails leaves the content as it was`, async () => {
           const failing = await browser.newPage({ viewport: { width: 800, height: 600 } });

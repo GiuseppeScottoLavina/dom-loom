@@ -35,7 +35,17 @@ async function open(browser, url, { reduced = false, noGpu = false, clock = fals
   page.on('console', (m) => {
     if (m.type() === 'error' && !m.text().includes('404')) errors.push(m.text());
   });
-  if (clock) await page.clock.install();
+  if (clock) {
+    await page.clock.install();
+    // Frames come from requestAnimationFrame and, on Chrome's own HTML-in-Canvas, from the
+    // canvas's paint event, timed by document.timeline. In a browser both give the frame's
+    // time; page.clock fakes only the first, and a curl started on one and drawn on the other
+    // would jump by the clock's pause. The timeline follows the fake clock too.
+    await page.addInitScript(() => Object.defineProperty(AnimationTimeline.prototype, 'currentTime', {
+      configurable: true,
+      get() { return performance.now(); },
+    }));
+  }
   await page.goto(`${url}test/fixtures/effects-f.html`);
   const renderer = await page.evaluate(() =>
     customElements.whenDefined('loom-stage').then(async () => (await Promise.all([...document.querySelectorAll('loom-stage')].map((s) => s.ready)))));

@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.2 - 2026-12-17
+
+### Changed
+
+- The polyfill is `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.0.6, which does less work on the main thread when a page resizes a canvas or brings a new one: with DomLoom, a stage that changes size, a dialog or a drawer whose overlay stage opens, a page's toast that arrives. In Safari on an iPad Pro 11" (iPadOS 27.2.1), opening the demo's drawer and its confirm dialog four times each drops 12 and 10 frames, against 30 and 31 on 1.0.5, and the longest pause of the first opening goes from about 155 to 105 ms; three of a page's toasts drop 2 frames, against 5. A rule that a page changes through the CSSOM (`rule.selectorText = …`, `rule.style = …`) now reaches a stage's picture and its hit testing at once. Every stage of the demo draws the same pixels as on 1.0.5.
+
+### Fixed
+
+- A press that begins on a stage before its first frame and ends after it clicks the control it ended on. On the polyfill the press began on the bare canvas and ended on the control, so the browser gave the click to the stage, and it was lost: a press on a button of a new view right after a page stage's transition, for one. It could happen on 1.0.5 too; with 1.0.6 such a press met it seven times in ten.
+- A hold button (`hold`) completes its hold in Safari on macOS when the press is automated (WebDriver): the hold, the press marks and the toggles timed themselves from the event's `timeStamp`, which Safari gives such input from another origin than the frames'. They now read the time when the event arrives.
+
 ## 0.5.1 - 2026-12-16
 
 ### Fixed

@@ -148,6 +148,13 @@ async function open(browser, url, { reduced = false, noGpu = false } = {}) {
     window.__freeze = { at: null };
     performance.now = () => window.__freeze.at ?? real();
     window.requestAnimationFrame = (cb) => raf((ts) => cb(window.__freeze.at ?? ts));
+    // On Chrome's own HTML-in-Canvas a frame also comes from the canvas's paint event, timed
+    // by document.timeline: it stands still with the rest.
+    const timeline = Object.getOwnPropertyDescriptor(AnimationTimeline.prototype, 'currentTime').get;
+    Object.defineProperty(AnimationTimeline.prototype, 'currentTime', {
+      configurable: true,
+      get() { return window.__freeze.at ?? timeline.call(this); },
+    });
   });
   const page = await context.newPage();
   const errors = [];
@@ -272,7 +279,7 @@ async function run(path, browser, url) {
     assert.ok(covered > 25, `shards are drawn in the free region (${covered} samples)`);
     // A shard that is as dark as the panel behind it is mapped but cannot be told apart in a picture.
     assert.ok(drawnOnly <= 3 + 0.06 * covered, `a visible shard takes no input (${drawnOnly} of ${covered})`);
-    assert.ok(agreed / total > 0.9, `the mapper agrees with the picture on ${((agreed / total) * 100).toFixed(1)}% of ${total} samples`);
+    assert.ok(agreed / total > 0.97, `the mapper agrees with the picture on ${((agreed / total) * 100).toFixed(1)}% of ${total} samples`);
   });
 
   await check(`${path}: the stage rests after the shatter and the page is live where the shards were`, async () => {

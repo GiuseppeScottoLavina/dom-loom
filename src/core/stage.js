@@ -182,6 +182,8 @@ export class LoomStage extends ElementBase {
   #scale = { rect: null, x: 1, y: 1 };
   /** Pointers pressed on the stage and not released yet: its content does not move into the canvas under one. */
   #pressing = new Set();
+  /** A press that began on the bare canvas before the first frame: its pointer, and where it ended. */
+  #split = null;
   /** Disconnected in a move that may connect it again in the same task (no moveBefore). */
   #parked = false;
   /** A page stage: a transition under way, and what to put back after it. */
@@ -357,11 +359,17 @@ export class LoomStage extends ElementBase {
       this.#unlockAudio();
       this.#press = { point: this.pointOf(e), at: performance.now() };
       this.#pressing.add(e.pointerId);
+      this.#split = e.target === this.#canvas && this.#undrawn() ? { id: e.pointerId, end: null } : null;
     }, { capture: true });
     const released = (e) => this.#pressing.delete(e.pointerId);
     this.listenGlobal('pointerup', released, { capture: true });
     this.listenGlobal('pointercancel', released, { capture: true });
+    this.listenGlobal('pointerup', (e) => {
+      if (this.#split?.id === e.pointerId) this.#split.end = e.target;
+    }, { capture: true });
+    this.listenGlobal('pointercancel', () => (this.#split = null), { capture: true });
     this.listen('keydown', () => this.#unlockAudio(), { capture: true });
+    this.listen('click', this.#forwardSplit, { capture: true });
     this.listen('click', (e) => this.#guardHold(e), { capture: true });
     const connection = this.#listeners.signal;
     this.listen('reset', () => setTimeout(() => {
@@ -469,9 +477,7 @@ export class LoomStage extends ElementBase {
    * (the old page of a transition) and stays there.
    */
   #forwardClick = (event) => {
-    if (event.target !== this.#canvas) return;
-    const state = this.dataset.renderer;
-    if (state !== 'loading' && !(state === 'webgpu' && !this.#compositor?.drawn)) return;
+    if (event.target !== this.#canvas || !this.#undrawn()) return;
     let hit = null;
     // The last element whose box holds the point, in document order: the innermost or the
     // one laid out later (on top).
@@ -483,6 +489,27 @@ export class LoomStage extends ElementBase {
     event.stopImmediatePropagation();
     hit.closest('button, a[href], input, select, textarea, summary, label, [tabindex]')?.focus({ preventScroll: true });
     hit.click();
+  };
+
+  /** Started, with its content in the canvas, and not drawn yet: the renderer routes no input. */
+  #undrawn() {
+    const state = this.dataset.renderer;
+    return state === 'loading' || (state === 'webgpu' && !this.#compositor?.drawn);
+  }
+
+  /**
+   * A press that began on the bare canvas before the first frame and ended on an element of
+   * the content, once the renderer routes input: the browser gives its click to the nearest
+   * element that holds both, the stage. It goes to the element the press ended on.
+   */
+  #forwardSplit = (event) => {
+    const end = this.#split?.end;
+    this.#split = null;
+    if (!end || end === this.#canvas || !this.#source?.contains(end)) return;
+    if (this.#source.contains(event.target) || !event.target.contains(end)) return;
+    event.stopImmediatePropagation();
+    end.closest('button, a[href], input, select, textarea, summary, label, [tabindex]')?.focus({ preventScroll: true });
+    end.click();
   };
 
   /** A pointer event's point as the user sees it, in the canvas's CSS pixels. */
@@ -788,17 +815,17 @@ export class LoomStage extends ElementBase {
     // key presses on the button keep needing the hold.
     const pressed = presses?.list.some((p) => p.el === button);
     if (event.detail === 0 && !pressed) {
-      if (this.#armed?.el === button && event.timeStamp - this.#armed.at < ARM_MS) {
+      if (this.#armed?.el === button && performance.now() - this.#armed.at < ARM_MS) {
         this.#armed = null;
         this.#announce('');
         return;
       }
-      this.#armed = { el: button, at: event.timeStamp };
+      this.#armed = { el: button, at: performance.now() };
       this.#announce(wordFor(button, 'holdArmed', button.textContent.trim()));
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (presses && !presses.holding(button)) presses.nudge(button, event.timeStamp);
+    if (presses && !presses.holding(button)) presses.nudge(button, performance.now());
   }
 
   /** Says something to screen readers, from a live region of the stage. */

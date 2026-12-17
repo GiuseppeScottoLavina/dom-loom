@@ -11,13 +11,15 @@ export class Presses {
     this.bursts = [];
     this.nudges = [];
     const root = stage.source;
+    // Times are read when an event arrives, on the clock of the frames: an event's own
+    // timeStamp is not always on it (Safari on macOS gives automated input another origin).
     stage.listen('pointerdown', (e) => {
       if (e.button !== 0) return;
       const el = pressable(e.target, root);
       if (!el) return;
-      this.start(el, stage.pointOf(e), e.timeStamp, e.pointerId);
+      this.start(el, stage.pointOf(e), performance.now(), e.pointerId);
     });
-    const release = (e) => this.release(e.timeStamp, e.pointerId);
+    const release = (e) => this.release(performance.now(), e.pointerId);
     // A press can end anywhere, also outside the stage.
     stage.listenGlobal('pointerup', release);
     stage.listenGlobal('pointercancel', release);
@@ -25,12 +27,12 @@ export class Presses {
       if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
       const el = e.target.closest?.('button, summary');
       if (!el || !root.contains(el) || el.disabled) return;
-      this.start(el, center(stage.rectOf(el)), e.timeStamp, e.key);
+      this.start(el, center(stage.rectOf(el)), performance.now(), e.key);
     });
     stage.listenGlobal('keyup', (e) => {
-      if (e.key === ' ' || e.key === 'Enter') this.release(e.timeStamp, e.key);
+      if (e.key === ' ' || e.key === 'Enter') this.release(performance.now(), e.key);
     });
-    stage.listenGlobal('blur', (e) => this.release(e.timeStamp));
+    stage.listenGlobal('blur', () => this.release(performance.now()));
   }
   start(el, point, now, owner) {
     const press = {

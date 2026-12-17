@@ -9,8 +9,8 @@ export class Toggles {
     this.rings = [];
     stage.listen('change', (e) => {
       const el = e.target;
-      if (el.matches?.('input[type=checkbox]')) this.toggled(el, e.timeStamp);
-      else if (el.matches?.('input[type=radio]')) this.selected(el, e.timeStamp);
+      if (el.matches?.('input[type=checkbox]')) this.toggled(el, performance.now());
+      else if (el.matches?.('input[type=radio]')) this.selected(el, performance.now());
     });
     this.sync();
   }

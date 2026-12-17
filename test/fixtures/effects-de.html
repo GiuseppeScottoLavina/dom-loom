@@ -36,7 +36,8 @@
     #fx .loom-source { min-height: 460px; }
     #view { height: 420px; }
     #chips { margin: 14px 0; }
-    #card { display: block; width: 420px; min-height: 150px; padding: 18px; margin: 14px 0; border: 1px solid var(--loom-line); }
+    /* Filled: a shard of the card stands out from the panel wherever it is (test/effects-de.browser.mjs compares the picture with the mapper). */
+    #card { display: block; width: 420px; min-height: 150px; padding: 18px; margin: 14px 0; border: 1px solid var(--loom-line); background: #3a6fd8; }
     #card h3 { margin: 0 0 8px; }
     .row { display: flex; gap: 10px; margin: 10px 0; }
     #view section { min-height: 380px; }
