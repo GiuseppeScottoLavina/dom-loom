@@ -444,6 +444,7 @@ npm run test:page        # a page stage around an app's views
 npm run test:effects     # the loupe, lit, fluid, shatter, melt, curl, water and vessel suites
 npm run test:guide       # every example of the guide, on both paths
 npm run test:types       # the public TypeScript types
+npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 npm run build            # the demo and the guide in dist/
 ```
 
