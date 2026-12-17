@@ -2,6 +2,15 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.3 - 2026-12-17
+
+The code is 0.5.2's: this release brings the corrected documentation to the package.
+
+### Fixed
+
+- The skill in the package (`skills/domloom/SKILL.md`) said it targets 0.5.0, and its blank app installed vite 7.3.7, whose dev server has a critical advisory (GHSA-p4f5-76q4-ffq7): it targets this release and installs vite 7.3.8. Its table of symptoms has 0.5.1's advice for a large photo in Safari: an `<img decoding="sync">`, not a CSS background.
+- The README lists `npm run test:visual`, and it and CONTRIBUTING say where the suites run: CI runs the unit tests, the types, the build and `npm run test:startup` on a software WebGPU; the other browser suites need a GPU and run locally before every release.
+
 ## 0.5.2 - 2026-12-17
 
 ### Changed
