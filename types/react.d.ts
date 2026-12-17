@@ -9,6 +9,8 @@ export interface LoomStageProps extends HTMLAttributes<LoomStageElement> {
   loading?: 'eager' | 'lazy';
   /** Around an app's main view: plain HTML at rest, drawn only for its transitions (transition()). */
   page?: boolean;
+  /** On a page stage: the canvas pixels per CSS pixel of its transitions (default 1 on the polyfill, the screen's density on a browser's own HTML-in-Canvas). */
+  'transition-dpr'?: number | string;
   /** No panel (background, padding, frame): the page shows through. For a stage around a layout element, or a page's toasts. */
   bare?: boolean;
   /** The parent sets the stage's height (a stretched flex or grid item), and the content takes all of it. */

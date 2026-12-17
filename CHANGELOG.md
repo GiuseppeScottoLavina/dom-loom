@@ -2,6 +2,26 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 - 2026-12-18
+
+A page stage's turn blocks the main thread less, so the other stages of the page keep moving. In Safari on an iPad Pro 11" (iPadOS 27.2.1), in an app whose nav is a bare stage with a ripple and whose page stage turns between three sections, a tap that changes section draws the nav 24 times in the 900 ms after the tap, against 13 on 0.5.4; its longest pause is about 90 ms, against 178 (the worst 112, against 200), and the turn ends after about 1900 ms, against 2310 (two rounds of taps, each interleaved with 0.5.4's). A tap that does not change section draws the same as on 0.5.4.
+
+### Added
+
+- `transition-dpr` (`transitionDpr`): the density of a page stage's canvas during a turn. On the polyfill the default is 1, whatever the display: the pictures of the old and the new page cost a quarter of what they cost at 2 on a Retina display. On native HTML-in-Canvas the default is the display's density (at most 2): measured in Chrome at density 2, a turn drops no frame either way. A value above the display's density is lowered to it. The stage at rest, and every other stage, keep the display's density. `transition-dpr="2"` gives back 0.5.4's turn, pixel for pixel but for the stage copies (below).
+
+### Changed
+
+- The stages outside a page stage keep moving while its view transition holds the screen: base.css names them (`view-transition-name: match-element`, `auto` where it is not supported) with the class `loom-live`, so the browser shows them live and not as part of the frozen picture.
+- The stages inside a page stage stop drawing during its turn: the turn shows their copies. They start again when the view goes back to the page.
+- On the polyfill in Safari, the copy of a stage inside a page stage is made at rest, half a second after the stage last drew or changed, and is used as is at the next turn; one that is not ready is made at the tap, as before. Copies are JPEG (quality 0.92) for opaque stages and PNG for the others, at the turn's density: Safari decodes them sooner. At `transition-dpr="2"` the turns' frames differ from 0.5.4's on at most 0.03 % of the pixels, by at most 28 levels, inside the copies.
+- The effect host of a turn is made after the view transition's update, not inside it, and with the canvas already at its size.
+- When the view goes back to the page, each stage that is not drawn yet is covered by its own piece of the last picture, not by one picture of the whole page.
+
+### Known limits
+
+- The view transition still holds every rendering of the document while it captures the old view and runs its update: in Safari that is the longest pause left, about 90 ms when leaving a heavy section. The picture of the old page is still made at the tap, and the pictures of the old and new pages are each one block of work on the main thread. Taking these away needs the polyfill: a picture of an element made in place, before the tap; a picture made over several frames; an effect host that keeps its canvas between turns.
+
 ## 0.5.4 - 2026-12-17
 
 ### Changed

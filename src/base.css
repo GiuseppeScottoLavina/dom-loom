@@ -56,6 +56,16 @@ loom-stage[fill] .loom-source { display: grid; grid-template-rows: minmax(0, 1fr
 html.loom-page-swap::view-transition-group(*) { animation: none; }
 html.loom-page-swap::view-transition-old(*) { animation: loom-hold 2s step-end; }
 html.loom-page-swap::view-transition-new(*) { animation: none; opacity: 0; }
+/* Only the page stage's view is held: every other stage stays live meanwhile (a nav's press
+ * keeps playing). Each is captured on its own and shown as it is now. Where a browser has
+ * neither name, the whole screen is held, as before. */
+html.loom-page-swap loom-stage:not([page], [page] loom-stage) {
+  view-transition-name: auto;
+  view-transition-name: match-element;
+  view-transition-class: loom-live;
+}
+html.loom-page-swap::view-transition-old(*.loom-live) { animation: none; opacity: 0; }
+html.loom-page-swap::view-transition-new(*.loom-live) { animation: none; opacity: 1; }
 
 /* toasts="viewport": a page's notifications, at the bottom of the viewport, above the page.
  * Put the list in a bare stage of its own. */

@@ -10,7 +10,7 @@ import { ROLL } from '../primitives/roll.js';
 import { SHIFT } from '../primitives/shift.js';
 import { primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
-import { loadRuntime, sharedDevice } from './runtime.js';
+import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
 import { getSkin } from './skin.js';
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic } from './spring.js';
@@ -43,6 +43,10 @@ const MAX_MOVERS = 48;
 const EXIT_MS = 420;
 const COVER_MS = 2000; // the last picture of a page stage never stays longer than this
 const COVER_REST_MS = 250;
+const COVER_MARGIN = 24; // CSS px of that picture kept around a stage: its glow, its bleed
+// A stage in a page stage's view, in Safari on the polyfill, has its copy for the page's
+// transition made once it has drawn nothing new for this long (see _copy).
+const COPY_QUIET_MS = 500;
 const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
@@ -189,6 +193,11 @@ export class LoomStage extends ElementBase {
   /** A page stage: a transition under way, and what to put back after it. */
   #paging = false;
   #wrapped = []; // canvases whose toDataURL() is the one of #picturesAtOnce
+  #frozen = false; // in the view of a page stage that shows it as a picture: draws no frame of its own
+  #frozenStages = []; // the stages a page stage froze for its transition
+  #news = 0; // frames that drew something new: motion, or a new picture of the content
+  #copy = null; // the copy of _copy, while it is what the stage shows
+  #copyTimer = 0;
   #covered = false; // starts under the last picture of a page stage: without the boot sweep
   #uncover = null; // takes that picture away
   #pageInner = false;
@@ -244,6 +253,33 @@ export class LoomStage extends ElementBase {
   }
 
   /**
+   * How many canvas pixels per CSS pixel a page stage draws its view with while it changes
+   * view: the `transition-dpr` attribute (a number above 0), capped at the display's and at 2. Without
+   * it: 1 on the polyfill, where the pictures of the old and the new view are made on the main
+   * thread (a quarter of the pixels of a DPR-2 screen, measured on an iPad: from 22 frames lost
+   * to 9 while the old view's picture was made), and the display's own density over a
+   * browser's own HTML-in-Canvas, which draws them on the GPU. Every other stage keeps the
+   * display's density (at most 2), and a page stage at rest is plain HTML.
+   */
+  get transitionDpr() {
+    return this.#turnDpr(String(runtimeMode() ?? this.dataset.mode ?? '').startsWith('native'));
+  }
+
+  #turnDpr(native) {
+    const value = parseFloat(this.getAttribute('transition-dpr') ?? '');
+    // Every stage's canvas is at most 2 pixels per CSS pixel.
+    const full = Math.min(devicePixelRatio || 1, 2);
+    if (value > 0) return Math.min(value, full);
+    return native ? full : Math.min(1, full);
+  }
+
+  /** Sets the `transition-dpr` attribute; null, 0 or false removes it (the default). */
+  set transitionDpr(value) {
+    if (!(value > 0)) this.removeAttribute('transition-dpr');
+    else this.setAttribute('transition-dpr', String(value));
+  }
+
+  /**
    * The most frames a second the stage draws: the `fps` attribute on it, or on the nearest
    * element around it (an app sets it once, on <html>). 0 without one: the display's rate.
    */
@@ -256,6 +292,11 @@ export class LoomStage extends ElementBase {
   set fps(value) {
     if (!(value > 0)) this.removeAttribute('fps');
     else this.setAttribute('fps', String(Math.round(value)));
+  }
+
+  /** A stage in a dialog or a popover, and a bare one, show the page around their panel. */
+  #alphaMode() {
+    return this.overlay || this.hasAttribute('bare') ? 'premultiplied' : 'opaque';
   }
 
   /** The cap goes on the canvas, where the renderer paces the frames. */
@@ -421,6 +462,8 @@ export class LoomStage extends ElementBase {
   #teardown() {
     ++this.#generation;
     this.#uncover?.();
+    clearTimeout(this.#copyTimer);
+    this.#copy = null;
     this.#startEnhancement = null;
     this.#listeners?.abort();
     for (const o of this.#observers) o.disconnect();
@@ -555,6 +598,7 @@ export class LoomStage extends ElementBase {
   /** Asks for frames until every behaviour rests. */
   wake() {
     this.#animating = true;
+    if (this.#frozen) return;
     if (this.#compositor) {
       this.#compositor.requestRender();
     } else if (!this.#domFrame) {
@@ -1255,7 +1299,67 @@ export class LoomStage extends ElementBase {
 
   /** @internal Called by the compositor once per frame. */
   _step(now, dt) {
+    const version = this.#compositor?.sourceVersion;
+    if (this._needsFrames() || version !== this.#copy?.version) {
+      this.#news++;
+      if (this.#copiesAhead()) {
+        clearTimeout(this.#copyTimer);
+        this.#copyTimer = setTimeout(() => this.#copyAhead(), COPY_QUIET_MS);
+      }
+    }
     return this.#step(now, dt);
+  }
+
+  /** Whether a page stage around this one will want a copy of it when it changes view. */
+  #copiesAhead() {
+    const page = this.parentElement?.closest('loom-stage[page]');
+    return Boolean(page && !page.hasAttribute('static') && navigator.vendor?.startsWith('Apple')
+      && !String(this.dataset.mode ?? '').startsWith('native'));
+  }
+
+  /**
+   * A stage at rest in a page stage's view: the copy the page stage takes when it changes view
+   * is made now, while nothing happens, not when the view changes. A canvas that has been read
+   * may show nothing in Safari: it draws again after.
+   */
+  async #copyAhead() {
+    const page = this.parentElement?.closest('loom-stage[page]');
+    if (!page || page.#paging || this.#frozen || this._needsFrames() || !this.isConnected || !this.#copiesAhead()) return;
+    const made = await this._copy(page.#turnDpr(false));
+    if (made?.fresh) this._repaint();
+  }
+
+  /**
+   * @internal The copy of what the stage shows that a page stage puts in the picture of its view
+   * (see #picturesAtOnce): `still`, a canvas at the stage's size, and `picture`, the data URL of
+   * an SVG image of it at `density`. The copy made at rest is used while the stage has drawn
+   * nothing new since: a frame that only draws the same picture again does not count.
+   */
+  async _copy(density) {
+    const canvas = this.#canvas;
+    const kept = this.#copy;
+    if (kept && kept.canvas === canvas && kept.news === this.#news && kept.density === density
+      && kept.version === this.#compositor?.sourceVersion && kept.width === canvas?.width && kept.height === canvas?.height) {
+      return { ...kept, fresh: false };
+    }
+    this.#copy = null;
+    const still = await this._still();
+    if (!still || !canvas || canvas !== this.#canvas) return null;
+    const width = Math.min(still.width, Math.max(1, Math.round(canvas.offsetWidth * density)));
+    const height = Math.min(still.height, Math.max(1, Math.round(canvas.offsetHeight * density)));
+    let small = still;
+    if (width < still.width || height < still.height) {
+      small = document.createElement('canvas');
+      small.width = width;
+      small.height = height;
+      small.getContext('2d').drawImage(still, 0, 0, width, height);
+    }
+    // An opaque stage's copy is a JPEG: Safari encodes and decodes it in a fraction of a PNG's time.
+    const data = this.#alphaMode() === 'opaque' ? small.toDataURL('image/jpeg', 0.92) : small.toDataURL();
+    const picture = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${data}"/></svg>`)}`;
+    // The frame drawn for the copy is the last one that counts.
+    this.#copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, still, picture };
+    return { ...this.#copy, fresh: true };
   }
 
   #step(now, dt) {
@@ -1430,7 +1534,7 @@ export class LoomStage extends ElementBase {
 
   /** @internal */
   _needsFrames() {
-    return Boolean(this.#animating || this.#boot || this.#arrivals.length);
+    return !this.#frozen && Boolean(this.#animating || this.#boot || this.#arrivals.length);
   }
 
   /** @internal A frame drawn at the canvas's size: its picture fills it again. */
@@ -1539,10 +1643,14 @@ export class LoomStage extends ElementBase {
     const copies = [];
     if (!navigator.vendor?.startsWith('Apple')) return copies;
     const stages = this.#stagesInSight().filter((stage) => stage.#canvas);
+    // The picture of the view is made at the transition's density: so is each copy. Most were
+    // made at rest (see _copy).
+    const density = this.#turnDpr(false);
     await Promise.all(stages.map(async (stage) => {
-      const still = await stage._still();
+      const made = await stage._copy(density);
       const canvas = stage.#canvas;
-      if (!still || !canvas) return;
+      if (!made || !canvas) return;
+      const { still, picture } = made;
       still.className = 'loom-cover';
       still.setAttribute('aria-hidden', 'true');
       Object.assign(still.style, {
@@ -1550,11 +1658,9 @@ export class LoomStage extends ElementBase {
       });
       canvas.after(still);
       copies.push(still);
-      const { width, height } = still;
-      const picture = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${still.toDataURL()}"/></svg>`)}`;
       canvas.toDataURL = () => picture;
       this.#wrapped.push(canvas);
-      stage._repaint();
+      if (made.fresh) stage._repaint();
     }));
     // The copies are on screen before the view transition of #activatePage takes its picture of
     // it: without this wait the picture had empty stages.
@@ -1570,24 +1676,54 @@ export class LoomStage extends ElementBase {
   async #giveBack() {
     const waiting = this.#stagesInSight().filter((stage) => stage._held && stage.#startEnhancement);
     const eager = [...this.#source.querySelectorAll('loom-stage:not([loading=lazy])')].filter((stage) => stage._held && stage.#startEnhancement);
-    const cover = waiting.length ? await this._still() : null;
-    const { left, top, width, height } = this.#canvas?.style ?? {};
+    const covers = waiting.length ? await this.#coversOf(waiting) : [];
     this.#deactivatePage();
     // Not awaited: the page is the visitor's again.
-    if (cover && this.isConnected) this.#coverUntilDrawn(cover, { left, top, width, height }, waiting);
-    for (const stage of eager) if (!waiting.includes(stage) || !cover) void stage.ready;
+    if (covers.length && this.isConnected) this.#coverUntilDrawn(covers, waiting);
+    for (const stage of eager) if (!waiting.includes(stage) || !covers.length) void stage.ready;
   }
 
-  async #coverUntilDrawn(cover, place, waiting) {
-    cover.className = 'loom-cover';
-    cover.setAttribute('aria-hidden', 'true');
-    Object.assign(cover.style, place);
-    this.append(cover);
+  /**
+   * The last picture of the view over each stage that waits to start, with a margin for what
+   * it draws around its box: the rest of the page is its HTML at once (the picture has the
+   * transition's density, which may be lower than the screen's).
+   */
+  async #coversOf(stages) {
+    const still = await this._still();
+    const canvas = this.#canvas;
+    if (!still || !canvas) return [];
+    const frame = canvas.getBoundingClientRect();
+    const sx = still.width / frame.width;
+    const sy = still.height / frame.height;
+    const covers = [];
+    for (const stage of stages) {
+      const r = stage.getBoundingClientRect();
+      const left = Math.max(frame.left, r.left - COVER_MARGIN);
+      const top = Math.max(frame.top, r.top - COVER_MARGIN);
+      const right = Math.min(frame.right, r.right + COVER_MARGIN);
+      const bottom = Math.min(frame.bottom, r.bottom + COVER_MARGIN);
+      if (right <= left || bottom <= top) continue;
+      const cover = document.createElement('canvas');
+      cover.width = Math.max(1, Math.round((right - left) * sx));
+      cover.height = Math.max(1, Math.round((bottom - top) * sy));
+      cover.getContext('2d').drawImage(still, (left - frame.left) * sx, (top - frame.top) * sy, cover.width, cover.height, 0, 0, cover.width, cover.height);
+      Object.assign(cover.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+      covers.push(cover);
+    }
+    return covers;
+  }
+
+  async #coverUntilDrawn(covers, waiting) {
+    for (const cover of covers) {
+      cover.className = 'loom-cover';
+      cover.setAttribute('aria-hidden', 'true');
+      this.append(cover);
+    }
     const { scrollY: shownAt } = window;
     const done = new AbortController();
     const uncover = () => {
       done.abort();
-      cover.remove();
+      for (const cover of covers) cover.remove();
       if (this.#uncover === uncover) this.#uncover = null;
     };
     this.#uncover = uncover;
@@ -1607,7 +1743,7 @@ export class LoomStage extends ElementBase {
     // Safari leaves a large background image out of the first picture of a stage, too.
     if (!done.signal.aborted) await new Promise((resolve) => setTimeout(resolve, COVER_REST_MS));
     if (done.signal.aborted) return;
-    await cover.animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out' }).finished.catch(() => {});
+    await Promise.all(covers.map((cover) => cover.animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out' }).finished.catch(() => {})));
     uncover();
   }
 
@@ -1627,41 +1763,44 @@ export class LoomStage extends ElementBase {
     this.#readColors();
     const native = String(runtime.mode).startsWith('native');
     const copies = native ? [] : await this.#picturesAtOnce();
-    const enter = () => {
+    const move = () => {
       for (const copy of copies) copy.remove();
-      return this.#enterPage(runtime, box, top, height, generation, native);
+      this.#movePage(runtime, box, top, height, native);
     };
     // A canvas just moved in shows nothing until its first picture is drawn, a frame or two
     // after the move: the polyfill keeps its content invisible, and Chrome's own HTML-in-Canvas
     // can present it before it has drawn. A view transition holds the picture of the screen
-    // (base.css), and lets go once the canvas has drawn. (No frame is drawn during its
-    // callback: the move happens there, the wait after it.)
+    // (base.css), and lets go once the canvas has drawn. Only the move happens in its callback:
+    // the browser draws no frame of the page while the callback runs (a nav's press stood still
+    // for the whole start of the compositor, 60 ms on an iPad); the compositor starts after it.
     if (typeof document.startViewTransition === 'function' && !document.activeViewTransition) {
       const root = document.documentElement;
       root.classList.add('loom-page-swap');
       let entered = false;
-      const swap = document.startViewTransition(async () => {
-        entered = await enter();
+      const swap = document.startViewTransition(() => {
+        move();
       });
       swap.finished.catch(() => {}).finally(() => root.classList.remove('loom-page-swap'));
       // Skipped before it shows (a stage that could not start): its ready rejects.
       swap.ready.catch(() => {});
       try {
         await swap.updateCallbackDone;
+        entered = await this.#hostPage(runtime, generation, native);
         if (entered) await this._settled(800);
       } finally {
         swap.skipTransition();
       }
       return entered;
     }
-    const entered = await enter();
+    move();
+    const entered = await this.#hostPage(runtime, generation, native);
     // The old view's picture first: the transition keeps it as the page that leaves.
     if (entered) await this._settled(800);
     return entered;
   }
 
-  /** The move of #activatePage: the view into a canvas over its visible part, and the compositor started. */
-  async #enterPage(runtime, box, top, height, generation, native) {
+  /** The move of #activatePage: the view into a canvas over its visible part. */
+  #movePage(runtime, box, top, height, native) {
     const source = this.#source;
     // The stage keeps its place in the page while its content is in the canvas.
     this.#pageRestore = { height: this.style.height };
@@ -1672,29 +1811,52 @@ export class LoomStage extends ElementBase {
     Object.assign(canvas.style, {
       position: 'fixed', left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${height}px`, margin: '0',
     });
-    // The content becomes a window of the visible part, scrolled to where the page is (with
-    // room under a view that ends above the bottom of the screen).
-    Object.assign(source.style, {
-      width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
-    });
     // The stage says it is drawn by WebGPU before its view goes into the canvas: base.css then
     // hides the native parts the skin draws. Said after the move, it changed the CSS of a view
     // whose first picture was being made, and the polyfill threw that picture away.
     this.dataset.renderer = 'webgpu';
     this.dataset.mode = runtime.mode;
-    source.setAttribute('drawable', '');
     this.insertBefore(canvas, source);
+    // The bitmap has the size the compositor will give it (see the polyfill's effects host) before
+    // the view moves in: the first picture of the view, which may start before the compositor,
+    // is made at that density, not at a 300 x 150 canvas's, and is not made again.
+    const density = this.#turnDpr(native);
+    const css = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(css.width * density));
+    canvas.height = Math.max(1, Math.round(css.height * density));
+    // The content becomes a window of the visible part, scrolled to where the page is (with
+    // room under a view that ends above the bottom of the screen).
+    Object.assign(source.style, {
+      width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
+    });
+    source.setAttribute('drawable', '');
     canvas.setAttribute('content', 'drawable');
     moveSource(canvas, source);
     source.scrollTop = top - box.top;
     this.#canvas = canvas;
+    // On the polyfill the stages of the view are in the picture as they are now (a copy in
+    // Safari, see #picturesAtOnce): a frame of their own would only make the polyfill draw
+    // the whole view again. They draw nothing until the view is given back.
+    if (!native) {
+      for (const stage of source.querySelectorAll('loom-stage')) {
+        stage.#frozen = true;
+        this.#frozenStages.push(stage);
+      }
+    }
     // The stages in the view draw nothing at rest, and the browser's own HTML-in-Canvas has
     // no picture of a canvas just moved in until it draws: a frame each. (The polyfill copies
     // what a canvas shows.)
     if (native) for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
+  }
+
+  /** The compositor of #activatePage, started on the view moved into the canvas. */
+  async #hostPage(runtime, generation, native) {
+    const canvas = this.#canvas;
+    const source = this.#source;
+    if (generation !== this.#generation || !canvas || !this.#pageRestore) return false;
     try {
       await Promise.resolve();
-      const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
+      const host = await runtime.api.createHost(canvas, source, { maxDpr: this.#turnDpr(native), interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
       // Taken down meanwhile: the stage has already given its view back (#release).
       if (generation !== this.#generation) {
         host.destroy();
@@ -1760,6 +1922,14 @@ export class LoomStage extends ElementBase {
     const restore = this.#pageRestore;
     if (!canvas || !restore) return;
     this.#pageRestore = null;
+    for (const stage of this.#frozenStages.splice(0)) {
+      stage.#frozen = false;
+      if (stage.#compositor) {
+        if (stage._needsFrames()) stage.#compositor.requestRender();
+      } else if (stage.#animating && !stage.#domFrame) {
+        stage.#domFrame = requestAnimationFrame(stage.#domTick);
+      }
+    }
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
     // plus the room left above a view that starts lower).
     const shownTop = parseFloat(canvas.style.top) - source.scrollTop + (parseFloat(source.style.paddingTop) || 0);
@@ -1836,8 +2006,7 @@ export class LoomStage extends ElementBase {
       await Promise.resolve();
       // An overlay stage (in a dialog, a popover) is transparent around its panel; a bare
       // stage has no panel, and the page shows through it.
-      const alphaMode = this.overlay || this.hasAttribute('bare') ? 'premultiplied' : 'opaque';
-      const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode });
+      const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode: this.#alphaMode() });
       if (generation !== this.#generation) {
         host.destroy();
         return 'dom';

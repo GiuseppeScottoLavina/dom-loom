@@ -2,6 +2,12 @@
 // when a stage first asks for them. On a browser with its own HTML-in-Canvas the
 // polyfill's core is never downloaded: the loader decides first.
 let pending = null;
+let loadedMode = null;
+
+/** The mode of the loaded runtime ('polyfill', 'native', ...), or null before it has loaded. */
+export function runtimeMode() {
+  return loadedMode;
+}
 
 export function loadRuntime() {
   pending ??= (async () => {
@@ -13,9 +19,10 @@ export function loadRuntime() {
     if (loaded.status === 'error' || loaded.status === 'refused') {
       throw loaded.error ?? new Error(loaded.reason ?? `HTML-in-Canvas is not available (${loaded.status})`);
     }
+    loadedMode = loaded.mode ?? loaded.status;
     return {
       api: effects.installEffects(),
-      mode: loaded.mode ?? loaded.status,
+      mode: loadedMode,
       definePlugin: effects.definePlugin,
       NO_TARGET: effects.NO_TARGET,
     };

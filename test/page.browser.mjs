@@ -358,7 +358,7 @@ async function run(path, browser, url) {
             if (n.className !== 'loom-cover') continue;
             if (n.parentElement && n.parentElement.localName !== 'loom-stage') seen.misplaced++;
             else if (r.target === inner) seen.copies += ink(n) > 50;
-            else if (r.target === view) { seen.covers += ink(n) > 50; seen.over = JSON.stringify(n.getBoundingClientRect()); }
+            else if (r.target === view) { seen.covers += ink(n) > 50; (seen.over ??= []).push(n.getBoundingClientRect().toJSON()); }
           }
         }).observe(view, { childList: true, subtree: true });
         (function watch() {
@@ -371,6 +371,7 @@ async function run(path, browser, url) {
         for (let i = 0; i < 300; i++) {
           const drawn = ['#eager', '#lazy'].every((id) => document.querySelector(id).dataset.renderer === 'webgpu');
           const covered = !!view.querySelector(':scope > .loom-cover');
+          if (covered && !seen.stages) seen.stages = ['#eager', '#lazy'].map((id) => document.querySelector(id).getBoundingClientRect().toJSON());
           if (!drawn && !covered) seen.gap++;
           if (drawn && !covered) break;
           await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -381,10 +382,15 @@ async function run(path, browser, url) {
         seen.own = Object.hasOwn(inner.querySelector('canvas') ?? {}, 'toDataURL');
         return seen;
       });
-      const over = JSON.parse(seen.over ?? '{}');
+      const { over = [], stages = [] } = seen;
       delete seen.over;
-      assert.deepEqual(seen, { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 1, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false });
-      assert.ok(over.width >= 850 && over.height >= 530, `the picture covers the view: ${JSON.stringify(over)}`);
+      delete seen.stages;
+      // One piece of the last picture over each stage that waits, and nothing else: the rest of
+      // the page is its HTML at once.
+      assert.deepEqual(seen, { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false });
+      const inside = (a, b) => a.left <= b.left + 1 && a.top <= b.top + 1 && a.right >= b.right - 1 && a.bottom >= b.bottom - 1;
+      assert.ok(stages.every((stage) => over.some((cover) => inside(cover, stage))) && over.every((cover) => cover.width < 900 && cover.height < 300),
+        `a piece of the picture over each stage: ${JSON.stringify({ over, stages })}`);
       await turn.close();
     });
   }
@@ -415,6 +421,144 @@ async function run(path, browser, url) {
     });
     assert.deepEqual(r.order, ['data-renderer=webgpu', 'data-mode=true', 'canvas in', 'canvas out', 'data-renderer=dom', 'data-mode=false']);
     assert.equal(r.dropped, 0, 'no picture of the view thrown away');
+    await turn.close();
+  });
+
+  await check(`${path}: on a DPR-2 screen the canvas has the transition's density: ${path === 'polyfill' ? 1 : 2} by default, then the transition-dpr attribute's`, async () => {
+    const turn = await open(browser, url, { deviceScaleFactor: 2 });
+    turn.on('pageerror', (e) => errors.push(e.message));
+    const r = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      const density = () => {
+        const canvas = view.querySelector(':scope > canvas');
+        return Math.round((canvas.width / canvas.getBoundingClientRect().width) * 100) / 100;
+      };
+      const seen = [];
+      const turnTo = async (make) => view.transition(() => {
+        seen.push(density());
+        view.querySelector('section').replaceWith(make());
+      });
+      await turnTo(window.recipes);
+      seen.push(view.transitionDpr);
+      view.setAttribute('transition-dpr', '2');
+      await turnTo(window.stock);
+      view.transitionDpr = 0.5;
+      await turnTo(window.recipes);
+      seen.push(view.getAttribute('transition-dpr'));
+      // Above the screen's density: the screen's.
+      view.transitionDpr = 3;
+      await turnTo(window.stock);
+      view.transitionDpr = null;
+      seen.push(view.hasAttribute('transition-dpr'));
+      return seen;
+    });
+    const first = path === 'polyfill' ? 1 : 2;
+    assert.deepEqual(r, [first, first, 2, 0.5, '0.5', 2, false]);
+    await turn.close();
+  });
+
+  if (path === 'polyfill') {
+    for (const vendor of ['Google Inc.', 'Apple Computer, Inc.']) {
+      await check(`${path}: the stages of the view hold their motion during the transition${vendor.startsWith('Apple') ? ', and their copy was made at rest' : ''} (${vendor})`, async () => {
+        const turn = await open(browser, url, { vendor });
+        turn.on('pageerror', (e) => errors.push(e.message));
+        await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
+        // Quiet for longer than the stage waits before it makes its copy.
+        await turn.waitForTimeout(1200);
+        const r = await turn.evaluate(async () => {
+          const view = document.querySelector('#view');
+          const inner = document.querySelector('#inner');
+          const canvas = inner.querySelector('canvas');
+          const seen = { frames: 0, copies: 0, after: 0 };
+          let phase = 'turn';
+          const P = GPUCanvasContext.prototype;
+          const current = P.getCurrentTexture;
+          P.getCurrentTexture = function () {
+            if (this.canvas === canvas) seen[phase === 'turn' ? 'frames' : 'after']++;
+            return current.call(this);
+          };
+          // A copy made now is encoded now (the polyfill reads the stage's own toDataURL).
+          const encode = HTMLCanvasElement.prototype.toDataURL;
+          HTMLCanvasElement.prototype.toDataURL = function (...args) {
+            if (phase === 'turn') seen.copies++;
+            return encode.apply(this, args);
+          };
+          // Woken every frame: a stage that drew for it would draw some 80 frames during the turn.
+          (function poke() {
+            inner.wake();
+            if (phase === 'turn') requestAnimationFrame(poke);
+          })();
+          await view.transition(() => document.querySelector('#lab').replaceWith(window.recipes()), { direction: -1 });
+          phase = 'after';
+          return seen;
+        });
+        // The polyfill's host still draws the frame or two the move into the page's canvas asks for
+        // (a new size, a new picture of the stage's content). In Safari the copy was made at rest:
+        // nothing is encoded during the transition (elsewhere the polyfill reads the canvas).
+        assert.ok(r.frames <= 3, `the stage drew ${r.frames} frames during the transition`);
+        if (vendor.startsWith('Apple')) assert.equal(r.copies, 0, 'no copy made during the transition');
+        await turn.close();
+      });
+    }
+  }
+
+  await check(`${path}: while the view transition holds the view, a stage outside the page stage stays live`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(async () => {
+      document.querySelector('header').innerHTML = '<loom-stage bare id="nav" style="width: 300px"><button type="button" id="nav-button" style="width: 280px; height: 44px; background: rgb(0, 0, 255); border: 0">Go</button></loom-stage>';
+      await customElements.whenDefined('loom-stage');
+      await document.querySelector('#nav').ready;
+    });
+    await turn.waitForTimeout(800);
+    const cdp = await turn.context().newCDPSession(turn);
+    const frames = [];
+    cdp.on('Page.screencastFrame', (f) => {
+      frames.push({ at: f.metadata.timestamp * 1000, data: f.data });
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await turn.waitForTimeout(300);
+    const held = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      // The page stage's compositor starts late (its pipelines take 500 ms more): the view
+      // transition holds the view for that long.
+      const D = GPUDevice.prototype;
+      const compile = D.createRenderPipelineAsync;
+      D.createRenderPipelineAsync = async function (...args) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        D.createRenderPipelineAsync = compile;
+        return compile.apply(this, args);
+      };
+      const held = { from: 0, to: 0 };
+      (function watch() {
+        if (document.activeViewTransition && !held.from) {
+          held.from = Date.now();
+          // The nav changes while the view is held: a live stage shows it.
+          document.querySelector('#nav-button').style.background = 'rgb(255, 0, 0)';
+        }
+        if (!document.activeViewTransition && held.from && !held.to) held.to = Date.now();
+        if (!held.to) requestAnimationFrame(watch);
+      })();
+      await view.transition(() => document.querySelector('#lab').replaceWith(window.recipes()));
+      return held;
+    });
+    await cdp.send('Page.stopScreencast');
+    await cdp.detach();
+    assert.ok(held.to - held.from > 300, `the view transition held the view for ${held.to - held.from} ms`);
+    const box = await turn.evaluate(() => document.querySelector('#nav-button').getBoundingClientRect().toJSON());
+    // The screencast sends a frame when the screen changes.
+    const during = frames.filter((f) => f.at > held.from && f.at < held.to - 20);
+    assert.ok(during.length > 0, `frames while the view is held: ${JSON.stringify({ held, frames: frames.map((f) => Math.round(f.at - held.from)) })}`);
+    const red = await turn.evaluate(async ([pngs, b]) => Promise.all(pngs.map(async (png) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = new OffscreenCanvas(1, 1);
+      // Left of the button's label.
+      c.getContext('2d').drawImage(bitmap, b.x + 20, b.y + b.height / 2, 1, 1, 0, 0, 1, 1);
+      const [r, , bl] = c.getContext('2d').getImageData(0, 0, 1, 1).data;
+      return [r, bl];
+    })), [during.map((f) => f.data), box]);
+    assert.ok(red.some(([r, bl]) => r > 150 && bl < 100), `the nav was shown as it changed while the view was held: ${JSON.stringify({ box, red })}`);
     await turn.close();
   });
 
@@ -456,7 +600,7 @@ async function run(path, browser, url) {
       view.querySelector('#eager button').onclick = () => (window.__pressed = true);
       document.querySelector('#lab').replaceWith(view);
     }, { cut: 'page' }));
-    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 1);
+    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 2);
     const box = await turn.evaluate(() => { const b = document.querySelector('#eager button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
     await turn.mouse.move(...box);
     await turn.mouse.down();

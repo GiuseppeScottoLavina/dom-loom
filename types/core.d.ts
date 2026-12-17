@@ -47,6 +47,10 @@ export declare class LoomStage extends HTMLElement {
   readonly gpu: boolean;
   /** A page stage (the `page` attribute): plain HTML at rest, drawn only for its transitions. */
   readonly page: boolean;
+  /** A page stage's canvas pixels per CSS pixel during its transitions: its `transition-dpr` attribute, or 1 on the polyfill and the screen's density (at most 2) on a browser's own HTML-in-Canvas. */
+  get transitionDpr(): number;
+  /** Sets the `transition-dpr` attribute (0, false or null removes it). */
+  set transitionDpr(value: number | false | null);
   /** A stage in a dialog or a popover (the `overlay` attribute): transparent around its panel. */
   get overlay(): boolean;
   /** Sets the `overlay` attribute: true or '' for a line of light, an edge to open from, 'zoom' to open at scale, false or null to remove it. */
