@@ -5,11 +5,11 @@
 // It says it is drawn by WebGPU before its view goes into the canvas (a later write threw
 // the first picture away), and when its compositor cannot start, the view changes as HTML.
 //   node test/page.browser.mjs            both paths
-//   node test/page.browser.mjs --native   only the native path
+//   node test/page.browser.mjs --native   only the native path (--polyfill: only the polyfill)
 import assert from 'node:assert/strict';
 import { launch, startServer } from './harness.mjs';
 
-const only = process.argv.includes('--native') ? ['native'] : ['native', 'polyfill'];
+const only = ['native', 'polyfill'].filter((path, _, all) => !all.some((p) => process.argv.includes(`--${p}`)) || process.argv.includes(`--${path}`));
 const results = [];
 
 async function check(name, fn) {
@@ -101,7 +101,8 @@ async function run(path, browser, url) {
       }, { direction: -1 }).then(() => (window.__done = true));
     });
     await page.waitForFunction(() => document.querySelector('#view').dataset.renderer === 'webgpu', null, { timeout: 5000 });
-    assert.deepEqual(await page.evaluate(() => window.__held), [true], 'a view transition holds the screen while the canvas comes in');
+    assert.deepEqual(await page.evaluate(() => window.__held), [path === 'native'],
+      'over the browser\'s own HTML-in-Canvas a view transition holds the screen while the canvas comes in; over the polyfill the view stays there as HTML');
     const canvas = await page.evaluate(() => {
       const c = document.querySelector('#view > canvas');
       return { css: c.getBoundingClientRect().height, buffer: c.height, view: innerHeight };
@@ -346,7 +347,14 @@ async function run(path, browser, url) {
         const inner = document.querySelector('#inner');
         const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, gap: 0 };
         let running = true;
-        const ink = (canvas) => {
+        const ink = (picture) => {
+          let canvas = picture;
+          if (picture.localName === 'img') {
+            canvas = document.createElement('canvas');
+            canvas.width = picture.naturalWidth;
+            canvas.height = picture.naturalHeight;
+            canvas.getContext('2d').drawImage(picture, 0, 0);
+          }
           const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
           let n = 0;
           for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 300) n++;
@@ -477,10 +485,10 @@ async function run(path, browser, url) {
             if (this.canvas === canvas) seen[phase === 'turn' ? 'frames' : 'after']++;
             return current.call(this);
           };
-          // A copy made now is encoded now (the polyfill reads the stage's own toDataURL).
+          // A copy made now is encoded now, as a JPEG (the polyfill's own pictures are PNG).
           const encode = HTMLCanvasElement.prototype.toDataURL;
           HTMLCanvasElement.prototype.toDataURL = function (...args) {
-            if (phase === 'turn') seen.copies++;
+            if (phase === 'turn' && args[0] === 'image/jpeg') seen.copies++;
             return encode.apply(this, args);
           };
           // Woken every frame: a stage that drew for it would draw some 80 frames during the turn.
@@ -492,9 +500,8 @@ async function run(path, browser, url) {
           phase = 'after';
           return seen;
         });
-        // The polyfill's host still draws the frame or two the move into the page's canvas asks for
-        // (a new size, a new picture of the stage's content). In Safari the copy was made at rest:
-        // nothing is encoded during the transition (elsewhere the polyfill reads the canvas).
+        // Its host is paused: it draws again only for the picture the polyfill makes of it. In Safari
+        // the copy was made at rest: nothing is encoded for it during the transition.
         assert.ok(r.frames <= 3, `the stage drew ${r.frames} frames during the transition`);
         if (vendor.startsWith('Apple')) assert.equal(r.copies, 0, 'no copy made during the transition');
         await turn.close();
@@ -502,7 +509,7 @@ async function run(path, browser, url) {
     }
   }
 
-  await check(`${path}: while the view transition holds the view, a stage outside the page stage stays live`, async () => {
+  if (path === 'native') await check(`${path}: while the view transition holds the view, a stage outside the page stage stays live`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
     await turn.evaluate(async () => {

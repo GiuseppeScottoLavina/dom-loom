@@ -47,6 +47,16 @@ const COVER_MARGIN = 24; // CSS px of that picture kept around a stage: its glow
 // A stage in a page stage's view, in Safari on the polyfill, has its copy for the page's
 // transition made once it has drawn nothing new for this long (see _copy).
 const COPY_QUIET_MS = 500;
+// A page stage over the polyfill keeps its canvas and its effect host this long after a transition:
+// at rest they hold some 20 MB of GPU memory (80 more at density 2), and a transition that makes
+// them again costs about 50 ms more before it starts.
+const KEEP_MS = 30000;
+// A press on the old view while its picture is made holds the change of view this long at most;
+// one elsewhere in the page, this long from its start.
+const PRESS_MS = 1200;
+// Safari sends the click of a tap 100 to 160 ms after the finger has left (measured on iPadOS
+// 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
+const CLICK_MS = 300;
 const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
@@ -83,6 +93,30 @@ async function painted(compositor, version, signal, height) {
     };
     signal.addEventListener('abort', abort, { once: true });
   });
+}
+
+/** The last frame drawn by a stage that is not a page stage: when, and whether it is in motion. */
+const live = { at: 0, moving: false };
+
+/**
+ * Resolves in a task of its own after the next frame; while another stage is in motion, after a
+ * frame that stage drew in (one more, at 30 frames a second). What a page stage does between two
+ * pictures takes a frame or two of the main thread: right after a draw of a nav's press it is
+ * hidden in the pause before the next one, anywhere else it adds to it. In a page that draws no
+ * frames it resolves soon all the same.
+ */
+async function afterLiveFrame() {
+  const since = performance.now();
+  for (let i = 0; i < 2; i++) {
+    const shown = await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 100, false);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        setTimeout(resolve, 0, true);
+      });
+    });
+    if (!shown || !live.moving || live.at > since) return;
+  }
 }
 
 function parseRgb(value) {
@@ -185,16 +219,19 @@ export class LoomStage extends ElementBase {
   #sourceRect = null;
   #scale = { rect: null, x: 1, y: 1 };
   /** Pointers pressed on the stage and not released yet: its content does not move into the canvas under one. */
-  #pressing = new Set();
+  #pressing = new Map(); // pointer id -> { at, own, timer }: see #trackPresses
+  #pressEnded = null;
   /** A press that began on the bare canvas before the first frame: its pointer, and where it ended. */
   #split = null;
   /** Disconnected in a move that may connect it again in the same task (no moveBefore). */
   #parked = false;
   /** A page stage: a transition under way, and what to put back after it. */
   #paging = false;
-  #wrapped = []; // canvases whose toDataURL() is the one of #picturesAtOnce
   #frozen = false; // in the view of a page stage that shows it as a picture: draws no frame of its own
-  #frozenStages = []; // the stages a page stage froze for its transition
+  #frozenStages = []; // the stages a page stage froze for its transition, and the hosts it paused
+  #kept = null; // a page stage over the polyfill: its canvas, its effect host and its compositor, paused between transitions
+  #keepTimer = 0;
+  #updated = null; // resolves when the update of the transition under way starts
   #news = 0; // frames that drew something new: motion, or a new picture of the content
   #copy = null; // the copy of _copy, while it is what the stage shows
   #copyTimer = 0;
@@ -399,12 +436,9 @@ export class LoomStage extends ElementBase {
     this.listen('pointerdown', (e) => {
       this.#unlockAudio();
       this.#press = { point: this.pointOf(e), at: performance.now() };
-      this.#pressing.add(e.pointerId);
       this.#split = e.target === this.#canvas && this.#undrawn() ? { id: e.pointerId, end: null } : null;
     }, { capture: true });
-    const released = (e) => this.#pressing.delete(e.pointerId);
-    this.listenGlobal('pointerup', released, { capture: true });
-    this.listenGlobal('pointercancel', released, { capture: true });
+    this.#trackPresses();
     this.listenGlobal('pointerup', (e) => {
       if (this.#split?.id === e.pointerId) this.#split.end = e.target;
     }, { capture: true });
@@ -466,6 +500,11 @@ export class LoomStage extends ElementBase {
     this.#copy = null;
     this.#startEnhancement = null;
     this.#listeners?.abort();
+    // Nobody hears the end of a press any more.
+    for (const { timer } of this.#pressing.values()) clearTimeout(timer);
+    this.#pressing.clear();
+    this.#pressEnded?.resolve();
+    this.#pressEnded = null;
     for (const o of this.#observers) o.disconnect();
     this.#observers = [];
     cancelAnimationFrame(this.#syncFrame);
@@ -706,6 +745,7 @@ export class LoomStage extends ElementBase {
       this.play(sound ?? (!transition.cut ? 'shuffle' : scopes ? 'swipe' : 'whoosh'));
       if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
       transition.pending = false;
+      if (this.page) this.#capFrames();
       this.#sync();
       this.wake();
       await done;
@@ -894,7 +934,8 @@ export class LoomStage extends ElementBase {
     // The native parts this skin paints itself (base.css hides them on the GPU path).
     // Written only when it changes: a write of the same value rebuilt the pictures of the
     // polyfill before 1.0.7.
-    const draws = (this.skin?.draws ?? ['focus', 'thumbs', 'gauges']).join(' ');
+    // A page stage draws no control: the view keeps its native parts, in the page and in its picture.
+    const draws = this.page ? '' : (this.skin?.draws ?? ['focus', 'thumbs', 'gauges']).join(' ');
     if (this.dataset.draws !== draws) this.dataset.draws = draws;
     const probes = Object.entries(this.skin?.tokens ?? {}).map(([name, [property, fallback]]) => {
       const probe = document.createElement('span');
@@ -926,7 +967,7 @@ export class LoomStage extends ElementBase {
         if (node.nodeType === 1 && node.localName === 'hic-layer') continue;
         // A list's popover in the top layer (see selects): next to the canvas, not in it.
         if (node.nodeType === 1 && node.hasAttribute('data-loom-float')) continue;
-        // A picture over the view (see #picturesAtOnce, #coverUntilDrawn): not content.
+        // A picture over the view (see #cover, #coverUntilDrawn): not content.
         if (node.nodeType === 1 && node.className === 'loom-cover') continue;
         this.#source.append(node);
       }
@@ -1307,7 +1348,12 @@ export class LoomStage extends ElementBase {
         this.#copyTimer = setTimeout(() => this.#copyAhead(), COPY_QUIET_MS);
       }
     }
-    return this.#step(now, dt);
+    const frame = this.#step(now, dt);
+    if (!this.page) {
+      live.at = performance.now();
+      live.moving = this._needsFrames();
+    }
+    return frame;
   }
 
   /** Whether a page stage around this one will want a copy of it when it changes view. */
@@ -1330,9 +1376,8 @@ export class LoomStage extends ElementBase {
   }
 
   /**
-   * @internal The copy of what the stage shows that a page stage puts in the picture of its view
-   * (see #picturesAtOnce): `still`, a canvas at the stage's size, and `picture`, the data URL of
-   * an SVG image of it at `density`. The copy made at rest is used while the stage has drawn
+   * @internal The copy of what the stage shows that a page stage lays over it while its view is in
+   * a canvas (see #coverStages): an image at `density`, decoded. The copy made at rest is used while the stage has drawn
    * nothing new since: a frame that only draws the same picture again does not count.
    */
   async _copy(density) {
@@ -1356,10 +1401,15 @@ export class LoomStage extends ElementBase {
     }
     // An opaque stage's copy is a JPEG: Safari encodes and decodes it in a fraction of a PNG's time.
     const data = this.#alphaMode() === 'opaque' ? small.toDataURL('image/jpeg', 0.92) : small.toDataURL();
-    const picture = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${data}"/></svg>`)}`;
+    const image = new Image();
+    image.decoding = 'sync';
+    image.src = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${data}"/></svg>`)}`;
     // The frame drawn for the copy is the last one that counts.
-    this.#copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, still, picture };
-    return { ...this.#copy, fresh: true };
+    const copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, image };
+    await image.decode().catch(() => {});
+    if (canvas !== this.#canvas) return null;
+    this.#copy = copy;
+    return { ...copy, fresh: true };
   }
 
   #step(now, dt) {
@@ -1549,10 +1599,13 @@ export class LoomStage extends ElementBase {
   /** @internal */
   _attachCompositor(compositor, canvas = this.#canvas) {
     if (canvas === this.#canvas) this.#compositor = compositor;
+    // Made again after a device loss: while the host is kept, at rest, its canvas is not the stage's.
+    if (this.#kept?.canvas === canvas) this.#kept.compositor = compositor;
   }
 
   /** @internal */
   _detachCompositor(compositor) {
+    if (this.#kept?.compositor === compositor) this.#kept.compositor = null;
     if (this.#compositor === compositor) {
       this.#compositor = null;
       this.#finishVisual();
@@ -1567,10 +1620,7 @@ export class LoomStage extends ElementBase {
     this.#contentSync = [];
     if (!navigator.gpu || this.hasAttribute('static')) return;
     const connection = this.#listeners.signal;
-    this.listen('pointerdown', (e) => this.#pressing.add(e.pointerId), { capture: true });
-    const released = (e) => this.#pressing.delete(e.pointerId);
-    this.listenGlobal('pointerup', released, { capture: true });
-    this.listenGlobal('pointercancel', released, { capture: true });
+    this.#trackPresses();
     (globalThis.requestIdleCallback ?? setTimeout)(() => {
       if (connection.aborted) return;
       loadRuntime()
@@ -1587,8 +1637,15 @@ export class LoomStage extends ElementBase {
    * new view stays where it was shown.
    */
   async #pageTransition(update, options) {
+    // A change of view asked for while another one waits for its picture comes after it: the
+    // view asked for last is the one that stays.
+    if (this.#paging) {
+      await this.#updated?.promise;
+      await update?.();
+      return;
+    }
     const plain = !navigator.gpu || this.reduced || this.hasAttribute('static')
-      || matchMedia('(forced-colors: active)').matches || this.#paging || !this.isConnected;
+      || matchMedia('(forced-colors: active)').matches || !this.isConnected;
     const box = this.getBoundingClientRect();
     const top = Math.max(box.top, 0);
     const bottom = Math.min(box.bottom, innerHeight);
@@ -1598,16 +1655,28 @@ export class LoomStage extends ElementBase {
     }
     this.#uncover?.();
     this.#paging = true;
+    const updated = (this.#updated = Promise.withResolvers());
+    const follow = new AbortController();
+    const run = () => {
+      follow.abort();
+      updated.resolve();
+      return update?.();
+    };
     let active = false;
     try {
-      active = await this.#activatePage(this.#generation);
+      active = await this.#activatePage(this.#generation, follow.signal);
       if (!active) {
-        await update?.();
+        await run();
         return;
       }
       this.#pageInner = true;
       await this.transition(async () => {
-        await update?.();
+        // The old view was the visitor's until now: a press on it ends first, and its click lands.
+        if (this.#kept) await afterLiveFrame();
+        await this.#released(PRESS_MS);
+        await run();
+        // Given back meanwhile (a failed effect, a stage taken out of the page): nothing to place.
+        if (!this.#pageRestore) return;
         if (options.stay) this.#placeSameView();
         else this.#placeNewView();
       }, options);
@@ -1617,6 +1686,9 @@ export class LoomStage extends ElementBase {
       // The view goes back to the page: not under a press, which would lose its click.
       if (active) await this.#released();
       if (active) await this.#giveBack();
+      follow.abort();
+      updated.resolve();
+      this.#updated = null;
       this.#paging = false;
     }
   }
@@ -1630,42 +1702,48 @@ export class LoomStage extends ElementBase {
   }
 
   /**
-   * The polyfill puts in its picture of the view the toDataURL() of each canvas in it, as an
-   * <img>. Two things go wrong with that in Safari (measured on 27.2), and the stages of the
-   * view were left empty or black:
-   * - a canvas at rest loses what it shows when it is moved or read: each draws a frame for its
-   *   copy before the move. The copy lies over the canvas, which is empty once read;
-   * - a large picture inside an SVG image is decoded late, and the first drawing, the one that
-   *   is kept, has none. In an SVG image of its own, with decoding="sync", it is there at once.
-   * Returns the copies, for the caller to remove when the view moves.
+   * The copies of the stages in sight, for #cover. In Safari (measured on iPadOS 27.2) a WebGPU
+   * canvas at rest loses what it shows when it is moved, and the picture the polyfill makes of a
+   * paused one is a large image inside an SVG image, which Safari decodes after the first drawing,
+   * the one that is kept: the stages of the view were empty from the move to the end of the
+   * transition. In an SVG image of its own, with decoding="sync", the copy is there at once.
    */
-  async #picturesAtOnce() {
-    const copies = [];
-    if (!navigator.vendor?.startsWith('Apple')) return copies;
-    const stages = this.#stagesInSight().filter((stage) => stage.#canvas);
+  async #copiesOfStages() {
+    if (!navigator.vendor?.startsWith('Apple')) return [];
     // The picture of the view is made at the transition's density: so is each copy. Most were
     // made at rest (see _copy).
     const density = this.#turnDpr(false);
-    await Promise.all(stages.map(async (stage) => {
+    return Promise.all(this.#stagesInSight().filter((stage) => stage.#canvas).map(async (stage) => {
       const made = await stage._copy(density);
-      const canvas = stage.#canvas;
-      if (!made || !canvas) return;
-      const { still, picture } = made;
-      still.className = 'loom-cover';
-      still.setAttribute('aria-hidden', 'true');
-      Object.assign(still.style, {
-        position: 'absolute', left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`,
-      });
-      canvas.after(still);
-      copies.push(still);
-      canvas.toDataURL = () => picture;
-      this.#wrapped.push(canvas);
-      if (made.fresh) stage._repaint();
+      if (made?.fresh) stage._repaint();
+      return { stage, image: made?.image };
     }));
-    // The copies are on screen before the view transition of #activatePage takes its picture of
-    // it: without this wait the picture had empty stages.
-    if (copies.length) for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-    return copies;
+  }
+
+  /**
+   * Lays the copy of a stage over its canvas. It stays until the stage has drawn again after the
+   * view is back in the page (#letGo): taken away earlier, it would change the view, and the
+   * polyfill would make the whole picture of it again.
+   */
+  #cover(image, [left, top, width, height]) {
+    const canvas = this.#canvas;
+    image.className = 'loom-cover';
+    image.alt = '';
+    image.setAttribute('aria-hidden', 'true');
+    image.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${width}px;height:${height}px;max-width:none;max-height:none;min-width:0;min-height:0;border:0;padding:0;object-fit:fill`;
+    // Only the copy: under it a transparent stage's canvas would show twice in the picture.
+    canvas.style.opacity = '0';
+    canvas.after(image);
+  }
+
+  /** Takes the copy of #cover away once the stage has drawn. */
+  async #uncoverDrawn() {
+    const canvas = this.#canvas;
+    const image = this.querySelector(':scope > .loom-cover');
+    if (!image) return;
+    await this.#compositor?.shown(1000);
+    if (canvas) canvas.style.opacity = '';
+    image.remove();
   }
 
   /**
@@ -1748,31 +1826,52 @@ export class LoomStage extends ElementBase {
   }
 
   /** Moves the visible part of a page stage's view into a canvas over it, and starts its compositor. */
-  async #activatePage(generation) {
+  async #activatePage(generation, following) {
     const runtime = await loadRuntime();
     await document.fonts?.ready;
-    await warmCompositor(await sharedDevice(), navigator.gpu.getPreferredCanvasFormat());
+    const device = await sharedDevice();
+    await warmCompositor(device, navigator.gpu.getPreferredCanvasFormat());
+    const native = String(runtime.mode).startsWith('native');
+    const copies = native ? [] : await this.#copiesOfStages();
+    if (!native) await afterLiveFrame();
     await this.#released();
     if (generation !== this.#generation || !this.isConnected) return false;
-    // Measured after the awaits: the page may have scrolled. The window runs from the top of
-    // the stage's visible part to the bottom of the viewport: the new view may be taller.
-    const box = this.getBoundingClientRect();
-    const top = Math.max(box.top, 0);
-    const height = innerHeight - top;
-    if (box.bottom <= 0 || height < 1) return false;
+    let place = this.#pageWindow();
+    if (!place) return false;
     this.#readColors();
-    const native = String(runtime.mode).startsWith('native');
-    const copies = native ? [] : await this.#picturesAtOnce();
+    if (!native) {
+      // The polyfill keeps the view on screen as the HTML it is, over its canvas (livefirst), until
+      // the canvas draws it: the two change places in one frame, and nothing has to cover the wait.
+      // The canvas comes in one frame and the view goes into it in the next one: together, and in
+      // the task of the click that asked for it, they were 70 ms without a frame on an iPad.
+      this.#keepHost(device);
+      this.#holdStill(copies);
+      this.#placeCanvas(runtime, place, native);
+      await afterLiveFrame();
+      await this.#released();
+      // Given back meanwhile: a stage taken out of the page, a kept host that failed.
+      if (generation !== this.#generation || !this.isConnected || !this.#pageRestore) return false;
+      place = this.#pageWindow();
+      if (!place) {
+        this.#deactivatePage();
+        return false;
+      }
+      this.#placeCanvas(runtime, place, native);
+      this.#enterPage(place, native);
+      this.#followScroll(following);
+      const entered = await this.#hostPage(runtime, generation, native, device);
+      if (entered) await this.#compositor?.waitForSource(-1, 800, undefined, place.height);
+      return entered;
+    }
     const move = () => {
-      for (const copy of copies) copy.remove();
-      this.#movePage(runtime, box, top, height, native);
+      this.#placeCanvas(runtime, place, native);
+      this.#enterPage(place, native);
     };
     // A canvas just moved in shows nothing until its first picture is drawn, a frame or two
-    // after the move: the polyfill keeps its content invisible, and Chrome's own HTML-in-Canvas
-    // can present it before it has drawn. A view transition holds the picture of the screen
-    // (base.css), and lets go once the canvas has drawn. Only the move happens in its callback:
-    // the browser draws no frame of the page while the callback runs (a nav's press stood still
-    // for the whole start of the compositor, 60 ms on an iPad); the compositor starts after it.
+    // after the move: Chrome's own HTML-in-Canvas can present it before it has drawn. A view
+    // transition holds the picture of the screen (base.css), and lets go once the canvas has
+    // drawn. Only the move happens in its callback: the browser draws no frame of the page while
+    // the callback runs; the compositor starts after it.
     if (typeof document.startViewTransition === 'function' && !document.activeViewTransition) {
       const root = document.documentElement;
       root.classList.add('loom-page-swap');
@@ -1799,64 +1898,172 @@ export class LoomStage extends ElementBase {
     return entered;
   }
 
-  /** The move of #activatePage: the view into a canvas over its visible part. */
-  #movePage(runtime, box, top, height, native) {
-    const source = this.#source;
-    // The stage keeps its place in the page while its content is in the canvas.
-    this.#pageRestore = { height: this.style.height };
-    this.style.height = `${this.offsetHeight}px`;
-    const canvas = document.createElement('canvas');
+  /**
+   * The window of a page stage on the screen, or null: from the top of the stage's visible part
+   * to the bottom of the viewport (the new view may be taller).
+   */
+  #pageWindow() {
+    const box = this.getBoundingClientRect();
+    const top = Math.max(box.top, 0);
+    const height = innerHeight - top;
+    return box.bottom <= 0 || height < 1 ? null : { box, top, height, full: this.offsetHeight };
+  }
+
+  /** The canvas of #activatePage, over the visible part of the view: empty, and deaf to the pointer. */
+  #placeCanvas(runtime, { box, top, height }, native) {
+    const canvas = this.#canvas ?? this.#kept?.canvas ?? document.createElement('canvas');
     canvas.className = 'loom-canvas';
-    this.#capFrames(canvas);
+    if (native) this.#capFrames(canvas);
+    else {
+      canvas.setAttribute('livefirst', '');
+      // The cap is for motion (see #runTransition): until then the canvas draws a few single frames,
+      // each as soon as its picture is there.
+      canvas.removeAttribute('framecap');
+    }
     Object.assign(canvas.style, {
       position: 'fixed', left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${height}px`, margin: '0',
+      // Until the view is in it: Chrome shows the last picture of a canvas that comes back.
+      opacity: '0', pointerEvents: 'none',
     });
-    // The stage says it is drawn by WebGPU before its view goes into the canvas: base.css then
-    // hides the native parts the skin draws. Said after the move, it changed the CSS of a view
-    // whose first picture was being made, and the polyfill threw that picture away.
-    this.dataset.renderer = 'webgpu';
-    this.dataset.mode = runtime.mode;
-    this.insertBefore(canvas, source);
     // The bitmap has the size the compositor will give it (see the polyfill's effects host) before
     // the view moves in: the first picture of the view, which may start before the compositor,
     // is made at that density, not at a 300 x 150 canvas's, and is not made again.
+    // Its size is the one just written, in the 1/64 px of a layout: reading it back would lay
+    // the page out once more in the middle of the move (10 ms for 750 elements on an iPad).
     const density = this.#turnDpr(native);
-    const css = canvas.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.round(css.width * density));
-    canvas.height = Math.max(1, Math.round(css.height * density));
+    const pixels = (px) => Math.max(1, Math.round((Math.floor(px * 64) / 64) * density));
+    const [bitmapWidth, bitmapHeight] = [pixels(box.width), pixels(height)];
+    if (canvas.width !== bitmapWidth) canvas.width = bitmapWidth;
+    if (canvas.height !== bitmapHeight) canvas.height = bitmapHeight;
+    if (this.#canvas) return;
+    this.#canvas = canvas;
+    this.#pageRestore = { height: this.style.height, entered: false };
+    // The stage says it is drawn by WebGPU before its view goes into the canvas. Said after the
+    // move, it changed the CSS of a view whose first picture was being made, and the polyfill
+    // threw that picture away.
+    this.dataset.renderer = 'webgpu';
+    this.dataset.mode = runtime.mode;
+    this.insertBefore(canvas, this.#source);
+    canvas.setAttribute('content', 'drawable');
+  }
+
+  /** The move of #activatePage: the view into its canvas. */
+  #enterPage({ box, top, height, full }, native) {
+    const source = this.#source;
+    const canvas = this.#canvas;
+    // The stage keeps its place in the page while its content is in the canvas.
+    this.style.height = `${full}px`;
+    this.#pageRestore.entered = true;
     // The content becomes a window of the visible part, scrolled to where the page is (with
     // room under a view that ends above the bottom of the screen).
     Object.assign(source.style, {
       width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
     });
     source.setAttribute('drawable', '');
-    canvas.setAttribute('content', 'drawable');
+    canvas.style.opacity = canvas.style.pointerEvents = '';
     moveSource(canvas, source);
-    source.scrollTop = top - box.top;
-    this.#canvas = canvas;
-    // On the polyfill the stages of the view are in the picture as they are now (a copy in
-    // Safari, see #picturesAtOnce): a frame of their own would only make the polyfill draw
-    // the whole view again. They draw nothing until the view is given back.
-    if (!native) {
-      for (const stage of source.querySelectorAll('loom-stage')) {
-        stage.#frozen = true;
-        this.#frozenStages.push(stage);
-      }
-    }
+    if (top > box.top) source.scrollTop = top - box.top;
     // The stages in the view draw nothing at rest, and the browser's own HTML-in-Canvas has
     // no picture of a canvas just moved in until it draws: a frame each. (The polyfill copies
     // what a canvas shows.)
     if (native) for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
   }
 
+  /**
+   * The stages of a view that goes into the canvas of a page stage over the polyfill stand still
+   * until it is given back: the picture of the view shows each as it is now, and a frame of their
+   * own would only make the polyfill draw the whole view again. Their hosts are paused before the
+   * view moves; a host somebody else has paused is left to them.
+   */
+  #holdStill(copies) {
+    for (const stage of this.#source.querySelectorAll('loom-stage')) {
+      if (stage.#frozen) continue;
+      stage.#frozen = true;
+      const host = stage.#host && !stage.#host.paused ? stage.#host : null;
+      host?.pause();
+      this.#frozenStages.push({ stage, host });
+    }
+    // Read for all of them, then written: a layout between two writes is a layout each.
+    const laid = copies.filter(({ stage, image }) => image && stage.#canvas).map(({ stage, image }) => {
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = stage.#canvas;
+      return [stage, image, [x, y, w, h]];
+    });
+    for (const [stage, image, box] of laid) stage.#cover(image, box);
+  }
+
+  /** The end of #holdStill, after the view is back in the page. */
+  #letGo() {
+    for (const { stage, host } of this.#frozenStages.splice(0)) {
+      stage.#frozen = false;
+      // Not a host its stage has let go of meanwhile.
+      if (host && stage.#host === host) host.resume();
+      void stage.#uncoverDrawn();
+      if (stage.#compositor) {
+        if (stage._needsFrames()) stage.#compositor.requestRender();
+      } else if (stage.#animating && !stage.#domFrame) {
+        stage.#domFrame = requestAnimationFrame(stage.#domTick);
+      }
+    }
+  }
+
+  /**
+   * While the old view waits for its picture it is the visitor's: the page scrolls, and the
+   * window of the view in the canvas follows it, until the change of view starts.
+   */
+  #followScroll(signal) {
+    addEventListener('scroll', () => {
+      if (this.#pageRestore) this.#showScrolled();
+    }, { signal, passive: true });
+  }
+
+  /** The canvas of a page stage shows what the page shows where it is scrolled. */
+  #showScrolled() {
+    const source = this.#source;
+    const windowTop = parseFloat(this.#canvas.style.top);
+    const windowHeight = parseFloat(source.style.height);
+    const box = this.getBoundingClientRect();
+    const above = `${Math.max(0, box.top - windowTop)}px`;
+    const below = `${Math.max(0, windowTop + windowHeight - box.bottom)}px`;
+    if (source.style.paddingTop !== above) source.style.paddingTop = above;
+    if (source.style.paddingBottom !== below) source.style.paddingBottom = below;
+    source.scrollTop = Math.max(0, windowTop - box.top);
+  }
+
+  /**
+   * The host kept from the last transition, if it can draw this one: its density is fixed when it
+   * is made, its compositor is gone when it could not start again after a device loss, and the
+   * page may have another device since.
+   */
+  #keepHost(device) {
+    clearTimeout(this.#keepTimer);
+    const kept = this.#kept;
+    if (kept && (kept.device !== device || kept.density !== this.#turnDpr(false) || !kept.compositor)) this.#dropHost();
+  }
+
+  /** Lets go of the kept host and its canvas, and of the GPU memory they hold. */
+  #dropHost() {
+    clearTimeout(this.#keepTimer);
+    const kept = this.#kept;
+    this.#kept = null;
+    kept?.host.destroy();
+  }
+
   /** The compositor of #activatePage, started on the view moved into the canvas. */
-  async #hostPage(runtime, generation, native) {
+  async #hostPage(runtime, generation, native, device = null) {
     const canvas = this.#canvas;
     const source = this.#source;
     if (generation !== this.#generation || !canvas || !this.#pageRestore) return false;
+    if (this.#kept) {
+      this.#host = this.#kept.host;
+      this.#compositor = this.#kept.compositor;
+      this.#boot = null;
+      this.#host.resume();
+      return true;
+    }
+    const density = this.#turnDpr(native);
     try {
       await Promise.resolve();
-      const host = await runtime.api.createHost(canvas, source, { maxDpr: this.#turnDpr(native), interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
+      const host = await runtime.api.createHost(canvas, source, { maxDpr: density, interposer: true, device: sharedDevice, alphaMode: 'premultiplied' });
       // Taken down meanwhile: the stage has already given its view back (#release).
       if (generation !== this.#generation) {
         host.destroy();
@@ -1865,6 +2072,14 @@ export class LoomStage extends ElementBase {
       this.#host = host;
       this.#boot = null;
       await host.addPlugin(createCompositor(runtime, this), {});
+      if (!native && generation === this.#generation && this.#host === host) {
+        this.#kept = { host, canvas, compositor: this.#compositor, density, device };
+        canvas.addEventListener('effecterror', (event) => {
+          if (this.#kept?.canvas !== canvas) return;
+          this.#dropHost();
+          if (this.#canvas === canvas) this.#fallback(this.#generation, event.detail?.error);
+        });
+      }
     } catch (error) {
       // The view goes back to the page as plain HTML, and the change of view happens without
       // a transition.
@@ -1901,18 +2116,13 @@ export class LoomStage extends ElementBase {
    */
   #placeSameView() {
     const source = this.#source;
-    const windowTop = parseFloat(this.#canvas.style.top);
     const { height } = source.style;
-    const windowHeight = parseFloat(height);
     Object.assign(source.style, { paddingTop: '0px', paddingBottom: '0px', height: 'auto' });
     this.style.height = `${source.offsetHeight}px`;
     source.style.height = height;
     const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
     if (scrollY > end) window.scrollTo(scrollX, end);
-    const box = this.getBoundingClientRect();
-    source.style.paddingTop = `${Math.max(0, box.top - windowTop)}px`;
-    source.style.paddingBottom = `${Math.max(0, windowTop + windowHeight - box.bottom)}px`;
-    source.scrollTop = Math.max(0, windowTop - box.top);
+    this.#showScrolled();
   }
 
   /** Gives a page stage's view back to the page, where it was last shown. */
@@ -1922,19 +2132,17 @@ export class LoomStage extends ElementBase {
     const restore = this.#pageRestore;
     if (!canvas || !restore) return;
     this.#pageRestore = null;
-    for (const stage of this.#frozenStages.splice(0)) {
-      stage.#frozen = false;
-      if (stage.#compositor) {
-        if (stage._needsFrames()) stage.#compositor.requestRender();
-      } else if (stage.#animating && !stage.#domFrame) {
-        stage.#domFrame = requestAnimationFrame(stage.#domTick);
-      }
-    }
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
     // plus the room left above a view that starts lower).
     const shownTop = parseFloat(canvas.style.top) - source.scrollTop + (parseFloat(source.style.paddingTop) || 0);
-    for (const wrapped of this.#wrapped.splice(0)) delete wrapped.toDataURL;
-    this.#host?.destroy();
+    if (this.#kept) {
+      // Kept for the next transition, with nothing of this one.
+      this.#kept.host.pause();
+      this.#compositor?.reset();
+      this.#keepTimer = setTimeout(() => this.#dropHost(), KEEP_MS);
+    } else {
+      this.#host?.destroy();
+    }
     this.#host = null;
     this.#compositor = null;
     this.#finishVisual();
@@ -1942,27 +2150,65 @@ export class LoomStage extends ElementBase {
     this.#canvas = null;
     source.removeAttribute('drawable');
     Object.assign(source.style, { width: '', height: '', overflow: '', paddingTop: '', paddingBottom: '' });
-    moveSource(this, source, canvas);
+    if (restore.entered) moveSource(this, source, canvas);
     canvas.remove();
+    // Nothing needs the bitmap of a kept canvas: it goes, with its memory.
+    if (this.#kept?.canvas === canvas) canvas.width = canvas.height = 1;
     this.style.height = restore.height;
-    window.scrollBy(0, this.getBoundingClientRect().top - shownTop);
+    if (restore.entered) window.scrollBy(0, this.getBoundingClientRect().top - shownTop);
+    this.#letGo();
     for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
     this.dataset.renderer = 'dom';
     delete this.dataset.mode;
   }
 
-  /** Waits for the presses under way on the stage to end, and their clicks to land. */
-  async #released() {
-    while (this.#pressing.size) {
-      await new Promise((resolve) => {
-        const end = () => {
-          removeEventListener('pointerup', end, true);
-          removeEventListener('pointercancel', end, true);
-          setTimeout(resolve);
-        };
-        addEventListener('pointerup', end, true);
-        addEventListener('pointercancel', end, true);
-      });
+  /**
+   * The presses under way on the stage: from the pointer's down to its up, a tap's to its click
+   * (`timer`: it is still to come). A page stage knows those elsewhere in the page too (not `own`):
+   * Safari on iPadOS sends no click for a tap, on a nav say, when the view changes under it.
+   */
+  #trackPresses() {
+    const end = (id) => {
+      if (!this.#pressing.has(id)) return;
+      clearTimeout(this.#pressing.get(id).timer);
+      this.#pressing.delete(id);
+      this.#pressEnded?.resolve();
+      this.#pressEnded = null;
+    };
+    const down = (e) => {
+      clearTimeout(this.#pressing.get(e.pointerId)?.timer);
+      this.#pressing.set(e.pointerId, { at: performance.now(), own: this.contains(e.target), timer: 0 });
+    };
+    if (this.page) this.listenGlobal('pointerdown', down, { capture: true });
+    else this.listen('pointerdown', down, { capture: true });
+    this.listenGlobal('pointerup', (e) => {
+      const press = this.#pressing.get(e.pointerId);
+      if (press && e.pointerType !== 'mouse') press.timer = setTimeout(end, CLICK_MS, e.pointerId);
+      else end(e.pointerId);
+    }, { capture: true });
+    this.listenGlobal('pointercancel', (e) => end(e.pointerId), { capture: true });
+    this.listenGlobal('click', () => {
+      for (const [id, { timer }] of [...this.#pressing]) if (timer) end(id);
+    }, { capture: true });
+  }
+
+  /**
+   * Waits for the presses under way to end, and their clicks to land: for `ms` at most, and for
+   * PRESS_MS from its start for one outside the stage.
+   */
+  async #released(ms = Infinity) {
+    const until = performance.now() + ms;
+    for (;;) {
+      const now = performance.now();
+      const limits = [...this.#pressing.values()].map(({ at, own }) => (own ? until : Math.min(until, at + PRESS_MS))).filter((limit) => limit > now);
+      if (!limits.length) return;
+      const ended = (this.#pressEnded ??= Promise.withResolvers()).promise;
+      const limit = Math.min(...limits);
+      let timer = 0;
+      await (limit < Infinity ? Promise.race([ended, new Promise((resolve) => (timer = setTimeout(resolve, limit - now)))]) : ended);
+      clearTimeout(timer);
+      // The click of a mouse comes right after the pointerup, in the same task.
+      await new Promise((resolve) => setTimeout(resolve));
     }
   }
 
@@ -2070,8 +2316,10 @@ export class LoomStage extends ElementBase {
   #release() {
     if (this.#pageRestore) {
       this.#deactivatePage();
+      this.#dropHost();
       return;
     }
+    this.#dropHost();
     this.#host?.destroy();
     this.#host = null;
     this.#compositor = null;

@@ -14,7 +14,7 @@ loom-stage > .loom-canvas {
 }
 
 /* Pictures over a page stage's view: the last one of a transition, until the stages in the new
- * view have drawn; and before one, the copy of each canvas that was read for it. */
+ * view have drawn; and, in Safari, a copy over each stage of a view that is in the canvas. */
 loom-stage > .loom-cover {
   position: fixed;
   z-index: 1;
@@ -26,6 +26,11 @@ loom-stage .loom-source {
   position: relative;
   box-sizing: border-box;
 }
+
+/* A page stage's view keeps its margins inside, at rest as in its canvas (a window of it, which
+ * clips): the margin of its first element, let out of the stage at rest only, moved the whole
+ * view down when it went into the canvas, and up again after. */
+:where(loom-stage[page]) > :where(.loom-source) { display: flow-root; }
 
 /* bare: a stage without a panel (no background, padding or frame); its canvas is transparent
  * and the page shows through. For a stage around a layout element, or a page's toasts. */
@@ -49,7 +54,8 @@ loom-stage[bleed]:not([bleed=inline]) > canvas > .loom-source { padding-block: v
 loom-stage[fill] { display: grid; }
 loom-stage[fill] .loom-source { display: grid; grid-template-rows: minmax(0, 1fr); }
 
-/* A page stage moving its view into its canvas holds the screen with a view transition: the
+/* Over the browser's own HTML-in-Canvas, a page stage moving its view into its canvas holds the
+ * screen with a view transition (over the polyfill the view itself stays on screen): the
  * picture of the screen stays over the page until the canvas has drawn (the stage ends the
  * view transition then, well before this hold runs out). */
 @keyframes loom-hold { from { opacity: 1; } to { opacity: 1; } }

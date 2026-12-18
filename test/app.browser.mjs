@@ -269,6 +269,8 @@ async function run(path, browser, url) {
     });
     const plain = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     await plain.goto(`${url}test/fixtures/app.html`);
+    // Read before the other page opens: the sweep lasts 750 ms, and a busy machine took longer.
+    assert.equal(await sweeping(plain), true, 'without it, the stage sweeps');
     const still = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     // On <html>, as an app sets it while it starts (before the stages start).
     await still.addInitScript(() => {
@@ -279,7 +281,6 @@ async function run(path, browser, url) {
       }).observe(document, { childList: true });
     });
     await still.goto(`${url}test/fixtures/app.html`);
-    assert.equal(await sweeping(plain), true, 'without it, the stage sweeps');
     assert.equal(await sweeping(still), false, 'with it, the stage is still');
     await plain.close();
     await still.close();

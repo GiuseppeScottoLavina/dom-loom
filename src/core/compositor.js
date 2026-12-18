@@ -132,6 +132,7 @@ export function createCompositor(runtime, stage) {
       let sourceVersion = -1;
       let sourceHeight = NaN; // css height of the live picture
       let presented = null;
+      let visit = 0; // how many times the compositor has started over (reset)
       let fieldCopy = null; // the field as last uploaded: frozen with each presented frame that uses it
       let groups = new WeakMap();
       const blitGroups = new WeakMap();
@@ -303,6 +304,22 @@ export function createCompositor(runtime, stage) {
         shown(timeoutMs = 250) {
           return waitForFrame(frameWaiters, null, timeoutMs);
         },
+        /**
+         * Forgets everything of the content drawn so far (a page stage that keeps its host between
+         * two transitions): the next picture is the first one, and the old one's texture is freed.
+         */
+        reset() {
+          visit++;
+          sourceVersion = -1;
+          sourceHeight = NaN;
+          presented = null;
+          fieldCopy = null;
+          lastNow = NaN;
+          for (const queue of [ghostRequests, versionWaiters, frameWaiters]) for (const waiter of queue) waiter.finish(false);
+          ghost?.texture.destroy();
+          ghost = null;
+          groups = new WeakMap();
+        },
         requestRender: () => context.requestRender(),
         viewport: () => context.viewport(),
       };
@@ -419,7 +436,10 @@ export function createCompositor(runtime, stage) {
             return unmoved;
           }
           const { uniforms: u, items, count, field, tables } = presented;
-          const mapper = (point) => mapThrough(point.x, point.y, u, items, count, field, tables) ?? NO_TARGET;
+          const drawnIn = visit;
+          // The host keeps the mapper of its last frame until it draws another: of a transition
+          // that is over, it would move the first press of the next one.
+          const mapper = (point) => (drawnIn === visit ? mapThrough(point.x, point.y, u, items, count, field, tables) ?? NO_TARGET : { x: point.x, y: point.y });
           mapper.captureGestureSnapshot = () => mapper;
           return mapper;
         },

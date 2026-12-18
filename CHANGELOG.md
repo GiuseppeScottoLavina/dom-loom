@@ -2,6 +2,29 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 - 2026-12-18
+
+On the polyfill (Safari, Firefox, Chrome before 157) a page stage's view stays on screen, as live HTML, until its canvas has drawn it, and the canvas and its effect host are kept for the next transition. In Safari on an iPad Pro 11" (iPadOS 27.2.1), in an app whose nav is a bare stage with a ripple and whose page stage turns between three sections, the nav keeps moving through a tap that changes section as through one that does not: 26.6 draws in the 900 ms after the tap, against 26.0 for a tap that changes nothing, and a longest pause of 51 ms on average and 74 at worst (17 taps, from the second turn on), against 89 and 109 on 0.6.0 the same evening (8 taps). The turn starts after 560 ms, against 637. The first turn of a page makes the host: a longest pause of 56 to 80 ms over four loads, against 103.
+
+### Changed
+
+- The polyfill is `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.1.0.
+- On the polyfill a page stage's transition uses no view transition: the view is the page's own HTML until the canvas shows its picture (the polyfill's `livefirst`), and the two change places in one frame. Until then the old view works: a press on it lands before the view changes (the change waits for the press to end, 1.2 s at most), a field takes the focus and what is typed, and the page scrolls. On Chrome's own HTML-in-Canvas nothing changes: the view transition is still there.
+- On the polyfill a page stage keeps its canvas and its effect host, paused, for 30 s after a transition. They hold about 20 MB of GPU memory meanwhile, about 80 at `transition-dpr="2"` (Chrome's GPU process on macOS). They are made again when `transition-dpr`, the display's density or the GPU device changes, and let go of with the stage or when they fail.
+- On the polyfill the stages inside a page stage's view are paused before the view goes into the canvas, and go on once it is back; a stage whose host is already paused is left paused. In Safari each shows a copy of itself until it has drawn again.
+- The content of a page stage keeps its margins inside the stage (`display: flow-root`). At rest the margin of the view's first or last element came out of the stage, and the view moved by it when it went into the canvas and when it came back. A margin that collapsed with one outside the stage now adds to it.
+- `transition()` called on a page stage while another transition of its is being prepared waits for that one's update: the updates run in the order they were asked for, and the last view asked for is the one that stays.
+
+### Fixed
+
+- The second of two taps on a nav close together is not lost in Safari on iPadOS, which sends no click for a tap when the page changes under it: of ten pairs of taps 150 to 440 ms apart, the second section was not shown nine times on 0.6.0, and is shown all ten now. A page stage waits for the presses elsewhere in the page too before it changes the view, 1.2 s from their start at most. The same on both paths.
+- A tap lasts until its click, which Safari on iPadOS sends 100 to 160 ms after the finger has left: a view that changed, or a stage that started, in between gave the click to what was under the point by then.
+
+### Known limits
+
+- What is left of the pause is the app's own work to build the new view, and its style and layout.
+- The first transition of a page still makes the host when it is asked for.
+
 ## 0.6.0 - 2026-12-18
 
 A page stage's turn blocks the main thread less, so the other stages of the page keep moving. In Safari on an iPad Pro 11" (iPadOS 27.2.1), in an app whose nav is a bare stage with a ripple and whose page stage turns between three sections, a tap that changes section draws the nav 24 times in the 900 ms after the tap, against 13 on 0.5.4; its longest pause is about 90 ms, against 178 (the worst 112, against 200), and the turn ends after about 1900 ms, against 2310 (two rounds of taps, each interleaved with 0.5.4's). A tap that does not change section draws the same as on 0.5.4.
