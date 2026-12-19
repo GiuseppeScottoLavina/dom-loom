@@ -128,6 +128,11 @@ export function listenPicks(stage, selector, pick, canvasOption) {
     if (here) keptFocus.add(e);
     e.preventDefault();
   });
+  // iPad Safari can send a compatibility mousedown after touchend even when
+  // pointerdown was cancelled. Its default focus change closes the list before click.
+  stage.listen('mousedown', (e) => {
+    if (e.button === 0 && optionOf(e)) e.preventDefault();
+  });
   stage.listen('pointercancel', () => (press = null));
   stage.listen('click', (e) => {
     const held = press;

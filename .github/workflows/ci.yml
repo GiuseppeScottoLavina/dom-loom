@@ -43,6 +43,10 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
+      # Exercise touch selection and navigation without GPU timing assertions.
+      - run: npm run test:select -- --touch-only
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
       - run: xvfb-run --auto-servernum npm run test:startup -- --gpu=hardware
         timeout-minutes: 10
         env:

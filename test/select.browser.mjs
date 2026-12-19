@@ -48,6 +48,47 @@ async function openSort(page) {
   await page.waitForTimeout(700);
 }
 
+async function checkTouch(path, browser, url, noGpu) {
+  await check(`${path}: touch picks a suggestion, suppresses the native picker and follows the first navigation tap`, async () => {
+    const touch = await open(browser, url, { hasTouch: true, noGpu });
+    try {
+      await touch.evaluate(() => {
+        window.events = [];
+        const select = document.querySelector('#sort');
+        select.addEventListener('focus', () => events.push('focus'));
+        document.addEventListener('touchend', e => {
+          if (e.target === select) events.push(e.defaultPrevented ? 'cancelled' : 'native');
+        });
+        document.body.insertAdjacentHTML('beforeend', '<a href="#next" style="position:fixed;right:20px;top:20px">Next</a>');
+      });
+      await touch.fill('#map', 'Har');
+      const suggestion = touch.locator('[role=option]:visible').first();
+      await suggestion.waitFor({ timeout: 4000 });
+      // Reproduce Safari's extra mouse event even on engines that suppress it.
+      await suggestion.evaluate(el => {
+        el.addEventListener('touchend', () => {
+          window.pressCancelled = !el.dispatchEvent(new MouseEvent('mousedown', {
+            bubbles: true, cancelable: true, button: 0,
+          }));
+        }, { once: true });
+      });
+      await suggestion.tap();
+      assert.equal(await touch.evaluate(() => window.pressCancelled), true, 'the compatibility press must not blur the combobox');
+      assert.deepEqual(await touch.evaluate(() => window.__changes), ['Harbour']);
+      assert.equal(await touch.inputValue('#map'), 'Harbour');
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      await touch.tap('#sort');
+      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      assert.deepEqual(await touch.evaluate(() => window.events), ['cancelled']);
+      await touch.tap('a[href="#next"]');
+      await touch.waitForURL(url => url.hash === '#next', { timeout: 3000 });
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 3000 });
+    } finally {
+      await touch.close();
+    }
+  });
+}
+
 async function run(path, browser, url) {
   console.log(`\n${path}`);
   const page = await open(browser, url);
@@ -260,28 +301,7 @@ async function run(path, browser, url) {
   });
   await page.close();
 
-  await check(`${path}: touch avoids native activation and the first outside tap reaches navigation`, async () => {
-    const touch = await open(browser, url, { hasTouch: true });
-    try {
-      await touch.evaluate(() => {
-        window.events = [];
-        const select = document.querySelector('#sort');
-        select.addEventListener('focus', () => events.push('focus'));
-        document.addEventListener('touchend', e => {
-          if (e.target === select) events.push(e.defaultPrevented ? 'cancelled' : 'native');
-        });
-        document.body.insertAdjacentHTML('beforeend', '<a href="#next" style="position:fixed;right:20px;top:20px">Next</a>');
-      });
-      await touch.tap('#sort');
-      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
-      assert.deepEqual(await touch.evaluate(() => window.events), ['cancelled']);
-      await touch.tap('a[href="#next"]');
-      await touch.waitForURL(url => url.hash === '#next', { timeout: 3000 });
-      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 3000 });
-    } finally {
-      await touch.close();
-    }
-  });
+  await checkTouch(path, browser, url, false);
 
   await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
     const plain = await open(browser, url, { noGpu: true });
@@ -300,10 +320,12 @@ async function run(path, browser, url) {
 
 const { server, url } = await startServer();
 try {
-  for (const path of only) {
+  const touchOnly = process.argv.includes('--touch-only');
+  for (const path of touchOnly ? ['dom'] : only) {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
-      await run(path, browser, url);
+      if (touchOnly) await checkTouch(path, browser, url, true);
+      else await run(path, browser, url);
     } finally {
       await browser.close();
     }
