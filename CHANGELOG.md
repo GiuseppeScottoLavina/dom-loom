@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.1 - 2026-12-19
+
+### Changed
+
+- The polyfill is `@giuseppe-scotto-lavina/html-in-canvas-polyfill` ^1.1.1. Its fixes that reach a page with DomLoom:
+  - In Safari a picture of more than 128,000 pixels (an `<img>`, a canvas) is decoded in time for the first picture of its stage. A CSS background of that size is still missing from it: use an `<img>`.
+  - `:scope` in `querySelector()`, `matches()`, `closest()` and style sheets is the element it stands for, not the stage's canvas.
+  - An effect host that is used again starts without the input map of its last use. DomLoom 0.7.0 saw to that itself for a page stage, and no longer does.
+
+In Safari on the same iPad, the nav of 0.7.0's entry draws as it did: 26.5 draws in the 900 ms after a tap that changes section, and a longest pause of 56 ms on average and 76 at worst (14 taps).
+
 ## 0.7.0 - 2026-12-18
 
 On the polyfill (Safari, Firefox, Chrome before 157) a page stage's view stays on screen, as live HTML, until its canvas has drawn it, and the canvas and its effect host are kept for the next transition. In Safari on an iPad Pro 11" (iPadOS 27.2.1), in an app whose nav is a bare stage with a ripple and whose page stage turns between three sections, the nav keeps moving through a tap that changes section as through one that does not: 26.6 draws in the 900 ms after the tap, against 26.0 for a tap that changes nothing, and a longest pause of 51 ms on average and 74 at worst (17 taps, from the second turn on), against 89 and 109 on 0.6.0 the same evening (8 taps). The turn starts after 560 ms, against 637. The first turn of a page makes the host: a longest pause of 56 to 80 ms over four loads, against 103.

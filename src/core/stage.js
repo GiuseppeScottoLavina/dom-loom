@@ -1703,10 +1703,9 @@ export class LoomStage extends ElementBase {
 
   /**
    * The copies of the stages in sight, for #cover. In Safari (measured on iPadOS 27.2) a WebGPU
-   * canvas at rest loses what it shows when it is moved, and the picture the polyfill makes of a
-   * paused one is a large image inside an SVG image, which Safari decodes after the first drawing,
-   * the one that is kept: the stages of the view were empty from the move to the end of the
-   * transition. In an SVG image of its own, with decoding="sync", the copy is there at once.
+   * canvas at rest loses what it shows when it is moved: while the view waits as HTML for its
+   * picture, its stages were empty for some 100 ms. (The picture itself has had them since the
+   * polyfill's 1.1.1.) In an SVG image of its own, with decoding="sync", the copy is there at once.
    */
   async #copiesOfStages() {
     if (!navigator.vendor?.startsWith('Apple')) return [];
