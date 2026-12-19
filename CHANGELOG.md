@@ -2,6 +2,13 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.3 - 2026-12-19
+
+### Fixed
+
+- Tapping a single select on iPad opens only the DomLoom list. Keyboard and assistive activation keep the native picker.
+- A single tap on a navigation link closes the open select list and follows the link.
+
 ## 0.7.2 - 2026-12-19
 
 ### Fixed

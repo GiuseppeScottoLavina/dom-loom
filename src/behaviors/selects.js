@@ -34,13 +34,40 @@ export class Selects {
     stage.listen('pointerdown', (e) => {
       const select = e.target.closest?.('select');
       const s = own(select);
-      if (!s || e.button !== 0 || select.disabled) return;
+      if (!s || e.button !== 0 || select.matches(':disabled') || e.defaultPrevented) return;
       // The browser's popup would open on this press: the stage's list opens instead.
       e.preventDefault();
-      select.focus({ preventScroll: true });
+      // Focusing a select inside a touch gesture can present the system picker
+      // even when pointerdown was cancelled. Keep desktop keyboard navigation.
+      if (e.pointerType === 'mouse') select.focus({ preventScroll: true });
+      else if (document.activeElement !== select) document.activeElement?.blur?.();
       if (s.open) this.close(s);
       else this.open(s);
     });
+    // WebKit can activate the control on release independently of pointerdown.
+    // Leave keyboard and assistive activation (detail zero) native.
+    const preventPicker = (e) => {
+      const select = e.target.closest?.('select');
+      if (own(select) && !select.matches(':disabled')) e.preventDefault();
+    };
+    stage.listen('touchend', preventPicker, { passive: false });
+    stage.listen('mousedown', (e) => {
+      if (e.button === 0) preventPicker(e);
+    });
+    stage.listen('click', (e) => {
+      if (e.detail > 0) preventPicker(e);
+    });
+    // Touch opens without focus, so focusout alone cannot dismiss the list.
+    // Let the outside target receive its click before changing inline layout.
+    const dismissOutside = (e) => {
+      const s = this.active;
+      if (s && !s.select.contains(e.target) && !s.list.contains(e.target)) this.close(s);
+    };
+    stage.listenGlobal('click', dismissOutside);
+    // Another stage's touch select consumes touchend and generates no click.
+    stage.listenGlobal('pointerdown', (e) => {
+      if (this.active && e.target.closest?.('select')) dismissOutside(e);
+    }, { capture: true });
     // A pointer over a select whose list will open over the page: its popover gets ready.
     stage.listen('pointerover', (e) => {
       const s = own(e.target.closest?.('select'));

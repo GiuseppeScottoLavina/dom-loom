@@ -260,6 +260,29 @@ async function run(path, browser, url) {
   });
   await page.close();
 
+  await check(`${path}: touch avoids native activation and the first outside tap reaches navigation`, async () => {
+    const touch = await open(browser, url, { hasTouch: true });
+    try {
+      await touch.evaluate(() => {
+        window.events = [];
+        const select = document.querySelector('#sort');
+        select.addEventListener('focus', () => events.push('focus'));
+        document.addEventListener('touchend', e => {
+          if (e.target === select) events.push(e.defaultPrevented ? 'cancelled' : 'native');
+        });
+        document.body.insertAdjacentHTML('beforeend', '<a href="#next" style="position:fixed;right:20px;top:20px">Next</a>');
+      });
+      await touch.tap('#sort');
+      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      assert.deepEqual(await touch.evaluate(() => window.events), ['cancelled']);
+      await touch.tap('a[href="#next"]');
+      await touch.waitForURL(url => url.hash === '#next', { timeout: 3000 });
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 3000 });
+    } finally {
+      await touch.close();
+    }
+  });
+
   await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
     const plain = await open(browser, url, { noGpu: true });
     await plain.mouse.click(...center(await box(plain, '#sort')));
