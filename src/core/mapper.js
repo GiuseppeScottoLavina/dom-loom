@@ -40,6 +40,29 @@ function coveredBy(kind, x, y, items, count) {
 }
 
 /**
+ * While something opens, its elements are in the page before the picture shows them: the point
+ * a press means there, or undefined where the presented picture decides (mapThrough).
+ * `opening` is what the stage was opening or shutting in that frame:
+ * - rects: where a list unfolds, a value rolls: what lands there is already there;
+ * - slide: a <details>. Below its summary (`line`) the picture still shows what comes after it,
+ *   `by` px away from where it is now. Over the body that is not uncovered yet (`shown`: how much
+ *   of it is), a press on one of those controls (`rest`: their rects now) goes to that control,
+ *   any other to the body. `pending`: the picture is from before the change.
+ */
+export function mapOpening(x, y, uniforms, opening) {
+  if (!opening) return undefined;
+  for (const [rx, ry, rw, rh] of opening.rects) if (inside(x, y, rx, ry, rw, rh)) return { x, y };
+  const s = opening.slide;
+  if (!s || x < s.column[0] || x > s.column[0] + s.column[1] || y < s.line) return undefined;
+  const past = y >= s.line + s.by;
+  if (past && !s.pending) return undefined;
+  const to = s.open ? y + s.by - s.shown : y - s.by;
+  if (past) return to <= uniforms[U.viewport + 3] ? { x, y: to } : undefined;
+  if (!s.open || y < s.line + s.shown) return undefined;
+  return s.rest.some(([rx, ry, rw, rh]) => inside(x, to, rx, ry, rw, rh)) ? { x, y: to } : { x, y };
+}
+
+/**
  * The source point that the presented pixel (x, y) shows, in canvas CSS px, or null
  * where it shows no live element (the old page of a transition). The boot sweep is
  * only seen: below its line the page is where it was before the stage started, and a

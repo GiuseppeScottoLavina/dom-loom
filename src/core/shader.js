@@ -11,7 +11,7 @@ struct Uniforms {
   bg: vec4f,    // rgb
   ghost: vec4f, // css w, h, ready
   hot: vec4f,   // rgb
-  boot: vec4f,  // active, line y (css px)
+  boot: vec4f,  // active (1: hides what is below the line, 2: light only), line y (css px)
   holo: vec4f,  // rgb
   voidc: vec4f, // rgb
   scope: vec4f, // x, y, w, h of a scoped transition (w = 0: the whole stage)
@@ -354,7 +354,7 @@ const TAIL = /* wgsl */ `
 
   if (u.boot.x > 0.5) {
     let dy = p.y - u.boot.y;
-    if (dy > 0.0) { color = u.bg.rgb; }
+    if (dy > 0.0 && u.boot.x < 1.5) { color = u.bg.rgb; }
     color += u.holo.rgb * exp(-pow(dy / 1.3, 2.0)) * 0.9;
     color += u.holo.rgb * exp(-abs(min(dy, 0.0)) / 40.0) * 0.12 * scan;
   }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Presses while something opens</title>
+  <!-- test/opening.browser.mjs: lists and details pressed before the picture shows them open. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    window.__clicks = [];
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest?.('button');
+      if (button) window.__clicks.push(button.id);
+    });
+  </script>
+  <style>
+    body { margin: 0; padding: 24px; background: #0a0e24; font: 16px system-ui, sans-serif; }
+    loom-stage { width: 460px; margin: 0 0 24px; }
+    #form .loom-source { min-height: 320px; }
+    .body { height: 180px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <loom-stage id="shelf" boot="none">
+    <details id="prices"><summary>Price lists</summary><div class="body"><button type="button" id="check">Check now</button></div></details>
+    <p style="text-align: right"><button type="button" id="after">Order</button></p>
+  </loom-stage>
+  <!-- With room under the field: the list unfolds in the stage. -->
+  <loom-stage id="form" boot="none">
+    <label>Flour <input id="flour" list="flours"></label>
+    <datalist id="flours"><option>Maize flour</option><option>Maize gluten</option><option>Maize semolina</option><option>Soy flour</option></datalist>
+  </loom-stage>
+  <!-- Without room: the list opens over the page. -->
+  <loom-stage id="line" boot="none">
+    <label>Oil <input id="oil" list="oils"></label>
+    <datalist id="oils"><option>Salmon oil</option><option>Salmon extract</option><option>Hemp oil</option></datalist>
+  </loom-stage>
+</body>
+</html>

@@ -2,6 +2,16 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.2 - 2026-12-19
+
+### Fixed
+
+- On Safari, a page stage copies a returning stage's picture through a separate WebGPU canvas before reading it, avoiding the blank or stale copy seen when the visible canvas is drawn and read in the same task.
+- After a page transition on the polyfill, stages reveal their existing picture and run a light-only scan over it. The scan respects reduced motion, `boot="none"` and skins with `boot: null`.
+- Presses during an opening details slide or combobox list now map to controls as they enter the presented picture.
+- A floating combobox keeps its scroll viewport while reopening with more options. Pressing Escape before releasing the pointer cancels the selection.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.2. It defers a WebGPU bitmap resize until the frame is drawn, avoiding a stretched picture when a details panel changes height.
+
 ## 0.7.1 - 2026-12-19
 
 ### Changed

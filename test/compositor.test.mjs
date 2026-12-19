@@ -13,7 +13,8 @@ globalThis.GPUBufferUsage ??= { UNIFORM: 1, STORAGE: 2, COPY_DST: 4 };
 globalThis.GPUTextureUsage ??= { TEXTURE_BINDING: 1, RENDER_ATTACHMENT: 2 };
 
 function gpu(limits = { maxBufferSize: 268435456, maxStorageBufferBindingSize: 134217728 }) {
-  const log = { pipelines: [], layouts: [], groups: [], textures: [], writes: [] };
+  const log = { pipelines: [], layouts: [], groups: [], textures: [], writes: [], submits: [], copies: [] };
+  const pass = () => ({ setPipeline() {}, setBindGroup() {}, draw() {}, end() {} });
   return {
     log,
     limits,
@@ -31,6 +32,9 @@ function gpu(limits = { maxBufferSize: 268435456, maxStorageBufferBindingSize: 1
       log.textures.push(texture);
       return texture;
     },
+    createCommandEncoder({ label } = {}) {
+      return { label, beginRenderPass: pass, finish() { return { label }; } };
+    },
     createBuffer(desc) {
       assert.ok(desc.size <= limits.maxBufferSize);
       return { ...desc, destroyed: false, destroy() { this.destroyed = true; } };
@@ -41,6 +45,7 @@ function gpu(limits = { maxBufferSize: 268435456, maxStorageBufferBindingSize: 1
         buffer.lastWrite = data.slice(start, start + size);
         log.writes.push(buffer);
       },
+      submit(commands) { log.submits.push(...commands); },
     },
   };
 }
@@ -55,6 +60,7 @@ function stageFixture() {
     _needsFrames() { return false; },
     _sized() {},
     _pictureTop() { return 0; },
+    _started() { return null; },
     _attachCompositor(compositor) { this.compositor = compositor; },
     _detachCompositor(compositor) { if (this.compositor === compositor) this.compositor = null; },
   };
@@ -65,10 +71,11 @@ async function mount(device, stage = stageFixture(), format = 'bgra8unorm') {
   const instance = await def.create({ device, format, requestRender() {} });
   const sourceView = {};
   const encoder = { beginRenderPass() { return { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }; } };
-  function draw(sourceVersion = 1, sourceReady = true, now = performance.now()) {
+  function draw(sourceVersion = 1, sourceReady = true, now = performance.now(), frame = {}) {
     instance.render({
       now, width: 100, height: 100, cssWidth: 100, cssHeight: 100, dpr: 1,
       encoder, sourceReady, sourceVersion, sourceView, sourceTexture: { width: 100, height: 100 }, destinationView: {},
+      ...frame,
     });
   }
   return { instance, draw, def, stage };
@@ -199,6 +206,53 @@ test('presented and gesture mappers keep the twins used by the presented shader 
   b.instance.destroy();
 });
 
+test('a polyfill picture maps through its fill scale and remains finite at zero height', async () => {
+  const { instance, draw, stage } = await mount(gpu());
+  draw(1, true, 1, { cssHeight: 200, sourceTexture: { width: 100, height: 100 } });
+  assert.equal(stage.compositor.fill, 2);
+  assert.deepEqual(instance.captureInputMapper()({ x: 10, y: 12 }), { x: 10, y: 24 });
+
+  draw(2, true, 2, { cssHeight: 0, sourceTexture: { width: 100, height: 0 } });
+  assert.equal(stage.compositor.fill, 1, 'a zero-height source has no scale');
+  assert.deepEqual(instance.captureInputMapper()({ x: 10, y: 0 }), { x: 10, y: 0 });
+  instance.destroy();
+});
+
+test('a still copies the drawn frame from its own WebGPU canvas, never by reading the visible stage canvas', async () => {
+  const device = gpu();
+  const stage = stageFixture();
+  const visible = { id: 'visible-stage-canvas' };
+  const canvases = [];
+  stage.canvas = visible;
+  stage.ownerDocument = {
+    createElement(name) {
+      assert.equal(name, 'canvas');
+      const canvas = {
+        width: 0, height: 0,
+        getContext(kind) {
+          if (kind === 'webgpu') return {
+            configure() {},
+            getCurrentTexture() { return { createView() { return {}; } }; },
+            unconfigure() {},
+          };
+          return { drawImage(source) { device.log.copies.push({ target: canvas, source }); } };
+        },
+      };
+      canvases.push(canvas);
+      return canvas;
+    },
+  };
+  const { instance, draw } = await mount(device, stage);
+  const stillPromise = stage.compositor.still();
+  draw();
+  const still = await stillPromise;
+  assert.equal(still, canvases[1]);
+  assert.deepEqual(device.log.copies, [{ target: canvases[1], source: canvases[0] }]);
+  assert.notEqual(device.log.copies[0].source, visible);
+  assert.deepEqual(device.log.submits, [{ label: 'domloom-still' }]);
+  instance.destroy();
+});
+
 test('a fresh compositor uploads its own copy of an active displacement field after recovery', async () => {
   const device = gpu();
   const a = await mount(device);
@@ -290,4 +344,22 @@ test('concurrent stages retry one shared GPU request after failure and after los
   await Promise.resolve();
   assert.notEqual(await sharedDevice(), a);
   assert.equal(attempts, 3);
+});
+
+test('a floating list reopening after presentation accepts the press and freezes its mapping', async () => {
+  const { draw, instance, stage } = await mount(gpu());
+  stage.overlay = true;
+  stage.scene.push(SHIFT, [0, 0, 50, 50], [-20, 0]);
+  draw();
+  const published = instance.captureInputMapper();
+  const point = { x: 10, y: 10 };
+  const closed = published.captureGestureSnapshot();
+  assert.equal(closed(point), NO_TARGET);
+  stage._started = () => ({ whole: true, rects: [] });
+  const pressed = published.captureGestureSnapshot();
+  assert.deepEqual(pressed(point), point);
+  assert.equal(closed(point), NO_TARGET);
+  stage._started = () => null;
+  assert.deepEqual(pressed(point), point);
+  assert.equal(published.captureGestureSnapshot()(point), NO_TARGET);
 });

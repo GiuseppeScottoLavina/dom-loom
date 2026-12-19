@@ -28,6 +28,30 @@ async function open(browser, url, options = {}) {
   const page = await browser.newPage({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1, ...options });
   if (options.noGpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
   if (options.vendor) await page.addInitScript((vendor) => Object.defineProperty(Navigator.prototype, 'vendor', { get: () => vendor }), options.vendor);
+  if (options.vendor?.startsWith('Apple')) await page.addInitScript(() => {
+    window.__copyCanvas = null;
+    window.__visibleCanvasReads = 0;
+    window.__offscreenWebgpuContexts = 0;
+    addEventListener('DOMContentLoaded', () => {
+      const inner = document.querySelector('#inner');
+      const remember = () => {
+        const canvas = inner.querySelector('canvas');
+        if (canvas) window.__copyCanvas = canvas;
+      };
+      new MutationObserver(remember).observe(inner, { childList: true });
+      remember();
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+        if (source === window.__copyCanvas) window.__visibleCanvasReads++;
+        return drawImage.call(this, source, ...args);
+      };
+      const configure = GPUCanvasContext.prototype.configure;
+      GPUCanvasContext.prototype.configure = function (...args) {
+        if (!this.canvas.isConnected) window.__offscreenWebgpuContexts++;
+        return configure.apply(this, args);
+      };
+    });
+  });
   // Every canvas the page stage takes, and every change of its renderer.
   await page.addInitScript(() => {
     window.__canvases = 0;
@@ -346,6 +370,15 @@ async function run(path, browser, url) {
         const lab = document.querySelector('#lab');
         const inner = document.querySelector('#inner');
         const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, gap: 0 };
+        const { U } = await import('/src/core/scene.js');
+        const prototype = customElements.get('loom-stage').prototype;
+        const step = prototype._step;
+        window.__scanFrames = [];
+        prototype._step = function (...args) {
+          const scene = step.apply(this, args);
+          if (this.id === 'eager') window.__scanFrames.push([scene.uniforms[U.bootActive], scene.uniforms[U.bootLine]]);
+          return scene;
+        };
         let running = true;
         const ink = (picture) => {
           let canvas = picture;
@@ -384,24 +417,79 @@ async function run(path, browser, url) {
           if (drawn && !covered) break;
           await new Promise((resolve) => requestAnimationFrame(resolve));
         }
+        // The cover is gone before the scan ends; keep recording its whole pass.
+        await new Promise((resolve) => setTimeout(resolve, 850));
         running = false;
         seen.left = document.querySelectorAll('.loom-cover').length;
         seen.started = ['#eager', '#lazy'].map((id) => document.querySelector(id).dataset.renderer).join();
         seen.own = Object.hasOwn(inner.querySelector('canvas') ?? {}, 'toDataURL');
+        seen.scan = window.__scanFrames;
+        if (navigator.vendor.startsWith('Apple')) {
+          seen.visibleReads = window.__visibleCanvasReads;
+          seen.scratchContexts = window.__offscreenWebgpuContexts;
+        }
         return seen;
       });
       const { over = [], stages = [] } = seen;
+      const scan = seen.scan ?? [];
+      delete seen.scan;
       delete seen.over;
       delete seen.stages;
       // One piece of the last picture over each stage that waits, and nothing else: the rest of
       // the page is its HTML at once.
-      assert.deepEqual(seen, { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false });
+      const expected = { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false };
+      if (vendor.startsWith('Apple')) Object.assign(expected, { visibleReads: 0, scratchContexts: seen.scratchContexts });
+      assert.deepEqual(seen, expected);
+      const lit = scan.filter(([active]) => active === 2);
+      assert.ok(lit.length > 10, `the landing scan runs for multiple frames (${lit.length})`);
+      assert.ok(lit.at(-1)[1] > lit[0][1] + 100, `the light travels over the content (${lit[0][1]} to ${lit.at(-1)[1]})`);
+      assert.ok(scan.every(([active]) => active !== 1), 'the content is not hidden under a second boot sweep');
+      if (vendor.startsWith('Apple')) assert.ok(seen.scratchContexts > 0, 'the quiet copy uses its own WebGPU canvas');
       const inside = (a, b) => a.left <= b.left + 1 && a.top <= b.top + 1 && a.right >= b.right - 1 && a.bottom >= b.bottom - 1;
       assert.ok(stages.every((stage) => over.some((cover) => inside(cover, stage))) && over.every((cover) => cover.width < 900 && cover.height < 300),
         `a piece of the picture over each stage: ${JSON.stringify({ over, stages })}`);
       await turn.close();
     });
   }
+
+  if (path === 'polyfill') await check(`${path}: a landing scan respects reduced motion, boot="none" and a skin without boot`, async () => {
+    for (const mode of ['reduced', 'none', 'skin']) {
+      const turn = await open(browser, url);
+      turn.on('pageerror', (e) => errors.push(e.message));
+      if (mode === 'reduced') await turn.emulateMedia({ reducedMotion: 'reduce' });
+      await turn.evaluate(async (mode) => {
+        const { U } = await import('/src/core/scene.js');
+        const prototype = customElements.get('loom-stage').prototype;
+        const step = prototype._step;
+        window.__scanFrames = [];
+        prototype._step = function (...args) {
+          const scene = step.apply(this, args);
+          if (this.id === 'eager') window.__scanFrames.push(scene.uniforms[U.bootActive]);
+          return scene;
+        };
+        if (mode === 'none') document.documentElement.setAttribute('boot', 'none');
+        if (mode === 'skin') {
+          const m = await import('/src/index.js');
+          m.defineSkin({ ...m.holo, name: 'no-boot', boot: null });
+          const panels = window.panels;
+          window.panels = () => {
+            const view = panels();
+            for (const stage of view.querySelectorAll('loom-stage')) stage.setAttribute('skin', 'no-boot');
+            return view;
+          };
+        }
+        const view = document.querySelector('#view');
+        view.transition(() => document.querySelector('#lab').replaceWith(window.panels()), { cut: 'page' });
+      }, mode);
+      await turn.waitForFunction(() => document.querySelector('#eager')?.dataset.renderer === 'webgpu'
+        && !document.querySelector('#view').querySelector(':scope > .loom-cover'), null, { timeout: 10000, polling: 'raf' });
+      await turn.waitForTimeout(850);
+      const frames = await turn.evaluate(() => window.__scanFrames);
+      assert.ok(frames.length > 0, `${mode}: the stage drew (${frames.length} frames)`);
+      assert.ok(frames.every((active) => active !== 2), `${mode}: no post-landing scan is drawn`);
+      await turn.close();
+    }
+  });
 
   await check(`${path}: a page stage says it is drawn by WebGPU before its view goes into the canvas, and no picture of the view is thrown away`, async () => {
     const turn = await open(browser, url);

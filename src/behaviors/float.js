@@ -103,7 +103,7 @@ const keptFocus = new WeakSet();
  * opened under a still pointer) is sent on to the option by the renderer, which takes the
  * focus from the field first: the list must stay for the click, and the field has the focus back.
  */
-export function listenPicks(stage, selector, pick) {
+export function listenPicks(stage, selector, pick, canvasOption) {
   const optionOf = (e) => e.target.closest?.(`${selector} [role=option]`);
   let press = null;
   let at = null;
@@ -118,7 +118,11 @@ export function listenPicks(stage, selector, pick) {
     press = null;
     // A press that is already prevented was sent elsewhere by an effect.
     const here = !e.defaultPrevented || keptFocus.has(e);
-    const option = here && e.isPrimary && e.button === 0 && optionOf(e);
+    let option = here && e.isPrimary && e.button === 0 && optionOf(e);
+    if (canvasOption && here && e.isPrimary && e.button === 0 && e.target.localName === 'canvas') {
+      option = canvasOption(e);
+      if (option) e.preventDefault();
+    }
     if (option) press = { option, x: e.clientX, y: e.clientY };
     if (!e.target.closest?.(selector) || !stage.source.contains(e.target)) return;
     if (here) keptFocus.add(e);

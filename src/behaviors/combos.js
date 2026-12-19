@@ -1,7 +1,7 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
 import { fitsUnder, floatList, floatOf, insideList, listenPicks, revealOption } from './float.js';
-import { hideOverlay, showOverlay } from './overlays.js';
+import { hideOverlay, holdListHeight, showOverlay } from './overlays.js';
 
 let comboIds = 0;
 
@@ -53,7 +53,20 @@ export class Combos {
     });
     const holds = listenPicks(stage, '.loom-listbox', (option) => {
       const c = [...this.combos.values()].find((x) => x.list.contains(option));
-      if (c) this.pick(c, option);
+      if (c?.open) this.pick(c, option);
+    }, (event) => {
+      // The first floating frame can still have the previous source scale.
+      // A press on the canvas itself uses the list's current layout coordinates.
+      const c = this.active;
+      if (!c?.floating) return;
+      const { stage: inner, host } = floatOf(stage);
+      if (!host.matches(':popover-open') || event.target.closest('loom-stage') !== inner) return;
+      const [x, y] = inner.pointOf(event);
+      const contains = (el) => {
+        const [left, top, width, height] = inner.rectOf(el);
+        return x >= left && x < left + width && y >= top && y < top + height;
+      };
+      if (contains(c.list)) return c.options.find(contains);
     });
     stage.listen('pointerover', (e) => {
       const option = e.target.closest?.('.loom-listbox [role=option]');
@@ -139,7 +152,10 @@ export class Combos {
     this.stage.play('open');
     c.floating = !fitsUnder(this.stage, c.input, c.list, c.input.closest('label') ?? c.input);
     if (c.floating) {
-      showOverlay(floatList(this.stage, c.list).host, c.input, { matchWidth: true });
+      const { host } = floatList(this.stage, c.list);
+      showOverlay(host, c.input, { matchWidth: true });
+      // Measure only after showPopover. A hidden list has no layout box.
+      holdListHeight(host, c.list, c.lastHeight);
       c.input.setAttribute('aria-expanded', 'true');
       return;
     }
@@ -156,6 +172,7 @@ export class Combos {
     this.painter(c).marker.alpha.set(0);
     this.stage.play('close');
     if (c.floating) {
+      c.lastHeight = c.list.offsetHeight;
       // The popover shuts, then hides; the list stays in it until then.
       hideOverlay(floatOf(this.stage).host);
       c.input.setAttribute('aria-expanded', 'false');

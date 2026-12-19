@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mapThrough, offsetAt } from '../src/core/mapper.js';
+import { mapOpening, mapThrough, offsetAt } from '../src/core/mapper.js';
 import { fieldAt, pcg } from '../src/core/math.js';
 import { definePrimitive, primitives } from '../src/core/primitives.js';
 import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
@@ -100,6 +100,31 @@ test('a shift shows content from below, and empty space past the edge', () => {
   assert.deepEqual(mapThrough(50, 110, uniforms(), scene.data, scene.count), { x: 50, y: 110 }, 'the uncovered body is live');
   assert.deepEqual(mapThrough(50, 150, uniforms(), scene.data, scene.count), { x: 50, y: 190 }, 'below, the old place shows the moved content');
   assert.equal(mapThrough(50, 280, uniforms(), scene.data, scene.count), null, 'nothing comes from past the bottom');
+});
+
+test('an opening maps the controls it moves, leaves its body live, and rejects hidden space', () => {
+  const u = uniforms();
+  const opening = {
+    slide: {
+      open: true, pending: true, line: 50, by: 100, shown: 0,
+      column: [0, W], rest: [[10, 140, 80, 40]],
+    },
+    rects: [],
+  };
+  assert.deepEqual(mapOpening(30, 60, u, opening), { x: 30, y: 160 }, 'the old picture of a moved control reaches its current position');
+  assert.deepEqual(mapOpening(200, 60, u, opening), { x: 200, y: 60 }, 'a control in the opening body stays live');
+  assert.deepEqual(mapOpening(200, 155, u, opening), { x: 200, y: 255 }, 'below the new body, the old picture moves down to its source');
+  opening.slide.pending = false;
+  opening.slide.shown = 30;
+  assert.equal(mapOpening(200, 70, u, opening), undefined, 'the not-yet-uncovered part has no target');
+  assert.deepEqual(mapOpening(30, 80, u, opening), { x: 30, y: 150 }, 'a moved control follows the part already uncovered');
+  assert.equal(mapOpening(200, 155, u, opening), undefined, 'pixels past the opened region use the presented frame mapper');
+});
+
+test('newly opened rectangles take input before their picture catches up', () => {
+  const opening = { rects: [[20, 40, 100, 50]], slide: null };
+  assert.deepEqual(mapOpening(70, 60, uniforms(), opening), { x: 70, y: 60 });
+  assert.equal(mapOpening(140, 60, uniforms(), opening), undefined);
 });
 
 test('a ghost band shows the old picture and takes no input', () => {

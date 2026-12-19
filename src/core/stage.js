@@ -19,6 +19,8 @@ const ElementBase = globalThis.HTMLElement ?? class {};
 const BELOW = 1e5;
 const VALUE_ATTRIBUTES = new Set(['value', 'max', 'min', 'low', 'high', 'optimum']);
 const ZERO4 = [0, 0, 0, 0];
+/** What a press is for: where a click that must be sent on goes. */
+const CONTROLS = 'button, a[href], input, select, textarea, summary, label, [tabindex]';
 
 function changesControls(record) {
   if (record.type === 'attributes') return !VALUE_ATTRIBUTES.has(record.attributeName);
@@ -212,7 +214,7 @@ export class LoomStage extends ElementBase {
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
   #arrivals = []; // elements assembling block by block
   #flights = [];
-  #boot = null;
+  #boot = null; // { start, over }: over, the line of light passes over content that stays on screen
   #allowed = null;
   #colors = null;
   #ctx = null;
@@ -235,7 +237,8 @@ export class LoomStage extends ElementBase {
   #news = 0; // frames that drew something new: motion, or a new picture of the content
   #copy = null; // the copy of _copy, while it is what the stage shows
   #copyTimer = 0;
-  #covered = false; // starts under the last picture of a page stage: without the boot sweep
+  /** Its content is on screen before it starts: 'under' the last picture of a page stage, or 'bare' once that has gone. */
+  #covered = null;
   #uncover = null; // takes that picture away
   #pageInner = false;
   #pageRestore = null;
@@ -496,6 +499,7 @@ export class LoomStage extends ElementBase {
   #teardown() {
     ++this.#generation;
     this.#uncover?.();
+    this.#covered = null;
     clearTimeout(this.#copyTimer);
     this.#copy = null;
     this.#startEnhancement = null;
@@ -569,7 +573,7 @@ export class LoomStage extends ElementBase {
     }
     if (!hit) return;
     event.stopImmediatePropagation();
-    hit.closest('button, a[href], input, select, textarea, summary, label, [tabindex]')?.focus({ preventScroll: true });
+    hit.closest(CONTROLS)?.focus({ preventScroll: true });
     hit.click();
   };
 
@@ -590,7 +594,7 @@ export class LoomStage extends ElementBase {
     if (!end || end === this.#canvas || !this.#source?.contains(end)) return;
     if (this.#source.contains(event.target) || !event.target.contains(end)) return;
     event.stopImmediatePropagation();
-    end.closest('button, a[href], input, select, textarea, summary, label, [tabindex]')?.focus({ preventScroll: true });
+    end.closest(CONTROLS)?.focus({ preventScroll: true });
     end.click();
   };
 
@@ -604,7 +608,8 @@ export class LoomStage extends ElementBase {
   mapPoint(point) {
     if (!this.#host) return { ...point };
     const mapped = this.#host.mapPoint(point);
-    return mapped;
+    // In the content's own px, as rectOf: not those it has while the host stretches it.
+    return mapped && { ...mapped, y: mapped.y / (this.#compositor?.fill ?? 1) };
   }
 
   play(name, ...args) {
@@ -771,16 +776,22 @@ export class LoomStage extends ElementBase {
       return;
     }
     // What can move: its siblings, and what follows each of its ancestors.
-    const movers = [...el.parentElement.children].filter((c) => c !== el);
-    for (let node = el.parentElement; node && node !== this.#source; node = node.parentElement) {
-      for (let next = node.nextElementSibling; next; next = next.nextElementSibling) movers.push(next);
-    }
+    const movers = [...el.parentElement.children].filter((c) => c !== el).concat(this.#after(el.parentElement));
     const release = holdToasts(el.parentElement);
     try {
       await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit, stay: page });
     } finally {
       release();
     }
+  }
+
+  /** What comes after an element in the content: its next siblings, and those of each of its ancestors. */
+  #after(el) {
+    const list = [];
+    for (let node = el; node && node !== this.#source; node = node.parentElement) {
+      for (let next = node.nextElementSibling; next; next = next.nextElementSibling) list.push(next);
+    }
+    return list;
   }
 
   /** Has an element (just added) assemble block by block. */
@@ -851,7 +862,7 @@ export class LoomStage extends ElementBase {
       await this.transition(toggle, { scope: [details, group], sound: 'swipe' });
       return;
     }
-    const reflow = { details, open, pending: true, ghosted: false, start: NaN, line: 0, column: null, height: 0 };
+    const reflow = { details, open, pending: true, ghosted: false, start: NaN, line: 0, column: null, height: 0, rest: [], shown: 0 };
     const signal = this.#watchVisual();
     this.#reflow = reflow;
     try {
@@ -872,6 +883,15 @@ export class LoomStage extends ElementBase {
       const before = details.getBoundingClientRect().height;
       reflow.open = toggle();
       reflow.height = Math.abs(details.getBoundingClientRect().height - before);
+      // Where the controls after it are now, as far down as the picture still shows them over the
+      // body that opens: a press there is for them (see mapOpening).
+      if (reflow.open) {
+        const now = this.#source.getBoundingClientRect();
+        reflow.rest = this.#after(details)
+          .flatMap((el) => [el, ...el.querySelectorAll(CONTROLS)].filter((c) => c.matches(CONTROLS)))
+          .map((el) => this.#layoutRect(el, now))
+          .filter((r) => r[2] > 0 && r[3] > 0 && r[1] < reflow.line + 2 * reflow.height);
+      }
       this.play(reflow.open ? 'open' : 'close');
       if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
       reflow.pending = false;
@@ -1071,17 +1091,14 @@ export class LoomStage extends ElementBase {
   }
 
   /**
-   * @internal A copy of what the stage shows, or null. A frame is drawn for it and copied in
-   * the same task: after that a WebGPU canvas may be empty for whoever reads it.
+   * @internal A copy of what the stage shows, or null. A frame is drawn for it, and once more
+   * beside the stage's canvas, which nobody reads (see drawStill in the compositor).
    */
   async _still() {
     const canvas = this.#canvas;
-    if (!canvas || !this.#compositor?.drawn || !(await this.#compositor.shown()) || canvas !== this.#canvas) return null;
-    const still = document.createElement('canvas');
-    still.width = canvas.width;
-    still.height = canvas.height;
-    still.getContext('2d').drawImage(canvas, 0, 0);
-    return still;
+    if (!canvas || !this.#compositor?.drawn) return null;
+    const still = await this.#compositor.still();
+    return canvas === this.#canvas ? still : null;
   }
 
   /** @internal Sizes the canvas to its content now (an overlay whose dialog has just opened). */
@@ -1365,14 +1382,12 @@ export class LoomStage extends ElementBase {
 
   /**
    * A stage at rest in a page stage's view: the copy the page stage takes when it changes view
-   * is made now, while nothing happens, not when the view changes. A canvas that has been read
-   * may show nothing in Safari: it draws again after.
+   * is made now, while nothing happens, not when the view changes.
    */
   async #copyAhead() {
     const page = this.parentElement?.closest('loom-stage[page]');
     if (!page || page.#paging || this.#frozen || this._needsFrames() || !this.isConnected || !this.#copiesAhead()) return;
-    const made = await this._copy(page.#turnDpr(false));
-    if (made?.fresh) this._repaint();
+    await this._copy(page.#turnDpr(false));
   }
 
   /**
@@ -1385,7 +1400,7 @@ export class LoomStage extends ElementBase {
     const kept = this.#copy;
     if (kept && kept.canvas === canvas && kept.news === this.#news && kept.density === density
       && kept.version === this.#compositor?.sourceVersion && kept.width === canvas?.width && kept.height === canvas?.height) {
-      return { ...kept, fresh: false };
+      return kept;
     }
     this.#copy = null;
     const still = await this._still();
@@ -1409,7 +1424,7 @@ export class LoomStage extends ElementBase {
     await image.decode().catch(() => {});
     if (canvas !== this.#canvas) return null;
     this.#copy = copy;
-    return { ...copy, fresh: true };
+    return copy;
   }
 
   #step(now, dt) {
@@ -1440,7 +1455,7 @@ export class LoomStage extends ElementBase {
       const k = (now - this.#boot.start) / (skin.boot?.ms ?? 1);
       if (k >= 1) this.#boot = null;
       else {
-        u[U.bootActive] = 1;
+        u[U.bootActive] = this.#boot.over ? 2 : 1;
         u[U.bootLine] = easeInOutCubic(clamp01(k)) * (sourceRect.height + 6) - 2;
         active = true;
       }
@@ -1563,6 +1578,7 @@ export class LoomStage extends ElementBase {
         const H = r.height;
         // h: how much of the body is shown now.
         const h = r.open ? H * easeOutCubic(k) : H * (1 - easeInOutCubic(k));
+        r.shown = h;
         if (r.open) {
           scene.push(SHIFT, [cx, r.line + h, cw, BELOW], [0, H - h]);
         } else {
@@ -1579,7 +1595,23 @@ export class LoomStage extends ElementBase {
     for (const behavior of this.#behaviors) behavior.emit(scene, now);
     this.#sourceRect = null;
     this.#animating = active;
-    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, uniforms: u };
+    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, uniforms: u, opening: this.#opening(), turning: Boolean(this.#transition) };
+  }
+
+  /** What is opening in the frame being made, for the presses on it (see mapOpening); null at rest. */
+  #opening() {
+    const r = this.#reflow?.ghosted && !this.#transition ? this.#reflow : null;
+    const slide = r && { open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
+    // A list that folds is still what the visitor sees: a press on it must not reach what is under it.
+    const rects = this.#transition ? [] : this.#changes.filter((c) => c.kind !== 'fold' && c.rect).map((c) => c.rect);
+    const whole = this.#behaviors.some((behavior) => behavior.arriving);
+    return slide || rects.length || whole ? { slide, rects, whole } : null;
+  }
+
+  /** @internal What has started to open after the last frame: its picture is from before. */
+  _started() {
+    const opening = this.#opening();
+    return opening?.slide ? { ...opening, slide: { ...opening.slide, pending: true, shown: 0 } } : opening;
   }
 
   /** @internal */
@@ -1713,9 +1745,7 @@ export class LoomStage extends ElementBase {
     // made at rest (see _copy).
     const density = this.#turnDpr(false);
     return Promise.all(this.#stagesInSight().filter((stage) => stage.#canvas).map(async (stage) => {
-      const made = await stage._copy(density);
-      if (made?.fresh) stage._repaint();
-      return { stage, image: made?.image };
+      return { stage, image: (await stage._copy(density))?.image };
     }));
   }
 
@@ -1798,16 +1828,23 @@ export class LoomStage extends ElementBase {
     }
     const { scrollY: shownAt } = window;
     const done = new AbortController();
+    // The line of light passes over each stage as its cover goes; not when another transition of
+    // this stage is what takes it away.
     const uncover = () => {
+      if (done.signal.aborted) return;
+      take();
+      for (const stage of waiting) stage.#scan();
+    };
+    const take = () => {
       done.abort();
       for (const cover of covers) cover.remove();
-      if (this.#uncover === uncover) this.#uncover = null;
+      if (this.#uncover === take) this.#uncover = null;
     };
-    this.#uncover = uncover;
+    this.#uncover = take;
     for (const type of ['pointerdown', 'wheel', 'keydown', 'resize']) addEventListener(type, uncover, { capture: true, passive: true, signal: done.signal });
     addEventListener('scroll', () => Math.abs(scrollY - shownAt) > 1 && uncover(), { passive: true, signal: done.signal });
     setTimeout(uncover, COVER_MS);
-    for (const stage of waiting) stage.#covered = true;
+    for (const stage of waiting) stage.#covered = 'under';
     // One after the other, as a lazy stage does: each takes some of the main thread.
     for (const stage of waiting) {
       if (done.signal.aborted) break;
@@ -1816,12 +1853,31 @@ export class LoomStage extends ElementBase {
     while (!done.signal.aborted && waiting.some((stage) => stage.isConnected && stage.#compositor && !stage.#compositor.drawn)) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
-    for (const stage of waiting) stage.#covered = false;
     // Safari leaves a large background image out of the first picture of a stage, too.
     if (!done.signal.aborted) await new Promise((resolve) => setTimeout(resolve, COVER_REST_MS));
     if (done.signal.aborted) return;
     await Promise.all(covers.map((cover) => cover.animate({ opacity: [1, 0] }, { duration: 160, easing: 'ease-out' }).finished.catch(() => {})));
     uncover();
+  }
+
+  /** Whether the line of light passes over the stage when it starts: not over an overlay, which opens with its own motion. */
+  #sweeps() {
+    // boot="none" on the stage or around it (an app's start-up): it starts without one.
+    return !this.reduced && Boolean(this.skin.boot) && !this.overlay && this.closest('[boot]')?.getAttribute('boot') !== 'none';
+  }
+
+  /** The line of light over content that is already on screen, and stays there: now, or when the stage starts. */
+  #scan() {
+    this.#covered = 'bare';
+    if (!this.#host || !this.#sweeps()) return;
+    this.#boot = { start: NaN, over: true };
+    this.wake();
+  }
+
+  #endScan() {
+    if (!this.#boot?.over) return;
+    this.#boot = null;
+    this.wake();
   }
 
   /** Moves the visible part of a page stage's view into a canvas over it, and starts its compositor. */
@@ -1831,6 +1887,8 @@ export class LoomStage extends ElementBase {
     const device = await sharedDevice();
     await warmCompositor(device, navigator.gpu.getPreferredCanvasFormat());
     const native = String(runtime.mode).startsWith('native');
+    // The line of light that still passes over a stage would stand still in the picture of the view.
+    if (!native) for (const stage of this.#source.querySelectorAll('loom-stage')) stage.#endScan();
     const copies = native ? [] : await this.#copiesOfStages();
     if (!native) await afterLiveFrame();
     await this.#released();
@@ -2257,10 +2315,7 @@ export class LoomStage extends ElementBase {
         return 'dom';
       }
       this.#host = host;
-      // An overlay opens with its own motion (dom-loom/dialog), not with the boot sweep; and
-      // boot="none" on the stage or around it (an app's start-up) starts it without one.
-      const still = this.closest('[boot]')?.getAttribute('boot') === 'none';
-      this.#boot = this.reduced || !this.skin.boot || this.overlay || still || this.#covered ? null : { start: NaN };
+      this.#boot = this.#sweeps() && this.#covered !== 'under' ? { start: NaN, over: this.#covered === 'bare' } : null;
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 

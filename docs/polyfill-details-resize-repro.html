@@ -1,0 +1,14 @@
+<!doctype html><meta name=viewport content="width=device-width"><style>body{margin:0;background:#000;color:#fff;font:14px sans-serif}div{position:absolute;width:180px}canvas{position:absolute;top:20px;left:0;width:180px;object-position:top}</style><body><script>
+// Shrinks 300 -> 100 css px, then grows back. The picture has a white band on its top 40 px. Variant = [draw frames after css change, frames after the draw at which object-fit goes]
+/* [frames from css to bitmap, frames from bitmap to draw, frames after the draw at which object-fit goes] */const V=[[0,0,0],[1,0,0],[1,1,0],[1,2,0],[1,1,3],[0,1,0]],LOAD=[0,40];
+const WG=`@vertex fn v(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{var p=array<vec2f,3>(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(p[i],0,1);}
+override L:f32=0;@fragment fn f(@builtin(position) p:vec4f)->@location(0) vec4f{var s=0.0;for(var i=0.0;i<L*100;i+=1){s+=sin(p.x*i)*1e-9;} if(p.y<80){return vec4f(1,1,1,1);} return vec4f(0,.5+s,0,1);}`;
+const raf=()=>new Promise(requestAnimationFrame),wait=(t)=>new Promise(r=>setTimeout(r,t));let dev,T=[];
+(async()=>{const a=await navigator.gpu.requestAdapter();dev=await a.requestDevice();const m=dev.createShaderModule({code:WG}),format=navigator.gpu.getPreferredCanvasFormat();
+ for(let l=0;l<2;l++){const pipe=await dev.createRenderPipelineAsync({layout:'auto',vertex:{module:m},fragment:{module:m,constants:{L:LOAD[l]},targets:[{format}]}});
+ V.forEach((v,i)=>{const d=document.createElement('div');d.style.left=10+i*195+'px';d.style.top=10+l*360+'px';d.textContent=v+' load '+LOAD[l];const c=document.createElement('canvas');c.width=360;c.height=600;c.style.height='300px';d.append(c);document.body.append(d);
+ const x=c.getContext('webgpu');x.configure({device:dev,format,alphaMode:'opaque'});const draw=()=>{const e=dev.createCommandEncoder(),p=e.beginRenderPass({colorAttachments:[{view:x.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});p.setPipeline(pipe);p.draw(3);p.end();dev.queue.submit([e.finish()])};
+ T.push({c,v,draw})})}for(let k=0;k<4;k++){await raf();T.forEach(t=>t.draw())}window.ready=1})();
+const to=async({c,v,draw},h)=>{await raf();const shrink=h<parseFloat(c.style.height);c.style.objectFit=shrink?'cover':'contain';c.style.height=h+'px';for(let i=0;i<v[0];i++)await raf();c.height=h*2;for(let i=0;i<v[1];i++)await raf();draw();for(let i=0;i<v[2];i++)await raf();c.style.objectFit=''};
+window.goAll=async(n)=>{for(let k=0;k<n;k++){await Promise.all(T.map(t=>to(t,100)));await wait(500);await Promise.all(T.map(t=>to(t,300)));await wait(500)}return 1};
+</script>

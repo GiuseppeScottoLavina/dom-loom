@@ -25,6 +25,16 @@ export function showOverlay(host, anchor, { matchWidth = false } = {}) {
   overlay?.anchor();
 }
 
+/** Keep a reopening list scrollable at its previous height until the aperture settles. */
+export function holdListHeight(host, list, height) {
+  const overlay = overlays.get(host);
+  if (!overlay || !overlay.stage.gpu || overlay.stage.reduced) return;
+  if (height > 0 && list.offsetHeight > height) {
+    list.style.maxHeight = `${height}px`;
+    overlay.heldList = list;
+  }
+}
+
 /**
  * @internal Closes a dialog or a popover with motion: it shuts, then closes (at once without
  * the GPU, or with reduced motion).
@@ -143,7 +153,13 @@ export class Overlays {
     if (this.stage.gpu && this.stage._settled) this.stage._settled().then(start);
     else start();
   }
+  releaseList() {
+    if (!this.heldList) return;
+    this.heldList.style.maxHeight = '';
+    this.heldList = null;
+  }
   closed() {
+    this.releaseList();
     this.shown = false;
     this.after = null;
     clearTimeout(this.hiding);
@@ -177,8 +193,19 @@ export class Overlays {
     this.stage.play('open');
     this.stage.wake();
   }
+  /**
+   * A list's popover on its way open: the visitor asked for its options, and a press on one
+   * reaches it. (A dialog shows first: a second press on the button that opened it must not.)
+   */
+  get arriving() {
+    return Boolean(this.host && this.shown && !this.after && this.open.x <= 0.999 && this.host.hasAttribute('data-loom-float'));
+  }
   step(now, dt) {
     const moving = this.open.step(dt);
+    if (this.heldList && !moving && this.open.x === 1) {
+      this.releaseList();
+      this.anchor();
+    }
     if (this.after && this.open.x < 0.02) {
       const done = this.after;
       this.after = null;

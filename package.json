@@ -1,6 +1,6 @@
 {
   "name": "dom-loom",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "description": "Game-feel UI for plain HTML, drawn by WebGPU: presses dent, panels shatter, tabs cut like a blade. Web components on HTML-in-Canvas.",
   "keywords": [
@@ -80,13 +80,14 @@
     "test:select": "node test/select.browser.mjs",
     "test:page": "node test/page.browser.mjs && node test/page-keep.browser.mjs",
     "test:startup": "node test/startup.browser.mjs",
+    "test:opening": "node test/opening.browser.mjs",
     "test:effects": "node test/effects.browser.mjs",
     "test:guide": "node test/guide.browser.mjs",
     "test:types": "tsc -p test/types",
     "test:visual": "node test/visual.mjs"
   },
   "dependencies": {
-    "@giuseppe-scotto-lavina/html-in-canvas-polyfill": "^1.1.1"
+    "@giuseppe-scotto-lavina/html-in-canvas-polyfill": "^1.1.2"
   },
   "devDependencies": {
     "@fontsource-variable/big-shoulders-display": "^5.3.0",

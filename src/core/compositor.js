@@ -1,4 +1,4 @@
-import { mapThrough } from './mapper.js';
+import { mapOpening, mapThrough } from './mapper.js';
 import { mapperTables, primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, INITIAL_ITEM_CAPACITY, ITEM_FLOATS, U, UNIFORM_FLOATS } from './scene.js';
 import { BLIT_WGSL, buildShader } from './shader.js';
@@ -127,6 +127,7 @@ export function createCompositor(runtime, stage) {
       const ghostRequests = new Set();
       const versionWaiters = new Set();
       const frameWaiters = new Set();
+      const stillRequests = new Set();
       let destroyed = false;
       let lastNow = NaN;
       let sourceVersion = -1;
@@ -198,6 +199,43 @@ export function createCompositor(runtime, stage) {
           pictureGroups.set(sourceView, group);
         }
         return group;
+      }
+
+      /**
+       * The frame being drawn, once more in a canvas of its own, as a 2D canvas (null without a
+       * second WebGPU context). Not read from the stage's canvas: in Safari a WebGPU canvas that
+       * is drawn and read in one task shows the next of its buffers instead, with an older
+       * picture or nothing, until it is drawn again (filmed on iPadOS 27.2).
+       */
+      function drawStill(frame, clearValue) {
+        const doc = stage.ownerDocument;
+        const scratch = doc.createElement('canvas');
+        scratch.width = frame.width;
+        scratch.height = frame.height;
+        const target = scratch.getContext('webgpu');
+        if (!target) return null;
+        target.configure({ device, format, alphaMode: context.alphaMode ?? 'opaque' });
+        // An encoder of its own: the picture must be there before this task ends.
+        const encoder = device.createCommandEncoder({ label: 'domloom-still' });
+        drawScene(encoder, target.getCurrentTexture().createView(), clearValue, frame);
+        device.queue.submit([encoder.finish()]);
+        const still = doc.createElement('canvas');
+        still.width = frame.width;
+        still.height = frame.height;
+        still.getContext('2d').drawImage(scratch, 0, 0);
+        target.unconfigure();
+        scratch.width = scratch.height = 1;
+        return still;
+      }
+
+      function drawScene(encoder, view, clearValue, frame) {
+        const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue }] });
+        if (frame.sourceReady) {
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, bindGroupFor(frame.sourceView));
+          pass.draw(3);
+        }
+        pass.end();
       }
 
       function captureGhost(frame) {
@@ -299,7 +337,15 @@ export function createCompositor(runtime, stage) {
           if (sourceVersion > version && fits(height) && !destroyed && !signal?.aborted) return Promise.resolve(true);
           return waitForFrame(versionWaiters, version, timeoutMs, signal, height);
         },
-        /** Draws a frame, and resolves right after it: the canvas can be copied then (see _still). */
+        /** Draws a frame, and resolves with a copy of it, a 2D canvas; null without one. */
+        async still(timeoutMs = 250) {
+          return (await waitForFrame(stillRequests, null, timeoutMs)) || null;
+        },
+        /** The vertical scale the host gives the content, to fit a picture of another height to the canvas. */
+        get fill() {
+          return presented?.fill ?? 1;
+        },
+        /** Draws a frame, and resolves right after it. */
         shown(timeoutMs = 250) {
           return waitForFrame(frameWaiters, null, timeoutMs);
         },
@@ -313,7 +359,7 @@ export function createCompositor(runtime, stage) {
           presented = null;
           fieldCopy = null;
           lastNow = NaN;
-          for (const queue of [ghostRequests, versionWaiters, frameWaiters]) for (const waiter of queue) waiter.finish(false);
+          for (const queue of [ghostRequests, versionWaiters, frameWaiters, stillRequests]) for (const waiter of queue) waiter.finish(false);
           ghost?.texture.destroy();
           ghost = null;
           groups = new WeakMap();
@@ -404,22 +450,26 @@ export function createCompositor(runtime, stage) {
             count: scene.count,
             // The input mapper must see the field of the frame that was drawn.
             field: field.active ? fieldCopy : null,
+            opening: scene.opening ?? null,
+            // The host stretches the content as if its picture filled the canvas; this one keeps
+            // its scale (U.source), so a point of it is that much higher or lower in the content.
+            fill: frame.cssHeight > 0 && heightOf(frame) > 0 ? frame.cssHeight / heightOf(frame) : 1,
+            // Where the picture ends in a canvas that has grown since (a transition has the old one too).
+            bottom: scene.turning ? Infinity : uniforms[U.source + 1] + uniforms[U.source + 2],
           } : null;
 
-          const pass = frame.encoder.beginRenderPass({
-            colorAttachments: [{
-              view: frame.destinationView, loadOp: 'clear', storeOp: 'store',
-              // A transparent canvas starts transparent; an opaque one starts as the panel.
-              clearValue: scene.uniforms[U.alpha] > 0.5 ? { r: 0, g: 0, b: 0, a: 0 }
-                : { r: scene.uniforms[U.bg], g: scene.uniforms[U.bg + 1], b: scene.uniforms[U.bg + 2], a: 1 },
-            }],
-          });
-          if (frame.sourceReady) {
-            pass.setPipeline(pipeline);
-            pass.setBindGroup(0, bindGroupFor(frame.sourceView));
-            pass.draw(3);
+          // A transparent canvas starts transparent; an opaque one starts as the panel.
+          const clearValue = scene.uniforms[U.alpha] > 0.5 ? { r: 0, g: 0, b: 0, a: 0 }
+            : { r: scene.uniforms[U.bg], g: scene.uniforms[U.bg + 1], b: scene.uniforms[U.bg + 2], a: 1 };
+          drawScene(frame.encoder, frame.destinationView, clearValue, frame);
+          if (stillRequests.size && frame.sourceReady) {
+            // The ghost of this frame is in the host's encoder, not submitted yet: the next one.
+            if (captures) context.requestRender();
+            else {
+              const still = drawStill(frame, clearValue);
+              for (const waiter of stillRequests) waiter.finish(still);
+            }
           }
-          pass.end();
           // The host submits this encoder before any later upload, so the ghost holds
           // this picture even if the page changes right after these promises resolve.
           if (captures) for (const waiter of captures) waiter.finish(true);
@@ -433,9 +483,23 @@ export function createCompositor(runtime, stage) {
             unmoved.captureGestureSnapshot = () => unmoved;
             return unmoved;
           }
-          const { uniforms: u, items, count, field, tables } = presented;
-          const mapper = (point) => mapThrough(point.x, point.y, u, items, count, field, tables) ?? NO_TARGET;
-          mapper.captureGestureSnapshot = () => mapper;
+          const { uniforms: u, items, count, field, tables, fill, bottom } = presented;
+          // Null in the presented frame: what opens now has started since, and is not in the picture.
+          const opening = presented.opening ?? stage._started();
+          const mapPoint = (point, arriving) => {
+            // Past the edge of the picture nothing is drawn: the page itself decides.
+            if (point.x > u[U.viewport + 2] + 0.5 || point.y > Math.min(bottom, u[U.viewport + 3]) + 0.5) return { x: point.x, y: point.y };
+            const at = mapOpening(point.x, point.y, u, opening) ?? mapThrough(point.x, point.y, u, items, count, field, tables)
+              // A list's popover on its way open: what it does not show yet is there already.
+              ?? (arriving ? point : null);
+            return at ? { x: at.x, y: at.y * fill } : NO_TARGET;
+          };
+          const mapper = (point) => mapPoint(point, opening?.whole);
+          // A cached frame can predate the list reopening. Freeze that exception
+          // at pointerdown so closing the list cannot change an ongoing gesture.
+          mapper.captureGestureSnapshot = () => !opening?.whole && stage.overlay && stage._started()?.whole
+            ? (point) => mapPoint(point, true)
+            : mapper;
           return mapper;
         },
         resize() {
@@ -447,6 +511,7 @@ export function createCompositor(runtime, stage) {
           for (const waiter of ghostRequests) waiter.finish(false);
           for (const waiter of versionWaiters) waiter.finish(false);
           for (const waiter of frameWaiters) waiter.finish(false);
+          for (const waiter of stillRequests) waiter.finish(false);
           ghost?.texture.destroy();
           blank.destroy();
           uniformBuffer.destroy();
