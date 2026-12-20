@@ -18,7 +18,7 @@ async function check(name, fn) {
     console.log(`  ok   ${name} (${Date.now() - started} ms)`);
   } catch (error) {
     results.push({ name, ok: false });
-    console.log(`  FAIL ${name}\n       ${error.message.split('\n').join('\n       ')}`);
+    console.log(`  FAIL ${name}\n       ${(error.stack ?? error.message).split('\n').join('\n       ')}`);
   }
 }
 
@@ -56,6 +56,15 @@ async function checkTouch(path, browser, url, noGpu) {
         window.events = [];
         const select = document.querySelector('#sort');
         select.addEventListener('focus', () => events.push('focus'));
+        window.selectInputs = [];
+        window.selectChanges = [];
+        select.addEventListener('input', () => selectInputs.push(select.value));
+        select.addEventListener('change', () => selectChanges.push(select.value));
+        const form = document.createElement('form');
+        form.id = 'select-form';
+        document.body.append(form);
+        select.name = 'sort';
+        select.setAttribute('form', form.id);
         document.addEventListener('touchend', e => {
           if (e.target === select) events.push(e.defaultPrevented ? 'cancelled' : 'native');
         });
@@ -77,9 +86,44 @@ async function checkTouch(path, browser, url, noGpu) {
       assert.deepEqual(await touch.evaluate(() => window.__changes), ['Harbour']);
       assert.equal(await touch.inputValue('#map'), 'Harbour');
       await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
-      await touch.tap('#sort');
+      await touch.evaluate(() => document.querySelector('#sort').focus());
+      assert.equal(await touch.evaluate(() => document.activeElement.id === 'sort'), false);
+      const trigger = touch.locator('#sort + [data-loom-select-trigger]');
+      await touch.locator('input[aria-label=Search]').focus();
+      await touch.keyboard.press('Tab');
+      assert.equal(await trigger.evaluate(el => document.activeElement === el), true);
+      await touch.keyboard.press('Enter');
       await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
-      assert.deepEqual(await touch.evaluate(() => window.events), ['cancelled']);
+      await touch.keyboard.press('Escape');
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      // Activate the keyboard list and commit one option through the trigger.
+      await touch.keyboard.press('Enter');
+      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      await touch.keyboard.press('ArrowDown');
+      await touch.keyboard.press('Enter');
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      assert.equal(await touch.inputValue('#sort'), 'price-desc');
+
+      // Tap the native select's visible location. A correctly aligned trigger
+      // must receive this gesture even though the form control itself is inert.
+      const nativeBox = await box(touch, '#sort');
+      const triggerBox = await box(touch, '#sort + [data-loom-select-trigger]');
+      for (const key of ['x', 'y', 'width', 'height']) {
+        assert.ok(Math.abs(nativeBox[key] - triggerBox[key]) <= 1, `touch trigger matches select ${key}`);
+      }
+      await touch.touchscreen.tap(...center(nativeBox));
+      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      await touch.waitForTimeout(500);
+      await touch.locator(`${float} [role=option][data-value=name]`).tap();
+      await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      assert.equal(await touch.inputValue('#sort'), 'name');
+      assert.deepEqual(await touch.evaluate(() => window.selectInputs), ['price-desc', 'name']);
+      assert.deepEqual(await touch.evaluate(() => window.selectChanges), ['price-desc', 'name']);
+      assert.equal(await touch.evaluate(() => new FormData(document.querySelector('#select-form')).get('sort')), 'name');
+
+      await touch.touchscreen.tap(...center(await box(touch, '#sort')));
+      await touch.waitForFunction(s => document.querySelector(s)?.matches(':popover-open'), float, { timeout: 4000 });
+      assert.deepEqual(await touch.evaluate(() => window.events), []);
       await touch.tap('a[href="#next"]');
       await touch.waitForURL(url => url.hash === '#next', { timeout: 3000 });
       await touch.waitForFunction(s => !document.querySelector(s)?.matches(':popover-open'), float, { timeout: 3000 });

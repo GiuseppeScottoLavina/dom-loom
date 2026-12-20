@@ -204,3 +204,18 @@ loom-stage[data-renderer=webgpu][data-draws~=gauges] :where(meter)::-moz-meter-b
 @media (forced-colors: active) {
   loom-stage :where(input[type=checkbox], input[type=radio]) { appearance: auto; }
 }
+
+/* The native select remains in layout and retains its form value on touch
+ * browsers. Its focusable overlay cannot invoke the system picker. */
+loom-stage [data-loom-select-trigger] {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  z-index: 1;
+  cursor: pointer;
+  background: transparent;
+}
+loom-stage [data-loom-select-trigger]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

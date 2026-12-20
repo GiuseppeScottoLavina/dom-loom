@@ -37,7 +37,9 @@ npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 
 `npm run test:visual` reports how many pixels changed per stage. A change that is meant to look different shows up there too: say so in the pull request.
 
-The browser suites need Chrome on a machine with a GPU: they compare GPU pixels with the input mapper and time frames. GitHub's CI runs `npm test`, `npm run test:types`, the build and `npm run test:startup` on a software WebGPU (SwiftShader); the other browser suites cannot keep up there, so run them locally and say in the pull request which ones passed.
+The browser suites need Chrome on a machine with a GPU: they compare GPU pixels with the input mapper and time frames. GitHub's CI runs `npm test`, `npm run test:types`, the build, `npm run test:select -- --touch-only` in the DOM fallback and `npm run test:startup` on a software WebGPU (SwiftShader). The other browser suites cannot keep up there, so run them locally and say in the pull request which ones passed.
+
+For touch and editing changes, include a real user-action regression test with focus, value, event count and dismissal assertions where relevant. A programmed value change cannot prove that a tap or keyboard interaction works. Record the browser, viewport, renderer and installed package versions. Use the [mobile forms checklist](README.md#mobile-forms-and-the-on-screen-keyboard) for keyboard and scroll issues, and distinguish emulated touch or viewport tests from physical-device observations.
 
 ## The rules of the codebase
 

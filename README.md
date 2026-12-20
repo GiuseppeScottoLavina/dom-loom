@@ -18,7 +18,7 @@ Underneath, it is still a real, accessible `<form>`.
 
 </div>
 
-DomLoom is a library of web components that draws ordinary HTML controls through one WebGPU compositor, with the motion and light of a game interface. A press dents the button under the finger, a radio selection slides to the new choice, a reticle locks onto what you point at or tab to, a hold-to-confirm button charges and fires, an invalid field glitches, and a page changes with a blade that cuts across it. The elements underneath stay real HTML: focusable, read by screen readers, validated and submitted with their form.
+DomLoom is a library of web components that draws ordinary HTML controls through one WebGPU compositor, with the motion and light of a game interface. A press dents the button under the finger, a radio selection slides to the new choice, a reticle locks onto what you point at or tab to, a hold-to-confirm button charges and fires, an invalid field glitches, and a page changes with a blade that cuts across it. The controls underneath remain HTML form elements. DomLoom also provides custom popups and focus targets for some controls.
 
 It is built on [HTML-in-Canvas](https://github.com/WICG/html-in-canvas) and on the effects host of [`@giuseppe-scotto-lavina/html-in-canvas-polyfill`](https://github.com/GiuseppeScottoLavina/html-in-canvas-polyfill). It runs on Chrome's own implementation (Chrome 157 and later) and, through the polyfill, in the browsers the polyfill supports that have WebGPU; anywhere else the same markup works as plain HTML. See [Browser support](#browser-support).
 
@@ -152,7 +152,7 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `[vessel]` (a stacked chart; `dom-loom/vessel`) | Its children are layers of liquid, the first at the bottom: `<i data-key="corn" style="--share: 30; background: #8ea37b"></i>` is 30 % of the height. When the layers change they pour to the new levels, sloshing, and settle; at rest, and without WebGPU, plain CSS draws them. A vessel that the page draws again goes on from the old levels when it has the same name (`vessel="mix"`), and `data-key` names a layer across changes. Give the numbers in text next to it and `aria-hidden="true"` to the vessel |
 | `<dialog>` or `[popover]` holding `<loom-stage overlay>` | The stage is transparent around its panel (cut corners are cut out) and opens from a line of light; `overlay="left"`, `"right"`, `"top"` or `"bottom"` opens it from that edge (a drawer), and `overlay="zoom"` opens the whole panel at scale, from 94 % as it fades in (the compositor scales it, so clicks land where they are seen; without WebGPU it fades in). An overlay is as wide as its content unless the page gives its stage a width, and an overlay that waited in a closed dialog starts to open only once its first picture at its own size is drawn. A dialog closed by Escape, a `<form method="dialog">` or a `command="close"` button shuts first, then closes, with its `returnValue`; a popover shuts first when a `command="hide-popover"` button or a menu closes it. `dialog.close()` and `hidePopover()` from a script close at once, and so does a popover dismissed by a click outside |
 | `[role=menu]` in a popover's overlay stage | The ARIA menu pattern: the first item takes the focus; arrows, Home, End and a letter move it (a light follows); `menuitemcheckbox` and `menuitemradio` toggle; choosing shuts the menu with motion, and so do Escape and Tab; the focus returns to the button. A popover opened by a `popovertarget` button is anchored under it (above if there is no room) and opens from that side |
-| `<select>` | A pointer opens the stage's own list (the browser's popup cannot be drawn into a canvas): inside the stage when it fits under the select, otherwise over the page, in a popover in the top layer with an overlay stage of its own, anchored to the select (above it when the viewport has no room below). The page never moves, and the list unfolds and folds, or opens and shuts like an overlay. The popover is a child of the stage, next to its canvas: a style the page gives to the stage's descendants reaches it too. The keyboard and screen readers keep the select's own behaviour and popup |
+| `<select>` | A pointer opens the stage's own list (the browser's popup cannot be drawn into a canvas): inside the stage when it fits under the select, otherwise over the page, in a popover in the top layer with an overlay stage of its own, anchored to the select (above it when the viewport has no room below). The page never moves, and the list unfolds and folds, or opens and shuts like an overlay. The popover is a child of the stage, next to its canvas: a style the page gives to the stage's descendants reaches it too. On touch browsers DomLoom 0.7.5 supplies a combobox trigger. See [Mobile forms](#mobile-forms-and-the-on-screen-keyboard) for version details. Desktop keyboard navigation uses the native select until the stage list opens |
 | `aria-current` in a list | The current page of a `<nav>` list, the place in a `nav[aria-label=breadcrumb]`, or the step of an `<ol>` with `aria-current="step"`: the marker stretches over when it moves, and a stepper's beam runs up to the current step. `current="line"` on a page's own navigation (on the `nav` or its list) keeps the links' look and marks the current one with a line on its bottom edge, which slides to the next |
 
 ### Transitions
@@ -248,13 +248,79 @@ defineStrings('de', {
 
 With `prefers-reduced-motion`, springs snap, transitions swap at once and nothing shakes.
 
+## Mobile forms and the on-screen keyboard
+
+DomLoom manages the interaction and rendering of controls inside a stage. The application manages field values, validation rules, focus destinations, layout and scrolling of the page or modal. On-screen keyboard visibility depends on the application's scroll containers, fixed or sticky regions and the browser's visual viewport. There is no global keyboard-scrolling controller in DomLoom.
+
+### Use the actual form controls
+
+- Wrap every group that should use DomLoom, including toolbars, header selectors and dialogs. A page stage alone only enhances transitions between views. For example, use a small bare stage for the language selector.
+
+  ```html
+  <loom-stage bare>
+    <label>Language
+      <select name="language">
+        <option value="it">Italiano</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  </loom-stage>
+  ```
+
+- Import `dom-loom/select` for single selects and `dom-loom/combobox` for searchable `input[list]` controls, or import the full entry. Keep the native labels, names, options and `input`/`change` listeners. Choosing a searchable text suggestion emits input and change immediately; the browser can also emit its native text-field change on blur. Keep updates idempotent and perform one-time actions such as adding a recipe line on explicit form submission.
+- Preserve the identity of editable elements when updating results, totals or validation. Replacing a focused node, assigning its value on every keystroke or repeatedly forcing its selection can destroy the caret, including when a framework re-renders. Preserve the raw editing string until a valid value can be committed.
+- Use `type="number"` for native numeric stepping when its editing behaviour suits the form. It does not expose `selectionStart`, `selectionEnd` or `setSelectionRange()`. If precise caret editing and partially entered decimal values are required, use `type="text" inputmode="decimal"` and implement parsing, validation and any step buttons in the application. DomLoom's built-in `data-step` behaviour targets number inputs. Set `enterkeyhint` according to the form's intended action, and test that action rather than intercepting all Enter keys.
+- Use `focus()` for an intentional focus destination. Avoid selecting an entire existing value on every focus when users need to append or delete a few characters. With a native text field, an initial caret at the end can be set using `setSelectionRange(value.length, value.length)`.
+
+### Touch select focus and release compatibility
+
+DomLoom 0.7.4 prevented duplicate native pickers on a pointer tap, but the operating system can still open the native picker when an iPad keyboard accessory arrow moves focus to a select. DomLoom 0.7.5 isolates the native single select from focus on touch browsers and supplies a focusable combobox trigger (`[data-loom-select-trigger]`). The original select remains in the form and keeps its value, options, constraints and name; input and change events are delivered on that original element. Desktop keyboard activation can still use the native popup before a DomLoom list opens.
+
+Applications using the new trigger should target the visible combobox for user interaction and read the original select for its value. Do not remove the generated trigger, clear its inert state, invoke `showPicker()` or add per-field focus/blur workarounds to suppress the operating system picker. An explicit focus on the original select is ineffective while it is inert. If an application needs to focus this control programmatically, use the generated adjacent combobox trigger when present, for example `(select.nextElementSibling?.matches('[data-loom-select-trigger]') ? select.nextElementSibling : select).focus()`. Verify the installed package version before relying on the new focus behaviour. Multiple selects and selects with a visible list (`size > 1`) retain their browser behaviour.
+
+### Keep the focused field visible
+
+On a touch device, the keyboard may shrink `visualViewport.height` while the layout viewport retains its height. Focus can move between inputs without a keyboard resize, and Safari may report viewport scroll notifications after the first page scroll. On a physical iPad, a scroll from 0 to 411 CSS pixels produced both `visualViewport.pageTop = 411` and `visualViewport.offsetTop = 411`. Adding the latter to the document scroll counted the same movement twice and caused an unwanted reverse scroll. In the physical-device retest, the focused quantity moved to 168–198 CSS pixels within the 320-pixel-high visible area with one document scroll.
+
+For DOM rectangles measured with `getBoundingClientRect()`, compute the visible top from document coordinates. For a document-scrolling form, a geometry helper can be written as follows.
+
+```js
+function revealDelta(field, view = window.visualViewport) {
+  if (!view || field !== document.activeElement) return 0;
+  const top = view.pageTop - window.scrollY;
+  const rect = field.getBoundingClientRect();
+  const bottom = top + view.height;
+  if (rect.top >= top && rect.bottom <= bottom) return 0;
+  const available = Math.max(0, view.height - rect.height);
+  return Math.round(rect.top - top - available * 0.58);
+}
+```
+
+Call this after the on-screen keyboard has actually reduced the visible area and the focus and layout have settled. The calculation is for a document-scrolling form with a field small enough to fit in the viewport. For a modal or a nested scroller, intersect its visible bounds with the visual viewport and scroll that container.
+
+- Schedule the reveal on `focusin` as well as keyboard resize, including when accessory arrows change the field while the keyboard stays open. A compatibility click following focus must not discard the pending reveal.
+- Allow the first reveal to proceed within a bounded time even if viewport scroll events keep arriving. After scrolling, remeasure the actual focused field using the same coordinate system. Correct a genuinely hidden field at most once more during the settling window. A working document-scroll policy in BoilieLab uses a 300 ms settling delay capped at 650 ms, then checks at 120 ms intervals on notifications for up to 1.2 seconds. Treat these timings as a starting point for the application layout. Never scroll indefinitely in response to your own scroll events.
+- Keep sufficient document scroll range, for example a temporary bottom spacer in the page layout after the main content, outside the stage canvas. Do not repurpose the stage's own `.loom-source::after` pseudo-element. Retain it while focus moves between fields with the keyboard open, remove it when the keyboard closes and cancel pending corrections on manual drag or wheel input.
+- Keep native dialogs in the top layer with their own overlay stage. Size and position the dialog against the visual viewport, then reveal a field by scrolling the dialog content. Avoid adding a competing document scroll handler for fields in an open dialog.
+- Avoid hard-coded keyboard heights or treating a pinch zoom as keyboard appearance. Test the actual layout and browser geometry. The sample calculation is part of an application-level reveal policy, not an automatic scroll controller.
+
+### Regression checks
+
+Exercise user actions, not just equivalent value assignments. A test using `selectOption()` or assigning `input.value` can verify data processing while missing a broken tap, native picker, caret or focus transition.
+
+- Tap the visible select, choose an option, verify the value and a single change event, reopen it and navigate away with one tap. Exercise keyboard focus and activation as well.
+- Enter `100`, append a zero using the caret, delete one digit at a time, clear the field and type a new decimal. Verify validation, selection, submission and that the focused node survives state updates.
+- With a long form, tap fields near the bottom with the keyboard closed, navigate forward and backward between fields with it open, close it and scroll manually. Verify the focused field stays within the actual visual viewport and that the scroll settles without oscillation.
+- Simulate delayed resize, repeated scroll notifications and reordered focus/pointer events. Replay the inconsistent `pageTop`/`offsetTop` report above and assert that the field remains visible after a single scroll. Run the application tests on phone and tablet layouts and with a static stage.
+- For rendering regressions, compare the affected control on the native and polyfill paths with the DOM fallback. Record the browser, package versions, renderer and exact user action. A simulated visual viewport or touch profile cannot verify the real operating system keyboard. Confirm keyboard opening, both accessory arrows, picker dismissal and manual scrolling on a physical iPad when iPadOS is a target.
+
 ## FAQ
 
 **Why not CSS animations, or the View Transitions API?**
 They animate boxes: move, scale, fade, clip. DomLoom's effects work on the pixels of the live page (bending text under a shock, shattering a panel into shards of itself, refracting labels under moving glass, magnifying), and they stay interactive while they play: the input mapper sends a click to the element drawn under the pointer, even mid-flight. A view transition shows a screenshot that takes no input until it ends.
 
 **Is it accessible?**
-The controls are the browser's own elements, so focus, keyboard, screen readers, form validation and autofill are unchanged. A hold-to-confirm button also confirms with a double activation, for assistive technology that can only send a click. Reduced motion and forced colours are honoured. The browser suite compares the accessibility tree with and without the GPU.
+The browser's form controls remain the source of values, form validation and submission. Some controls use DomLoom's custom listbox and focus management, so test keyboard and assistive activation on the target device. A hold-to-confirm button also confirms with a double activation, for assistive technology that can only send a click. Reduced motion and forced colours are honoured. The browser suite compares the accessibility tree with and without the GPU.
 
 **What does it cost?**
 About 71 KB of JavaScript (minified, gzip) for every component, 29 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
@@ -425,7 +491,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 - A stage on the page is an opaque rectangle: its cut or rounded corners are painted in `--loom-void`, so put stages on a background of that colour. Overlay stages are transparent.
 - All stages of a page share one GPU device. Still, use a few stages per page (one per panel), not one per control: each has its own canvas and capture.
 - Top-layer content (an open modal `<dialog>`, an open popover) is not drawn into the canvas of the page's stages: give it its own `<loom-stage overlay>` (dom-loom/dialog, dom-loom/popover).
-- Date and colour pickers open with the browser's own look; so does a select's popup when opened from the keyboard or a screen reader (on purpose: it is fully accessible).
+- Date and colour pickers open with the browser's own look. Desktop select keyboard navigation uses the native popup before the stage list opens. DomLoom 0.7.5 supplies a combobox trigger to prevent the system picker from opening during keyboard focus navigation.
 - Opening or closing a `<details>` changes the height of the stage at once (the canvas must have the size of its content); the content inside slides. In a multi-column layout only the column of the `<details>` slides.
 - On a software GPU (SwiftShader, as in headless test runs) the first draw of a stage compiles its shader on the CPU, and the page can get no new frame for seconds to minutes. Clicks still land meanwhile. Browsers do not enable WebGPU on SwiftShader by default.
 - A page stage's transition covers the visible part of the page from the stage's top down, as a canvas fixed to the viewport: content over it (a sticky header with no `z-index`) is under it for the transition, a click there waits for the end, and an ancestor with a `transform` or a `filter` would move the canvas. On Chrome's own HTML-in-Canvas a view transition holds the page for the frames before the canvas's first picture: only the stages outside the page stage are live. On the polyfill nothing is held. The view's margins stay inside a page stage (`display: flow-root`). On the polyfill the stages of the new view start when the transition has ended, and its last picture stays over them until they have drawn, or until a press, a key or a scroll. A large photo in a stage belongs in an `<img decoding="sync">`: Safari leaves a large CSS background out of the first picture.
@@ -455,7 +521,7 @@ npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 npm run build            # the demo and the guide in dist/
 ```
 
-The browser suites need a GPU. CI runs the unit tests, the types, the build and `npm run test:startup` on a software WebGPU (SwiftShader); the other suites run locally before every release.
+The GPU timing suites need a GPU. CI runs the unit tests, the types, the build, `npm run test:select -- --touch-only` in the DOM fallback and `npm run test:startup` on a software WebGPU (SwiftShader). Run the other suites on a local GPU before releasing.
 
 `npm run test:browser` uses `/Applications/Google Chrome.app` or `CHROME_PATH`. It checks that no frame renders at rest, compares pressed GPU pixels with the input mapper, and checks the hold guard, form validation, a click on an element in flight, the damage trail of a meter, the scoped cut of the tabs, a click on a sliding summary, sorting, the mapping of a press on a row in flight, pagination and steppers, the DOM fallback and reduced motion.
 

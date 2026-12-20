@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.5 - 2026-12-20
+
+### Fixed
+
+- On touch browsers, a single select inside a stage uses a focusable combobox trigger while its native select retains the form value. Keyboard accessory navigation on iPad no longer focuses the native picker.
+- Added user-interaction regression coverage for touch select focus, selection, form-data serialization and dismissal by navigation.
+
+### Documentation
+
+- Documented mobile form integration, the distinction between stage behaviour and application scrolling, the Safari visual viewport coordinate inconsistency, and physical-device regression checks.
+
 ## 0.7.4 - 2026-12-20
 
 ### Fixed

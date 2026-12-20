@@ -504,6 +504,7 @@ export class LoomStage extends ElementBase {
     this.#copy = null;
     this.#startEnhancement = null;
     this.#listeners?.abort();
+    for (const behavior of this.#behaviors) behavior.dispose?.();
     // Nobody hears the end of a press any more.
     for (const { timer } of this.#pressing.values()) clearTimeout(timer);
     this.#pressing.clear();

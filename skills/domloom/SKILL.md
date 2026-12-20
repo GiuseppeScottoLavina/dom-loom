@@ -21,7 +21,7 @@ Start with a working HTML interaction. Put the controls that belong together ins
 
 ## Run a complete interaction
 
-This guide targets DomLoom 0.7.4. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
+This guide targets DomLoom 0.7.5. Check the installed package version before relying on the touch select focus fix. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
 
 Create these two files side by side. In a blank app run `npx vite` from that directory and open the URL it prints.
 
@@ -121,6 +121,34 @@ The full `dom-loom` entry registers every row. For a smaller bundle, keep `impor
 | Modal dialog, popover or menu | Put the native `dialog` or `[popover]` outside the ordinary stage. Place a separate `<loom-stage overlay>` directly inside it (`overlay="zoom"` to open at scale, `"right"` for a drawer); one dialog whose content changes on every opening works too. Use `showModal()`, a form with `method="dialog"`, or a native `popovertarget` trigger. For a menu put a named `[role=menu]` and buttons with `role="menuitem"` inside the overlay stage. | `dialog`, `popover`, `menu` |
 
 Use native `input`, `change`, `click`, `submit` and `reset` events for application logic. Keep labels, field names, button types and keyboard operation. DomLoom boolean HTML attributes use **presence**. To turn off `static`, `sound` or `haptics`, remove the attribute. Enable sound and haptics when the experience calls for them.
+
+## Build reliable mobile forms
+
+- Include every control that should use DomLoom in an appropriate stage, including a language picker in a header. A page stage only handles view transitions, so wrap its interactive panels separately. For a header selector use `<loom-stage bare><label>Language <select name="lang">…</select></label></loom-stage>` and import `dom-loom/select` or the full entry.
+- Keep the native field and its name, options, constraints and application event handlers. A searchable text suggestion emits input/change immediately and can also produce a native text-field change on blur; keep updates idempotent and add records on explicit submission. A single select in 0.7.4 opens the custom list on touch, but keyboard accessory navigation on iPad can still invoke the system picker. DomLoom 0.7.5 makes the native select inert on touch and generates a focusable combobox (`[data-loom-select-trigger]`). Target the visible combobox for interaction and read the original select for its value. Do not remove the trigger, call `showPicker()`, clear inert or write focus/blur hacks for individual selects. For programmatic focus, use the adjacent generated trigger if present: `(select.nextElementSibling?.matches('[data-loom-select-trigger]') ? select.nextElementSibling : select).focus()`. Verify which version is installed. Multiple selects and `size > 1` remain native.
+- Preserve the focused node and raw editing string when updating application state. Don't replace its markup or reset its value/selection during typing. For exact caret handling with decimal input, use `type="text" inputmode="decimal"` and implement parsing, validation and step controls. Native number inputs lack `selectionStart`, `selectionEnd` and `setSelectionRange()`; DomLoom's number stepping requires `type="number"`. For editing names, place the initial caret deliberately and avoid selecting everything each time the field receives focus.
+
+### On-screen keyboard and scrolling
+
+The application owns the scroll containers and layout. DomLoom does not globally reposition forms above the on-screen keyboard. Keep the dialog in its own overlay stage and scroll the dialog content, independently of the page.
+
+On real iPad Safari with the keyboard open, `scrollY = 411`, `visualViewport.pageTop = 411` and `visualViewport.offsetTop = 411` were reported together. Counting that offset again caused a second scroll which hid the input. Use document coordinates to compute the visible area for a layout-relative DOM rectangle.
+
+```js
+function visibleInViewport(field, view = window.visualViewport) {
+  if (!view) return true;
+  const top = view.pageTop - window.scrollY;
+  const rect = field.getBoundingClientRect();
+  return rect.top >= top && rect.bottom <= top + view.height;
+}
+```
+
+For document scrolling, when the keyboard has shrunk the viewport and a focused field is hidden, measure its rectangle against these bounds and scroll the document enough to reveal it. For a modal or nested scroller intersect the container with the visible viewport and scroll that container.
+
+- Schedule on `focusin` and viewport resize, including when both keyboard accessory arrows change focus without changing keyboard height. Keep a pending reveal for the same field if a compatibility pointer/click follows focus.
+- Do not let continuous scroll notifications postpone the first correction indefinitely. After it, recheck actual visibility using `pageTop - scrollY`. Correct a genuinely hidden field at most once more in a bounded settling window. In the tested BoilieLab document layout, the initial settling delay is 300 ms capped at 650 ms and follow-up checks run on notifications with a 120 ms delay within a 1.2 s window. Adapt these timings to the layout. Cancel on manual drag, wheel or a stale focus destination; never create a scroll/resize feedback loop.
+- Provide temporary bottom scroll range outside stage capture when necessary. Use a page-owned spacer rather than overriding the stage's `.loom-source::after`. Keep it while moving between fields with the keyboard open and release it when the keyboard closes. Use the actual viewport height; distinguish keyboard opening from pinch zoom.
+- Validate the behaviour with the real on-screen keyboard on the physical target device. The [mobile form integration guide](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/README.md#mobile-forms-and-the-on-screen-keyboard) includes a document-scroll calculation, integration guidance and the regression checklist.
 
 ## Choose the motion by what changes
 
@@ -271,8 +299,14 @@ extendSkin('holo', {
 | A gap appeared above or below a page stage's view | A page stage keeps its content's margins inside (`display: flow-root`), so they no longer collapse with the margins outside it. Remove one of the two margins; do not set `.loom-source` back to `display: block`, or the view moves at each transition. |
 | In Safari or Firefox a page stage shows the top of the page during a transition | The app's CSS hides `.loom-source::after` with `display: none`: the polyfill reads that pseudo-element to know the scroll. Remove the skin's decoration with `content: none` instead. |
 | In Safari a large photo in a stage is missing from its first picture | It is a CSS background: Safari leaves a large one out of the stage's first picture. Use an `<img decoding="sync">` for it. |
+| A select shows the native popup on iPad | Check that its group is inside a stage with the select feature. In 0.7.4 focus navigation can still invoke the native picker; 0.7.5 supplies the combobox trigger. |
+| A focused field is hidden by the keyboard or the page scrolls back | Check the application reveal logic and the scroll container. On iPad compare `visualViewport.pageTop - scrollY` with `offsetTop`; the latter can repeat the document scroll. |
 | A removed row reappears | Cancel the request event and remove the row from framework state inside the adapter's `discard` callback. |
 | A lazy page initializes every stage immediately | Reading `stage.ready` or passing React's `onReady` explicitly starts a lazy stage. Read readiness only for the stage you intend to activate. |
 | GPU enhancement fails unexpectedly | Listen for `loom-fallback` and inspect `event.detail.error`. Check the secure context and the packaged polyfill. Keep the form usable when `data-renderer="dom"`. |
 
-Before delivering a screen, use the keyboard to complete its primary action, repeat it with a pointer, and exercise the reverse or dismissal path. Repeat with reduced motion and with a static stage. For a custom morph, click during the motion and check the identity of the activated control. Report the renderer and the paths actually tested.
+Before delivering a screen, use real pointer and keyboard actions for its primary interaction, reverse/dismissal path and data persistence. Repeat with reduced motion and with a static stage. For a custom morph, click during the motion and check the identity of the activated control.
+
+For touch forms, test the actual tap and the visible option instead of using `selectOption()` or direct value assignment as proof of interaction. Assert value and event count, then dismiss an open list with one navigation tap. Append to `100`, delete individual characters and the whole value, and type a decimal; verify validation and persistence. In a long form test the first tap on inputs at several scroll positions, forward/back keyboard focus navigation, keyboard dismissal and manual scrolling. Simulate repeated viewport notifications, a late native pan and the inconsistent iPad `pageTop`/`offsetTop` report above. Assert that the field is visible after settling and that the recorded duplicated offset causes only one scroll. Test phone and tablet layouts and the relevant native, polyfill and DOM paths.
+
+Report the installed versions, renderer and exact paths tested. Playwright touch and viewport simulations are regression checks; actual iPadOS keyboard, system picker and accessibility interactions still need a physical-device check before claiming they work.

@@ -17,9 +17,9 @@ const OPTION_GUESS = 38;
  * fits under the select; otherwise it opens over the page, in the top layer: a popover
  * with an overlay stage of its own, anchored to the select (above it when there is no
  * room below), which opens and shuts with motion. Either way the page does not move.
- * The keyboard and screen readers keep the select's own behaviour and popup, which are
- * fully accessible; while the stage's list is open, the arrow keys, Enter and Escape
- * drive it.
+ * On touch browsers the focusable combobox is separate from the native form control
+ * so keyboard-accessory navigation cannot invoke the OS picker. Desktop uses native
+ * keyboard navigation until the stage list opens.
  */
 export class Selects {
   constructor(stage) {
@@ -28,27 +28,49 @@ export class Selects {
     this.active = null;
     this.marker = { el: null, rect: new RectSpring({ stiffness: 700, damping: 34, epsilon: 0.05 }), alpha: new Spring(0, { stiffness: 300, damping: 30, epsilon: 0.003 }) };
     painters.set(stage, this);
-    const own = (el) => this.lists.get(el);
+    this.proxies = new Map();
+    this.resize = null;
+    this.attributes = null;
+    const own = (el) => this.lists.get(el) ?? this.proxies.get(el);
+    const controlOf = (e) => e.target.closest?.('select, [data-loom-select-trigger]');
+    stage.listen('click', (e) => {
+      const s = own(controlOf(e)) ?? own(e.target.closest?.('label')?.control);
+      if (!s?.trigger || (e.detail !== 0 && controlOf(e)) || s.select.matches(':disabled')) return;
+      e.preventDefault();
+      s.trigger.focus({ preventScroll: true });
+      if (s.open) this.close(s);
+      else this.open(s);
+    });
+    stage.listenGlobal('resize', () => this.sync());
+    stage.listen('change', e => { const s = own(e.target); if (s?.trigger) this.syncTrigger(s); });
+    stage.listen('input', e => { const s = own(e.target); if (s?.trigger) this.syncTrigger(s); });
+    stage.listen('invalid', e => {
+      const s = own(e.target);
+      if (!s?.trigger) return;
+      e.preventDefault();
+      s.trigger.setAttribute('aria-invalid', 'true');
+      s.trigger.focus();
+    }, { capture: true });
     // A list in the popover is outside the stage's content, but its events bubble here.
     const listOf = (option) => [...this.lists.values()].find((x) => x.list.contains(option));
     stage.listen('pointerdown', (e) => {
-      const select = e.target.closest?.('select');
-      const s = own(select);
+      const s = own(controlOf(e));
+      const select = s?.select;
       if (!s || e.button !== 0 || select.matches(':disabled') || e.defaultPrevented) return;
       // The browser's popup would open on this press: the stage's list opens instead.
       e.preventDefault();
       // Focusing a select inside a touch gesture can present the system picker
       // even when pointerdown was cancelled. Keep desktop keyboard navigation.
-      if (e.pointerType === 'mouse') select.focus({ preventScroll: true });
+      if (s.trigger || e.pointerType === 'mouse') (s.trigger ?? select).focus({ preventScroll: true });
       else if (document.activeElement !== select) document.activeElement?.blur?.();
       if (s.open) this.close(s);
       else this.open(s);
     });
     // WebKit can activate the control on release independently of pointerdown.
-    // Leave keyboard and assistive activation (detail zero) native.
+    // Proxy activation with detail zero is handled above; desktop retains native activation.
     const preventPicker = (e) => {
-      const select = e.target.closest?.('select');
-      if (own(select) && !select.matches(':disabled')) e.preventDefault();
+      const s = own(controlOf(e));
+      if (s && !s.select.matches(':disabled')) e.preventDefault();
     };
     stage.listen('touchend', preventPicker, { passive: false });
     stage.listen('mousedown', (e) => {
@@ -57,29 +79,43 @@ export class Selects {
     stage.listen('click', (e) => {
       if (e.detail > 0) preventPicker(e);
     });
-    // Touch opens without focus, so focusout alone cannot dismiss the list.
+    // A tap outside the active control must dismiss the list even without a focus change.
     // Let the outside target receive its click before changing inline layout.
     const dismissOutside = (e) => {
       const s = this.active;
-      if (s && !s.select.contains(e.target) && !s.list.contains(e.target)) this.close(s);
+      if (s && !s.select.contains(e.target) && !s.trigger?.contains(e.target) && !s.list.contains(e.target)) this.close(s);
     };
     stage.listenGlobal('click', dismissOutside);
     // Another stage's touch select consumes touchend and generates no click.
     stage.listenGlobal('pointerdown', (e) => {
-      if (this.active && e.target.closest?.('select')) dismissOutside(e);
+      if (this.active && controlOf(e)) dismissOutside(e);
     }, { capture: true });
     // A pointer over a select whose list will open over the page: its popover gets ready.
     stage.listen('pointerover', (e) => {
-      const s = own(e.target.closest?.('select'));
+      const s = own(controlOf(e));
       if (s && !roomUnder(stage, s.select, s.select.options.length * OPTION_GUESS + 10)) floatOf(stage);
     });
     stage.listen('keydown', (e) => {
       const s = own(e.target);
-      if (!s?.open) return;
+      if (!s || s.select.matches(':disabled')) return;
+      if (!s.open) {
+        if (s.trigger && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+          e.preventDefault();
+          this.open(s);
+        }
+        return;
+      }
       const n = s.options.length;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        this.highlight(s, (s.index + (e.key === 'ArrowDown' ? 1 : -1) + n) % n, true);
+        const direction = e.key === 'ArrowDown' ? 1 : -1;
+        for (let i = 1; i <= n; i++) {
+          const index = (s.index + direction * i + n) % n;
+          if (s.options[index].getAttribute('aria-disabled') !== 'true') {
+            this.highlight(s, index, true);
+            break;
+          }
+        }
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         this.pick(s, s.options[s.index]);
@@ -90,7 +126,7 @@ export class Selects {
     });
     stage.listen('focusout', (e) => {
       const s = own(e.target);
-      if (s?.open && !s.list.contains(e.relatedTarget) && !holds(s.list, s.select)) this.close(s);
+      if (s?.open && !s.list.contains(e.relatedTarget) && !holds(s.list, s.trigger ?? s.select)) this.close(s);
     });
     const holds = listenPicks(stage, '.loom-listbox[data-for-select]', (option) => {
       const s = listOf(option);
@@ -109,18 +145,109 @@ export class Selects {
   }
   sync() {
     for (const select of this.stage.source.querySelectorAll('select:not([multiple])')) {
-      if (this.lists.has(select) || select.size > 1) continue;
+      if (this.lists.has(select) || select.size > 1 || select.closest('loom-stage') !== this.stage) continue;
       const list = createListElement('ul');
       list.className = 'loom-listbox';
       list.id = `loom-select-${++selectIds}`;
       list.dataset.forSelect = '';
-      // The keyboard and screen readers use the select itself: this list is the pointer's.
+      // Desktop keyboard and screen-reader activation uses the native select;
+      // the touch trigger exposes this list when it is created.
       list.setAttribute('aria-hidden', 'true');
       list.hidden = true;
       (select.closest('label') ?? select).after(list);
-      this.lists.set(select, { select, list, options: [], index: -1, open: false, floating: false });
+      const s = { select, list, options: [], index: -1, open: false, floating: false };
+      this.lists.set(select, s);
+      // Touch browsers can open the OS picker when their keyboard accessory
+      // navigates to a select, without dispatching a cancelable pointer event.
+      // Keep the select as the form value and give focus to a separate control.
+      if (navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches) this.createTrigger(s);
     }
-    for (const [select, s] of this.lists) if (!select.isConnected) this.lists.delete(select) && s.list.remove();
+    for (const [select, s] of this.lists) {
+      if (!this.stage.source.contains(select) || select.closest('loom-stage') !== this.stage || select.multiple || select.size > 1) {
+        this.close(s);
+        this.lists.delete(select);
+        s.list.remove();
+        if (s.trigger) {
+          this.removeTrigger(s);
+        }
+      } else if (s.trigger) this.syncTrigger(s);
+    }
+  }
+  createTrigger(s) {
+    if (s.select.inert) return;
+    const trigger = document.createElement('span');
+    trigger.dataset.loomSelectTrigger = '';
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', s.list.id);
+    s.trigger = trigger;
+    this.proxies.set(trigger, s);
+    s.select.after(trigger);
+    s.select.inert = true;
+    if (!this.resize) {
+      this.resize = new ResizeObserver(() => this.sync());
+      this.resize.observe(this.stage.source);
+      this.attributes = new MutationObserver(records => {
+        if (records.some(({ target }) => target.matches('select, option, optgroup, fieldset'))) this.sync();
+      });
+      this.attributes.observe(this.stage.source, {
+        subtree: true, attributes: true,
+        attributeFilter: ['disabled', 'aria-label', 'aria-labelledby', 'tabindex', 'selected', 'required']
+      });
+    }
+    this.resize.observe(s.select);
+    s.list.removeAttribute('aria-hidden');
+    s.list.setAttribute('role', 'listbox');
+    this.syncTrigger(s);
+  }
+  removeTrigger(s) {
+    this.resize.unobserve(s.select);
+    this.proxies.delete(s.trigger);
+    s.trigger.remove();
+    s.select.inert = false;
+  }
+  dispose() {
+    this.resize?.disconnect();
+    this.attributes?.disconnect();
+    for (const s of this.lists.values()) {
+      if (s.trigger) this.removeTrigger(s);
+      s.list.remove();
+    }
+    this.lists.clear();
+  }
+  syncTrigger(s) {
+    const { select, trigger } = s;
+    const disabled = select.matches(':disabled');
+    const tabIndex = disabled ? -1 : select.tabIndex;
+    if (trigger.tabIndex !== tabIndex) trigger.tabIndex = tabIndex;
+    trigger.setAttribute('aria-disabled', String(disabled));
+    trigger.setAttribute('aria-required', String(select.required));
+    if (select.validity.valid) trigger.removeAttribute('aria-invalid');
+    const labelledBy = select.getAttribute('aria-labelledby');
+    const label = labelledBy?.split(/\s+/).map(id => document.getElementById(id)?.textContent).join(' ') ||
+      select.getAttribute('aria-label') || [...select.labels].map(label => {
+        const copy = label.cloneNode(true);
+        copy.querySelectorAll('select, [data-loom-select-trigger], .loom-listbox, [aria-hidden=true]').forEach(node => node.remove());
+        return copy.textContent.trim();
+      }).join(' ');
+    const value = select.selectedOptions[0]?.label ?? '';
+    const name = [label, value].filter(Boolean).join(', ');
+    if (trigger.getAttribute('aria-label') !== name) trigger.setAttribute('aria-label', name);
+    Object.assign(trigger.style, {
+      left: `${select.offsetLeft}px`, top: `${select.offsetTop}px`,
+      width: `${select.offsetWidth}px`, height: `${select.offsetHeight}px`,
+      visibility: select.offsetWidth && select.offsetHeight ? getComputedStyle(select).visibility : 'hidden',
+    });
+    if (!select.offsetWidth || !select.offsetHeight) return;
+    // A native select and an absolutely positioned sibling can have different
+    // offset parents (notably a table cell in WebKit). Align their actual boxes.
+    const box = select.getBoundingClientRect();
+    const overlay = trigger.getBoundingClientRect();
+    const scaleX = overlay.width / trigger.offsetWidth || 1;
+    const scaleY = overlay.height / trigger.offsetHeight || 1;
+    trigger.style.left = `${select.offsetLeft + (box.left - overlay.left) / scaleX}px`;
+    trigger.style.top = `${select.offsetTop + (box.top - overlay.top) / scaleY}px`;
   }
   render(s) {
     s.list.replaceChildren(...[...s.select.options].map((o) => {
@@ -128,7 +255,8 @@ export class Selects {
       li.setAttribute('role', 'option');
       li.textContent = o.label;
       li.dataset.value = o.value;
-      if (o.disabled) li.setAttribute('aria-disabled', 'true');
+      li.id = `${s.list.id}-option-${o.index}`;
+      if (o.disabled || o.closest('optgroup')?.disabled) li.setAttribute('aria-disabled', 'true');
       if (o.selected) li.setAttribute('aria-selected', 'true');
       return li;
     }));
@@ -155,6 +283,8 @@ export class Selects {
   open(s) {
     if (this.active && this.active !== s) this.close(this.active);
     s.open = true;
+    if (s.trigger) this.syncTrigger(s);
+    s.trigger?.setAttribute('aria-expanded', 'true');
     this.active = s;
     this.render(s);
     this.stage.play('open');
@@ -172,6 +302,8 @@ export class Selects {
   close(s) {
     if (!s.open) return;
     s.open = false;
+    s.trigger?.setAttribute('aria-expanded', 'false');
+    s.trigger?.removeAttribute('aria-activedescendant');
     if (this.active === s) this.active = null;
     this.painter(s).marker.alpha.set(0);
     this.stage.play('close');
@@ -189,6 +321,7 @@ export class Selects {
     const option = s.options[index];
     if (!option || !s.open) return;
     s.index = index;
+    s.trigger?.setAttribute('aria-activedescendant', option.id);
     if (reveal) revealOption(s.list, option);
     const painter = this.painter(s);
     const m = painter.marker;
@@ -200,7 +333,7 @@ export class Selects {
     painter.stage.wake();
   }
   pick(s, option) {
-    if (!option) return;
+    if (!option || option.getAttribute('aria-disabled') === 'true') return;
     const changed = s.select.value !== option.dataset.value;
     s.select.value = option.dataset.value;
     this.close(s);
@@ -208,6 +341,7 @@ export class Selects {
       s.select.dispatchEvent(new Event('input', { bubbles: true }));
       s.select.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    if (s.trigger) this.syncTrigger(s);
     this.stage.play('select');
   }
   step(now, dt) {

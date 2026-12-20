@@ -5,7 +5,7 @@ description: Every form control in DomLoom with a live example: buttons that den
       <h1>Con<span>trols</span></h1>
       <p class="lede">
         Every control here is the browser's own element. DomLoom recognises it inside a stage and draws how it
-        moves; its value, validation, keyboard and accessibility are untouched. Entry: <code>dom-loom/forms</code>
+        moves. The form controls remain the source of values, validation and form submission; custom listboxes can supply their own focus targets. Entry: <code>dom-loom/forms</code>
         (choices, ranges, fields, numbers) and <code>dom-loom/core</code> (buttons and hold), or <code>dom-loom</code> for all.
       </p>
 
@@ -176,8 +176,10 @@ description: Every form control in DomLoom with a live example: buttons that den
       <p>
         A browser's own popups cannot be drawn into a canvas, so a stage opens its own. A <code>&lt;select&gt;</code>
         opened with the pointer shows its list inside the stage when it fits under the select, and over the page
-        otherwise, in a popover anchored to the select: the page never moves. From the keyboard or a screen reader
-        it keeps the browser's popup, which is fully accessible. An <code>&lt;input list&gt;</code> with its
+        otherwise, in a popover anchored to the select. Desktop keyboard activation can use the native popup.
+        DomLoom 0.7.5 supplies a focusable combobox and leaves the original
+        select as the form value. In 0.7.4, iPad keyboard accessory navigation can still open the native picker.
+        An <code>&lt;input list&gt;</code> with its
         <code>&lt;datalist&gt;</code> becomes a combobox (the ARIA pattern: arrow keys, Enter, Escape) whose list unfolds
         under the field, or opens over the page in the same way.
       </p>
@@ -202,6 +204,27 @@ description: Every form control in DomLoom with a live example: buttons that den
         </script>
         <p class="try">Click Region. Type "d" in Map and use the arrow keys.</p>
       </section>
+
+      <h2 id="mobile-forms">Mobile form integration</h2>
+      <p>
+        Place header selectors and other independent control groups in a stage, including inside a page stage.
+        Use <code>bare</code> for a toolbar without a panel. Keep native field names and application event handlers,
+        and preserve the focused node and its editing string across updates.
+      </p>
+      <p>
+        The application controls its page and dialog scrolling when the on-screen keyboard opens.
+        On iPad Safari, a real trace reported both <code>pageTop</code> and <code>offsetTop</code> equal to the
+        document scroll. For a field measured with <code>getBoundingClientRect()</code>, the visible top
+        can be calculated as <code>visualViewport.pageTop - window.scrollY</code>. Recheck after focus
+        changes and viewport notifications, correct only a genuinely hidden field, bound the corrections
+        and cancel them during manual scrolling. Keep extra scroll space outside the stage canvas.
+      </p>
+      <p>
+        Native number inputs do not expose caret selection APIs. If precise decimal editing is required,
+        use <code>type="text" inputmode="decimal"</code> with application parsing, validation and stepping.
+        Verify real taps, option selection, caret edits and keyboard accessory navigation on the target device.
+        See the <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/README.md#mobile-forms-and-the-on-screen-keyboard">mobile form integration and regression guide</a>.
+      </p>
 
       <h2 id="rating">Stars</h2>
       <p>
