@@ -308,9 +308,30 @@ body {
 .layout--archive .intro { order: 2; }
 .panel--archive { position: static; }
 .archive { display: grid; gap: 20px; }
-.archive-head { grid-template-columns: 1fr auto; align-items: end; }
-.strip-nav { display: flex; gap: 6px; }
-.strip-nav button { width: 44px; padding: 0; height: 40px; font: 500 22px/1 'JetBrains Mono Variable', monospace; letter-spacing: 0; }
+/* Each arrow is a round glass lens over one end of the strip, outside the stage: the
+   stage refracts the cards under its rim (glass-for), the arrow stays sharp. The radius
+   is in px, half the size: a pixel radius gives the rim its analytic normal. */
+.archive-wrap { position: relative; min-width: 0; }
+.strip-lens {
+  position: absolute; z-index: 2; top: var(--strip-y, 240px);
+  width: 64px; height: 64px; padding: 0; border-radius: 32px;
+  border: 1px solid #7ff0ff4d; color: var(--ink); cursor: pointer;
+  /* A dark core under the arrow, where the lens is flat; the rim stays clear glass. */
+  background: radial-gradient(circle, #0a0e24d9 0 12px, #0a0e2400 16px),
+    radial-gradient(circle at 35% 28%, #ffffff1f, #7ff0ff0d 40%, #0a0e2426 75%);
+  box-shadow: inset 0 1px 0 #ffffff33, 0 10px 26px #02041080;
+  display: grid; place-items: center;
+}
+.strip-lens svg {
+  width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px #0a0e24);
+}
+#strip-prev { left: var(--strip-l, 30px); }
+#strip-next { right: var(--strip-r, 30px); }
+.strip-lens:hover { border-color: var(--holo); color: var(--holo); }
+.strip-lens:active { background: radial-gradient(circle, #0a0e24d9 0 12px, #0a0e2400 16px),
+  radial-gradient(circle at 35% 28%, #ffffff26, #7ff0ff26 50%, #0a0e2433); }
+.strip-lens:focus-visible { outline: 2px solid var(--holo); outline-offset: 3px; }
 #ops-strip { padding: 18px 4px; margin: -18px -4px; }
 #ops-strip h3 { font-size: 28px; }
 #ops-strip p { font-size: 14px; }

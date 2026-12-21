@@ -11,7 +11,7 @@ test('glass keeps its boundary and centre fixed and refracts opposite rims symme
   for (const [x, y] of [[19, 20], [20, 28], [38, 10], [120, 90], [56, 46], [220, 30]]) {
     assert.deepEqual(at(x, y), { x: 0, y: 0 });
   }
-  assert.ok(Math.abs(at(38, 90).x - 5.04) < 1e-6);
+  assert.ok(Math.abs(at(38, 90).x - 6.48) < 1e-6);
   assert.equal(at(38, 90).x, -at(202, 90).x);
   assert.equal(at(120, 28).y, -at(120, 152).y);
   assert.equal(at(38, 28).x, at(38, 90).x / 2);
@@ -40,8 +40,8 @@ test('rounded glass follows the inward normal and leaves the clipped corners unt
     const angle = i * Math.PI / 180;
     const dx = Math.cos(angle), dy = Math.sin(angle);
     const o = at(72 - 38 * dx, 62 - 38 * dy);
-    assert.ok(Math.abs(o.x - dx * 3.92) < 1e-6);
-    assert.ok(Math.abs(o.y - dy * 3.92) < 1e-6);
+    assert.ok(Math.abs(o.x - dx * 5.04) < 1e-6);
+    assert.ok(Math.abs(o.y - dy * 5.04) < 1e-6);
   }
 });
 

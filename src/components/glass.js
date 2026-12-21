@@ -11,40 +11,48 @@ function cornerRadius(el, rect) {
   return Math.min(parseFloat(shape), rect[2] / 2, rect[3] / 2);
 }
 
-// glass-for points to a separate DOM layer. Only the background stage is
-// sampled, so foreground text, selection, focus and input stay native.
+// glass-for names separate DOM layers (ids, space separated). Only the background
+// stage is sampled, so foreground text, selection, focus and input stay native.
 class Glass {
   constructor(stage) {
     this.stage = stage;
-    this.press = new Spring(0, { stiffness: 260, damping: 23, epsilon: .002 });
+    this.layers = [];
     const bind = () => {
       this.release();
-      const id = stage.getAttribute('glass-for');
-      if (!id) return;
-      const el = stage.getRootNode().getElementById(id);
-      if (!el || el.contains(stage) || stage.contains(el)) return;
-      this.el = el;
+      const ids = (stage.getAttribute('glass-for') ?? '').split(/\s+/).filter(Boolean);
+      const root = stage.getRootNode();
+      const els = [...new Set(ids.map(id => root.getElementById(id)))]
+        .filter(el => el && !el.contains(stage) && !stage.contains(el));
+      if (!els.length) return;
       this.controller = new AbortController();
       const options = { signal: this.controller.signal, passive: true };
       const wake = () => stage.wake();
-      const lift = () => {
-        if (this.press.target) {
-          this.press.set(0);
-          wake();
-        }
-      };
-      el.addEventListener('pointerdown', e => {
-        if (!e.isPrimary || stage.reduced || !stage.gpu) return;
-        this.press.set(1);
-        wake();
-      }, options);
-      for (const event of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(event, lift, options);
-      for (const event of ['animationstart', 'transitionrun']) el.addEventListener(event, wake, options);
-      window.addEventListener('scroll', wake, { ...options, capture: true });
       this.size = new ResizeObserver(wake);
-      this.size.observe(el);
       this.attrs = new MutationObserver(wake);
-      this.attrs.observe(el, { attributes: true });
+      for (const el of els) {
+        const layer = { el, press: new Spring(0, { stiffness: 260, damping: 23, epsilon: .002 }) };
+        this.layers.push(layer);
+        el.addEventListener('pointerdown', e => {
+          if (!e.isPrimary || stage.reduced || !stage.gpu) return;
+          layer.press.set(1);
+          wake();
+        }, options);
+        for (const event of ['animationstart', 'transitionrun']) el.addEventListener(event, wake, options);
+        this.size.observe(el);
+        this.attrs.observe(el, { attributes: true });
+      }
+      const lift = () => {
+        let moved = false;
+        for (const { press } of this.layers) {
+          if (press.target) {
+            press.set(0);
+            moved = true;
+          }
+        }
+        if (moved) wake();
+      };
+      for (const event of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(event, lift, options);
+      window.addEventListener('scroll', wake, { ...options, capture: true });
     };
     stage.observe(stage, { attributes: true, attributeFilter: ['glass-for'] }, () => {
       bind();
@@ -52,7 +60,7 @@ class Glass {
     });
     bind();
     if (document.readyState === 'loading') stage.listenOn(document, 'DOMContentLoaded', () => {
-      if (!this.el) {
+      if (!this.layers.length) {
         bind();
         stage.wake();
       }
@@ -64,20 +72,23 @@ class Glass {
     this.size?.disconnect();
     this.attrs?.disconnect();
     this.size = this.attrs = this.controller = null;
-    this.el = null;
-    this.press.snap(0);
+    this.layers = [];
   }
 
   dispose() { this.release(); }
 
   step(now, dt) {
-    if (!this.el) return false;
-    if (!this.el.isConnected) this.release();
-    if (!this.el || this.stage.reduced || !this.stage.gpu) {
-      this.press.snap(0);
+    if (!this.layers.length) return false;
+    this.layers = this.layers.filter(layer => layer.el.isConnected);
+    if (!this.layers.length || this.stage.reduced || !this.stage.gpu) {
+      for (const { press } of this.layers) press.snap(0);
       return false;
     }
-    return this.press.step(dt) || this.el.getAnimations().some(a => a.playState === 'running');
+    let busy = false;
+    for (const { el, press } of this.layers) {
+      if (press.step(dt) || el.getAnimations().some(a => a.playState === 'running')) busy = true;
+    }
+    return busy;
   }
 
   draw(scene, el, rect, pressure) {
@@ -98,11 +109,14 @@ class Glass {
     for (const el of stage.source.querySelectorAll('[glass]')) {
       if (stage.visible(el)) this.draw(scene, el, stage.rectOf(el), 0);
     }
-    if (!this.el?.isConnected || !stage.visible(this.el)) return;
-    const box = this.el.getBoundingClientRect();
+    if (!this.layers.length) return;
     const canvas = stage.querySelector(':scope > canvas') ?? stage.source;
     const origin = canvas.getBoundingClientRect();
-    this.draw(scene, this.el, [box.left - origin.left, box.top - origin.top, box.width, box.height], this.press.x);
+    for (const { el, press } of this.layers) {
+      if (!el.isConnected || !stage.visible(el)) continue;
+      const box = el.getBoundingClientRect();
+      this.draw(scene, el, [box.left - origin.left, box.top - origin.top, box.width, box.height], press.x);
+    }
   }
 }
 

@@ -22,8 +22,12 @@ fn glassUV(p: vec2f, it: Item) -> vec2f {
   return clamp(min(local, it.r.zw - local) / it.p.x, vec2f(0.0), vec2f(1.0));
 }`,
   offset: {
+    // A bevel bends what is under it whole: no chromatic split, the text stays legible.
+    whole: true,
     wgsl: /* wgsl */ `
-      let amplitude = it.p.x * it.p.y * 0.14;
+      // Up to 18% of the band: the steepest point of the profile then stretches the
+      // picture about 2.2 times, and the inverse map never folds (see test/glass.test.mjs).
+      let amplitude = it.p.x * it.p.y * 0.18;
       if (it.p.z > 0.0) {
         let rim = glassRim(p, it);
         let t = clamp(rim.z, 0.0, 1.0);
@@ -46,14 +50,14 @@ fn glassUV(p: vec2f, it: Item) -> vec2f {
         const len = Math.hypot(dx, dy);
         const t = (radius - len) / band;
         if (t <= 0 || t >= 1) return;
-        const shift = band * d[b + 9] * .14 * (4 * t * (1 - t)) ** 2 / Math.max(len, .0001);
+        const shift = band * d[b + 9] * .18 * (4 * t * (1 - t)) ** 2 / Math.max(len, .0001);
         out.x += dx * shift;
         out.y += dy * shift;
         return;
       }
       const u = Math.min(1, Math.min(x, w - x) / band);
       const v = Math.min(1, Math.min(y, h - y) / band);
-      const scale = band * d[b + 9] * .14;
+      const scale = band * d[b + 9] * .18;
       out.x += Math.sign(w / 2 - x) * (4 * u * (1 - u)) ** 2 * v * scale;
       out.y += Math.sign(h / 2 - y) * (4 * v * (1 - v)) ** 2 * u * scale;
     },

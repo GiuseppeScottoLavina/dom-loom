@@ -1,0 +1,19 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/loom.css">
+<style>
+body { margin: 0; background: #000; }
+loom-stage { width: 480px; }
+#stripes { width: 400px; height: 240px; background: repeating-linear-gradient(90deg, #fff 0 4px, #000 4px 8px); }
+#lens, #dot { position: absolute; left: 140px; top: 100px; width: 160px; height: 96px; border-radius: 48px; }
+#dot { left: 320px; top: 120px; width: 64px; height: 64px; border-radius: 32px; }
+</style>
+<loom-stage boot="none" glass-for="lens dot">
+  <div id="stripes"></div>
+</loom-stage>
+<div id="lens" glass-thickness="20"></div>
+<div id="dot" glass-thickness="22"></div>
+<script type="module">
+import '/src/index.js';
+import '/src/components/glass.js';
+</script>

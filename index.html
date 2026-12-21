@@ -705,17 +705,12 @@ toasts.append(Object.assign(document.createElement('li'),
       </figure>
     </div>
 
-    <loom-stage id="archive" class="panel panel--archive" haptics loading="lazy">
+    <div class="archive-wrap">
+    <loom-stage id="archive" class="panel panel--archive" haptics loading="lazy" glass-for="strip-prev strip-next">
       <div class="archive">
-        <header class="sheet-head archive-head">
-          <div>
-            <p class="loom-caption">Squad 04 · after-action reports</p>
-            <h2>Archive</h2>
-          </div>
-          <div class="strip-nav">
-            <button type="button" aria-controls="ops-strip" data-step="-1" aria-label="Previous operation">‹</button>
-            <button type="button" aria-controls="ops-strip" data-step="1" aria-label="Next operation">›</button>
-          </div>
+        <header class="sheet-head">
+          <p class="loom-caption">Squad 04 · after-action reports</p>
+          <h2>Archive</h2>
         </header>
         <div carousel id="ops-strip" aria-label="Operations">
           <article tilt aria-labelledby="op-nightfall">
@@ -778,6 +773,11 @@ toasts.append(Object.assign(document.createElement('li'),
         </div>
       </div>
     </loom-stage>
+    <!-- The arrows float on glass over the end of the strip. They stay ordinary, sharp
+         buttons above the stage; the stage bends the cards under the capsule's rim. -->
+    <button type="button" class="strip-lens" id="strip-prev" data-step="-1" glass-thickness="22" aria-controls="ops-strip" aria-label="Previous operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6"/></svg></button>
+    <button type="button" class="strip-lens" id="strip-next" data-step="1" glass-thickness="22" aria-controls="ops-strip" aria-label="Next operation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
   </section>
   </main>
 

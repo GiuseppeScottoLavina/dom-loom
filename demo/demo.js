@@ -9,6 +9,7 @@ import './demo.css';
 import '../src/index.js';
 import { transfer } from '../src/components/transport.js';
 import '../src/components/organic.js';
+import '../src/components/glass.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
@@ -358,3 +359,29 @@ for (const mark of marks) {
     brief.lastElementChild.textContent = mark.dataset.brief;
   });
 }
+
+/* ------------------------------------------------- the archive's glass arrows */
+// Two round lenses sit outside the stage (glass-for), astride the two ends of the strip.
+const archiveWrap = document.querySelector('.archive-wrap');
+const strip = document.querySelector('#ops-strip');
+const lenses = archiveWrap.querySelectorAll('.strip-lens');
+function placeLenses() {
+  const wrap = archiveWrap.getBoundingClientRect();
+  const box = strip.getBoundingClientRect();
+  if (!box.height) return;
+  archiveWrap.style.setProperty('--strip-y', `${box.top - wrap.top + (box.height - lenses[0].offsetHeight) / 2}px`);
+  // Out past the strip's ends by up to 22 px, never off the panel.
+  const panel = archive.getBoundingClientRect();
+  const out = Math.max(0, Math.min(22, box.left - panel.left - 6, panel.right - box.right - 6));
+  archiveWrap.style.setProperty('--strip-l', `${box.left - wrap.left - out}px`);
+  archiveWrap.style.setProperty('--strip-r', `${wrap.right - box.right - out}px`);
+}
+new ResizeObserver(placeLenses).observe(strip);
+new ResizeObserver(placeLenses).observe(archiveWrap);
+for (const lens of lenses) lens.addEventListener('click', () => {
+  const slide = strip.firstElementChild;
+  const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  strip.scrollBy({ left: (slide.getBoundingClientRect().width + gap) * Number(lens.dataset.step), behavior: reduced ? 'auto' : 'smooth' });
+  archive.play?.('swipe');
+});

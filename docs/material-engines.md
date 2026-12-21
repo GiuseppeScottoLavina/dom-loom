@@ -48,7 +48,8 @@ The first integration put nine effects into four demo panels and three standalon
 | `magnetic` | A fisheye that bulged the whole row and bent the picture above it | To rework |
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
 | `material` | `emissive` was barely visible. `ink` read as a stain. `hologram` parallax was imperceptible. | To rework |
-| `glass`, `portal` | Hardly visible at demo scale | To rework |
+| `glass` | Hardly visible at demo scale | Reworked, in the demo |
+| `portal` | Hardly visible at demo scale | To rework |
 | `physics`, `history` | Shown only alongside other effects | To review |
 
 The modules stay in `src/` as experimental imports. The default entry leaves them out. Each returns to the demo on its own, at a moment in the console that calls for it.
@@ -115,6 +116,31 @@ Run `node test/effects-organic.browser.mjs` for both paths. It checks three thin
 - a circle leaves one corner and lands as a rounded square in the other;
 - in flight it lies between the two ends while neither end shows it;
 - the demo's insignia changes with the role and returns with Reset.
+
+## Liquid glass
+
+In the demo's Archive panel, the strip's arrows are two round glass lenses, one astride each end of the strip. Press an arrow or drag the strip: the cards' text swells under each lens's rim while the arrows stay sharp.
+
+```html
+<script type="module">import 'dom-loom/glass';</script>
+<loom-stage glass-for="strip-prev strip-next">…the strip…</loom-stage>
+<button id="strip-prev" glass-thickness="22" style="border-radius: 32px">‹</button>
+<button id="strip-next" glass-thickness="22" style="border-radius: 32px">›</button>
+```
+
+- **Outside the stage.** `glass-for` takes one or more ids, separated by spaces. Each named element is ordinary DOM above the stage, so its text, focus ring and clicks stay native. The stage bends only its own picture under each element's box, and each element has its own press. The first version put a `[glass]` capsule inside the stage. That capsule bent its own arrows and the focus reticle.
+- **A bevel with a flat centre.** Displacement follows a quartic profile across the rim band and is zero at both ends of the band. A uniform pixel `border-radius` gives the rim an analytic normal. Half the size gives a disc. The band is the smallest of `glass-thickness`, the radius and 35% of each side. Pressing widens it by up to 45%.
+- **Strength.** The rim pulls the picture inward by up to 18% of the band (before: 14%). Above about 20% the inverse map folds, the text under the rim turns over and clicks no longer map back. For a stronger lens, widen the band.
+- **No chromatic split.** The primitive moves content whole. With the compositor's split, the letters under the rim broke into red and blue blocks.
+- **In the demo.** The lenses reach up to 22 px past the strip's ends, never past the panel's edge. A dark core under each arrow keeps it legible over the cards, where the lens is flat.
+- **Limits.** Mixed, elliptical or percentage radii fall back to a rectangular bevel. Reduced motion and the DOM path draw no glass. The part of a lens outside the stage bends nothing.
+
+Run `node test/effects-glass.browser.mjs` for both paths. It checks four things:
+
+- stripes bend under a capsule's rim and its flat centre is unchanged;
+- a second id in `glass-for` is a lens too, and dropping one id leaves the other;
+- reduced motion draws no glass;
+- in the demo each lens straddles one end of the strip on the panel, and the arrows scroll the strip forward and back.
 
 ## Experimental modules not in the demo
 
