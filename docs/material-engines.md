@@ -1,0 +1,170 @@
+# Material engines roadmap
+
+Keep native HTML in charge of actions, focus and state. Ship each effect as an optional import with a plain DOM fallback. The table lists development targets. The examples below describe the current experimental implementation and its limits.
+
+## Delivery order
+
+| Phase | Deliverable | Implementation and acceptance test |
+| --- | --- | --- |
+| 0 | Engine foundations | Bounded fixed steps, elastic point grid and radial displacement. Compare rendered pixels, hit targets and undeformed controls on both rendering paths. |
+| 1 | Magnetic Space | Anchor the radial field to a stable control centre. Ease on hover or focus, freeze on press, release on cancel. Verify adjacent small buttons and touch scrolling. |
+| 1 | Liquid Glass | Extend lens sampling with thickness, normals, Fresnel and dispersion. Separate foreground from backdrop. Test readable foreground and refraction across moving edges. |
+| 2 | Pixel Transport | Sample source colour into a capped particle pool, steer to a moving destination. Test cancellation, removal and exactly one application action. |
+| 2 | Organic Morph | Match particle targets to destination silhouettes and blend uncovered pixels. Compare both endpoints, including multiline text. |
+| 3 | Soft Body | Drive the grid from drag constraints. Compose a separate displacement layer with fluid before upload. Verify pinned edges, pointer capture and settling. |
+| 3 | Shared Physics | Route impulses between controls in stage coordinates with bounded energy. Test isolation between stages and independent layer removal. |
+| 4 | Light Propagation | Extend lit relief with shared depth and capped emitters. Check occlusion, overlapping lights and idle cost. |
+| 4 | Holographic Depth | Render depth layers with parallax and occlusion. Map to the frontmost visible control. Test keyboard order and touch. |
+| 4 | Reactive Materials | Add bounded diffusion and phase thresholds to fields. Test cooling, disabled controls and interrupted holds. |
+| 4 | Living Ink | Couple pigment transport to surface masks. Test containment and legibility while editing. |
+| 5 | Temporal UI | Opt-in texture ring with byte and age limits. Exclude sensitive stages, discard on resize, detach or device loss. Never route input to history. |
+| 5 | Portals | Share two live surfaces, reject cycles and hand off focus explicitly. Verify inverse mapping, navigation cancellation and resource disposal. |
+
+Phases 1 and 2 can proceed independently after phase 0. Phase 3 uses a mixer to share the existing fluid buffer. Phase 4 uses optics and fields. Phase 5 starts with explicitly owned, bounded visual checkpoints.
+
+## Gates for each phase
+
+- Run npm test, npm run test:types and npm run build. Compare default bundle size with the parent revision. Avoid importing experimental engines from the default entry.
+- Run npm run test:effects and npm run test:select. Exercise native and polyfill Chrome with mouse and touch, high DPR, viewport changes, reduced motion and WebGPU disabled. Assert visible pixels and actual activation, including the boundary between two targets.
+- Before release repeat on physical Android Chrome and iPad Safari where supported. Check rotation, scrolling, keyboard, pinch zoom and fallback. Record browser, device, renderer and failures separately from emulation.
+- Measure p95 frame time at 60 and 120 Hz, peak GPU bytes and draw count after settling. Reduce sample counts or disable optional passes when over budget. Require zero continuous draws at rest for event-driven effects.
+- Add a runnable demo, API types, accessibility notes and teardown tests before promoting each import. End with a shared demo whose effects can be turned off without losing form state.
+
+## Initial internal prototypes
+
+- `src/primitives/radial.js` registers kind 39 only when imported. Its WGSL and input mapper share the same inverse warp. For overlapping fields, keep the sum of absolute gains at or below 0.8. The caller owns that budget.
+- `src/engines/elastic-grid.js` stores a pinned membrane separately from the stage. Kick interior cells in CSS px/s and advance in seconds. A false step result means the grid has snapped to zero. The isolated fixture owns its field. The physics component uses the phase 3 mixer and samples the result with the fluid primitive.
+- `src/engines/particle-pass.js` samples the last HTML texture once per flight on the GPU, before composited effects. See [Pixel transport](#pixel-transport).
+
+Run `node test/effects-materials.browser.mjs` for the focused browser matrix. The existing effects runner discovers it automatically. The fixture disables the boot sweep, uses a red/blue boundary as a pixel oracle, and checks mouse and emulated touch activation before and after resize. It also checks that a transient wave reaches the presented input map and stops rendering at rest. The fixture opts out of displacement under reduced motion. Production behaviours must make that choice explicitly.
+
+## Status, 21 December 2026
+
+The first integration put nine effects into four demo panels and three standalone pages. It was withdrawn. The panels combined unrelated effects, and the pages did not use the Holo look. Recorded frames showed the following defects:
+
+| Module | Observed defect | State |
+| --- | --- | --- |
+| `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
+| `magnetic` | A fisheye that bulged the whole row and bent the picture above it | To rework |
+| `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | To rework |
+| `material` | `emissive` was barely visible. `ink` read as a stain. `hologram` parallax was imperceptible. | To rework |
+| `glass`, `portal` | Hardly visible at demo scale | To rework |
+| `physics`, `history` | Shown only alongside other effects | To review |
+
+The modules stay in `src/` as experimental imports. The default entry leaves them out. Each returns to the demo on its own, at a moment in the console that calls for it.
+
+## Pixel transport
+
+In the demo's Supply panel, type a tag and press Enter. The letters lift out of the field, glow in flight and land on the new chip. The chip assembles beneath them.
+
+```js
+import { transfer } from 'dom-loom/transport';
+
+// Start the flight before changing the DOM. The source is measured against
+// the picture already on the GPU. The destination may arrive with the change.
+transfer(input, chip, { duration: 950, fit: 'height' });
+list.append(chip);
+input.value = '';
+```
+
+- **Background rejection.** Each particle compares its colour with the mean of the four corner samples. Only glyphs, icons and edges take off. A plain background stays behind.
+- **Look.** Particles are premultiplied. Their cores cover the picture and their halos only add light. Short streaks follow the velocity. The side nearest the destination departs first.
+- **Short hops still rise.** Each path is a quadratic Bézier. Its control point bows sideways, and up to 54 px upward on short distances.
+- **Arrival.** A destination that is assembling, such as a new `[removable]` chip, stays hidden until 60% of the flight. The first particles land at 62%. A landing flash fades while the chip assembles.
+- **`fit: 'height'`** scales the source uniformly to the destination's height from its start edge. Without it, a line of text from a wide field would be squeezed into the chip.
+- **Sampling.** One particle per 2 CSS px, from 4 to 128 per axis, so at most 16,384 instances in one draw. No CPU readback.
+
+The promise resolves to `true` on completion. It resolves to `false` in these cases:
+
+- a new flight replaces it;
+- the source or destination disappears;
+- the document becomes hidden;
+- the signal aborts;
+- reduced motion is set or WebGPU is missing.
+
+Application state never depends on it.
+
+Run `node test/effects-transport.browser.mjs` for both paths. The fixture asserts three things from the presented pixels:
+
+- glow in the empty corridor during the flight;
+- a hidden destination before landing;
+- an assembled destination after landing.
+
+It also checks replacement and reduced motion, and runs the demo's tag flow once.
+
+## Experimental modules not in the demo
+
+The notes below describe the modules as the first integration left them.
+
+### Organic transitions
+
+Use `await stage.transition(update, { style: 'organic' })` for a flowing boundary. A local luminance gradient and brightness change steer the old image near the edge. The JavaScript mapper rejects input on the old side. For elements with a matching `data-morph` key, Organic also aligns the foreground inside the moving rectangle.
+
+```html
+<loom-stage id="scene">
+  <div data-morph="art" class="moon"></div>
+  <h2 data-morph="title">Night<br>sky</h2>
+</loom-stage>
+```
+
+```js
+import 'dom-loom/organic';
+
+const scene = document.querySelector('#scene');
+await scene.transition(() => {
+  scene.querySelector('.moon').className = 'sun';
+  scene.querySelector('h2').innerText = 'Day\nlight';
+}, { style: 'organic' });
+```
+
+Give both art classes a size and draw their shapes against a uniform background. During the blend, a compute pass samples a 32 × 32 grid per picture and key. Contrast against a point 1% in from the top left estimates foreground coverage. Each workgroup measures the centre and spread of the foreground, both across the box and along each row and column. The fragment shader uses the resulting profiles to sample both images at corresponding positions. Missing line profiles use the whole box estimate. Without detectable contrast the two pictures dissolve in place.
+
+Two strokes in different rows can travel in opposite directions within one key. Multiple features sharing a line can still merge, and details narrower than one sample interval may be missed. This is an approximation, without individual particle or glyph identities. Use distinct, non-overlapping keys for independent controls. Input follows the moving rectangle.
+
+Profiles use 33 records of 64 bytes per matched pair in the existing scene buffer (2,112 bytes per pair). The buffer retains its high-water capacity until teardown. The compute pipeline is shared per device. No compute work is scheduled at the endpoints or at rest.
+
+### Elastic surfaces and shared motion
+
+```html
+<script type="module">
+  import 'dom-loom/physics';
+  import 'dom-loom/fluid';
+</script>
+<loom-stage>
+  <section physics soft>
+    <button impulse>Pulse</button>
+    <button>Neighbour</button>
+  </section>
+  <section fluid>Stir here</section>
+</loom-stage>
+```
+
+`soft` receives drag impulses. `physics` displays the shared membrane and `impulse` starts a wave on press or keyboard activation. A bare drag surface requests capture, while interactive controls retain their own pointer sequence. Browser scrolling remains enabled. Both solvers own private arrays. A stage-local mixer sums active layers before upload and leaves the other layer in place when either solver stops. The field is sampled once per surface. Use disjoint surfaces or put both attributes on the same element. Avoid overlapping nested surfaces. The pinned grid simulates a membrane. Cloth tearing and permanent deformation remain future work.
+
+### Light, heat, ink and holographic layers
+
+Import `dom-loom/material`. Up to six press effects share one stage. Long presses build intensity and released spots cool or fade. Keyboard activations use the control centre. All are visual effects. They do not issue commands, change form values or disable controls.
+
+| Markup | Preview |
+| --- | --- |
+| `<button emissive="#43ffdf">` | An RGB light spills onto neighbouring pixels, modulated by image relief. |
+| `<button heat>` | Heat spreads with hold time, glows and bends the source. The mapper follows the shimmer. |
+| `<button ink="#1642ae">` | A fibrous pigment front spreads inside the surface. Use light backgrounds. |
+| `<div hologram><button depth="1">…</button><button depth="-1">…</button></div>` | Pointer movement or touch drives opposite parallax and a spectral tint. Depth ranges from −1 to 1. |
+
+These models approximate propagation and pigment spread. They do not yet simulate light occlusion, fluid mixing of dyes, material phase changes or hidden geometry. Depth layers operate on visible, non-overlapping rectangles.
+
+### Live portal and checkpoints
+
+Import `dom-loom/portal` and place `<div portal="controls" aria-hidden="true"></div>` next to the original `<nav id="controls">` inside one stage. Size the preview with CSS. The window samples the live target and forwards pointer coordinates. Keep the original target visible and keyboard accessible. Leave the preview empty of interactive children. Nested portals, cycles and other stages are excluded. Without WebGPU the original controls remain the only actionable targets.
+
+```js
+import { createHistory } from 'dom-loom/history';
+
+await stage.ready;
+const history = createHistory(stage);
+if (await history.capture()) history.show(previewCanvas, 0);
+history.dispose();
+```
+
+Capture is explicit. Age 0 selects the newest frame, 1 the previous one. Each history retains up to eight 2D copies, 16 MiB of estimated RGBA pixels and 15 seconds of history. There is no background recording. Capture requires a connected regular WebGPU stage. Size changes, page hiding, renderer fallback and teardown invalidate retained frames. Fields, editable content, video, iframes and elements marked `private` block capture. Mark any other sensitive content yourself. Use only a separate, noninteractive preview canvas. A copy already drawn there belongs to the caller, which must clear it when appropriate. Application state and focus are never restored from pixels.

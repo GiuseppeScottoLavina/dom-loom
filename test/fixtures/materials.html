@@ -1,0 +1,43 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/base.css">
+<style>
+body { margin: 0 }
+loom-stage { display:block; width: min(96vw, 600px) }
+.row { display:flex; height:200px }
+.row button { appearance:none; flex:none; height:200px; border:0; padding:0; width:65%; background:#f00 }
+.row button + button { width:35%; background:#00f }
+</style>
+<loom-stage bare boot="none"><div class="row"><button id="red" aria-label="Red"></button><button id="blue" aria-label="Blue"></button></div></loom-stage>
+<script type="module">
+import { defineBehavior } from '/src/core/index.js';
+import { radial } from '/src/primitives/radial.js';
+import { ElasticGrid } from '/src/engines/elastic-grid.js';
+import { FLUID } from '/src/primitives/fluid.js';
+window.hits = [];
+document.addEventListener('click', e => window.hits.push(e.target.id));
+defineBehavior('test-field', class {
+  constructor(stage) { this.stage = stage; }
+  excite() {
+    const field = this.stage.field;
+    this.grid = new ElasticGrid(field.cols, field.rows);
+    this.grid.kick(32, 20, 1000, 0);
+    this.stage.wake();
+  }
+  step(now, dt) {
+    if (!this.grid) return false;
+    const field = this.stage.field;
+    field.active = this.grid.step(dt);
+    field.data.set(this.grid.data);
+    field.changed();
+    if (!field.active) this.grid = null;
+    return field.active;
+  }
+  emit(scene) {
+    if (this.stage.reduced) return;
+    const [x,y,w,h] = this.stage.rectOf(document.querySelector('.row'));
+    if (this.grid) scene.push(FLUID, [x, y, w, h], [1, 0]);
+    radial(scene, x + w * .65 - 40, y + h / 2, 100, .8);
+  }
+});
+</script>

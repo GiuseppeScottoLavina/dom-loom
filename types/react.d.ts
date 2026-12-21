@@ -3,6 +3,7 @@ import type { DiscardOptions, LoomStage as LoomStageElement, TransitionOptions }
 
 export interface LoomStageProps extends HTMLAttributes<LoomStageElement> {
   skin?: string;
+  'glass-for'?: string;
   sound?: boolean;
   haptics?: boolean;
   static?: boolean;
@@ -50,6 +51,20 @@ interface DomLoomAttributes {
   carousel?: '' | 'carousel';
   loupe?: string;
   'loupe-size'?: string;
+  magnetic?: string;
+  glass?: string;
+  'glass-thickness'?: string;
+  portal?: string;
+  transfer?: string;
+  'transfer-duration'?: number | string;
+  soft?: string;
+  physics?: string;
+  impulse?: string;
+  heat?: string;
+  ink?: string;
+  emissive?: string;
+  hologram?: string;
+  depth?: string;
   lit?: string;
   fluid?: string;
   water?: string;

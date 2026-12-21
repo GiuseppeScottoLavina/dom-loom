@@ -1,0 +1,29 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/loom.css">
+<style>
+body { margin: 0; background: #000; }
+loom-stage { width: 800px; }
+.field { position: relative; height: 300px; }
+#src { position: absolute; left: 40px; top: 40px; width: 160px; height: 60px; padding: 0; border: 0;
+  background: #0b1020; color: #fff; font: 700 30px sans-serif; }
+#list { position: absolute; left: 600px; top: 200px; margin: 0; padding: 0; list-style: none; }
+#list li { width: 150px; height: 60px; background: #fff; color: #000; }
+</style>
+<loom-stage boot="none" reticle="focus">
+  <div class="field"><button id="src">SOURCE</button><ul id="list"></ul></div>
+</loom-stage>
+<script type="module">
+import '/src/index.js';
+import { transfer } from '/src/components/transport.js';
+const src = document.getElementById('src'), list = document.getElementById('list');
+// Like the demo's tags: the flight starts before the destination exists.
+window.go = (duration = 3000) => {
+  list.replaceChildren();
+  const li = document.createElement('li');
+  li.setAttribute('removable', '');
+  const flight = transfer(src, li, { duration });
+  list.append(li);
+  return flight;
+};
+</script>

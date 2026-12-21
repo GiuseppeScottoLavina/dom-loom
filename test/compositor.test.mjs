@@ -363,3 +363,49 @@ test('a floating list reopening after presentation accepts the press and freezes
   assert.deepEqual(pressed(point), point);
   assert.equal(published.captureGestureSnapshot()(point), NO_TARGET);
 });
+
+test('organic profiles share scene storage, skip endpoints and never enter the mapper', async () => {
+  const { ORGANIC } = await import('../src/primitives/organic.js');
+  const { MORPH } = await import('../src/primitives/morph.js');
+  const device = gpu();
+  let compiled = 0;
+  const calls = [];
+  device.createComputePipeline = () => {
+    compiled++;
+    return { getBindGroupLayout: () => ({}) };
+  };
+  const { draw, instance, stage } = await mount(device);
+  const { scene, compositor } = stage;
+  const encoder = device.createCommandEncoder();
+  encoder.beginComputePass = () => ({
+    setPipeline() {}, setBindGroup() {},
+    dispatchWorkgroups(n) { calls.push(n); }, end() {},
+  });
+  const render = () => draw(2, true, performance.now(), { encoder });
+  try {
+    draw();
+    const captured = compositor.captureGhost();
+    render();
+    assert.equal(await captured, true);
+    scene.uniforms[U.wipeActive] = 1;
+    scene.uniforms[U.wipeStyle] = ORGANIC;
+    const rect = [0, 0, 20, 20];
+    scene.push(SHIFT, rect);
+    for (let i = 0; i < 5; i++) scene.push(MORPH, rect, rect, rect, i % 2);
+    render();
+    assert.equal(compiled, 0);
+    scene.data[ITEM_FLOATS + 1] = .5;
+    render();
+    render();
+    assert.equal(compiled, 1);
+    assert.deepEqual(calls, [5, 5]);
+    const buffer = device.log.groups.at(-1).entries[3].resource.buffer;
+    assert.ok(buffer.size >= (6 + 5 * 33) * ITEM_FLOATS * 4);
+    assert.equal(scene.count, 6);
+    scene.uniforms[U.wipeActive] = 0;
+    render();
+    assert.equal(calls.length, 2);
+    instance.destroy();
+    assert.equal(buffer.destroyed, true);
+  } finally { if (stage.compositor) instance.destroy(); }
+});

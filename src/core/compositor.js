@@ -1,3 +1,4 @@
+import { overlays } from './overlays.js';
 import { mapOpening, mapThrough } from './mapper.js';
 import { mapperTables, primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, INITIAL_ITEM_CAPACITY, ITEM_FLOATS, U, UNIFORM_FLOATS } from './scene.js';
@@ -234,6 +235,7 @@ export function createCompositor(runtime, stage) {
           pass.setPipeline(pipeline);
           pass.setBindGroup(0, bindGroupFor(frame.sourceView));
           pass.draw(3);
+          overlays.get(stage)?.draw(pass);
         }
         pass.end();
       }
@@ -357,6 +359,7 @@ export function createCompositor(runtime, stage) {
           sourceVersion = -1;
           sourceHeight = NaN;
           presented = null;
+          overlays.get(stage)?.reset(device);
           fieldCopy = null;
           lastNow = NaN;
           for (const queue of [ghostRequests, versionWaiters, frameWaiters, stillRequests]) for (const waiter of queue) waiter.finish(false);
@@ -391,16 +394,19 @@ export function createCompositor(runtime, stage) {
           if (captures) captureGhost(frame);
 
           const scene = stage._step(frame.now, dt);
-          if (scene.count * ITEM_BYTES > itemBuffer.size) {
+          const prepare = ghost && frame.sourceReady && scene.uniforms[U.wipeActive]
+            ? primitives.get(scene.uniforms[U.wipeStyle])?.cut?.prepare?.(scene) : null;
+          const required = scene.count + (prepare?.extra ?? 0);
+          if (required * ITEM_BYTES > itemBuffer.size) {
             const { maxBufferSize, maxStorageBufferBindingSize } = device.limits;
             // The count uniform is an f32; every integer up to 2^24 is exactly representable.
             const maxItems = Math.min(2 ** 24, Math.floor(Math.min(maxBufferSize, maxStorageBufferBindingSize) / ITEM_BYTES));
-            if (scene.count > maxItems) {
+            if (required > maxItems) {
               // The host routes a failed draw to the stage's ordinary HTML fallback.
-              throw new RangeError(`DomLoom: scene requires ${scene.count} primitives, but this device supports ${maxItems} per stage`);
+              throw new RangeError(`DomLoom: scene requires ${required} primitives, but this device supports ${maxItems} per stage`);
             }
             const previous = itemBuffer;
-            itemBuffer = createItemBuffer(Math.min(scene.data.length / ITEM_FLOATS, maxItems));
+            itemBuffer = createItemBuffer(Math.min(Math.max(required, scene.data.length / ITEM_FLOATS), maxItems));
             groups = new WeakMap();
             pictureGroups = new WeakMap();
             // Earlier frames have been submitted. WebGPU keeps their storage alive until completion.
@@ -443,6 +449,7 @@ export function createCompositor(runtime, stage) {
           device.queue.writeBuffer(uniformBuffer, 0, uniforms);
           if (scene.count) device.queue.writeBuffer(itemBuffer, 0, scene.data, 0, scene.count * ITEM_FLOATS);
 
+          prepare?.encode(device, frame.encoder, uniformBuffer, sampler, frame.sourceView, itemBuffer, ghost.view);
           presented = frame.sourceReady ? {
             tables: shader.tables,
             uniforms: uniforms.slice(),
@@ -457,6 +464,8 @@ export function createCompositor(runtime, stage) {
             // Where the picture ends in a canvas that has grown since (a transition has the old one too).
             bottom: scene.turning ? Infinity : uniforms[U.source + 1] + uniforms[U.source + 2],
           } : null;
+
+          overlays.get(stage)?.present(device, format, sampler, frame.sourceReady ? frame.sourceView : null, uniforms);
 
           // A transparent canvas starts transparent; an opaque one starts as the panel.
           const clearValue = scene.uniforms[U.alpha] > 0.5 ? { r: 0, g: 0, b: 0, a: 0 }
@@ -507,6 +516,7 @@ export function createCompositor(runtime, stage) {
         },
         destroy() {
           destroyed = true;
+          overlays.get(stage)?.reset(device);
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);
           for (const waiter of versionWaiters) waiter.finish(false);

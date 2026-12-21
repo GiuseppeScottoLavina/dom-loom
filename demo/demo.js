@@ -7,6 +7,7 @@ import '@fontsource-variable/jetbrains-mono';
 import '../src/loom.css';
 import './demo.css';
 import '../src/index.js';
+import { transfer } from '../src/components/transport.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
@@ -205,6 +206,9 @@ tagInput.addEventListener('keydown', (event) => {
   const li = document.createElement('li');
   li.setAttribute('removable', '');
   li.textContent = text;
+  // The letters you typed leave the field and become the chip. The flight starts from
+  // the picture already on the GPU, before the field empties and the list grows.
+  transfer(tagInput, li, { duration: 950, fit: 'height' });
   tags.append(li);
   tagInput.value = '';
 });

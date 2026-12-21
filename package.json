@@ -58,6 +58,14 @@
       "types": "./types/primitives/*.d.ts",
       "default": "./src/primitives/*.js"
     },
+    "./transport": {
+      "types": "./types/transport.d.ts",
+      "default": "./src/components/transport.js"
+    },
+    "./history": {
+      "types": "./types/history.d.ts",
+      "default": "./src/components/history.js"
+    },
     "./package.json": "./package.json",
     "./*": {
       "types": "./types/component.d.ts",

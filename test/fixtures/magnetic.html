@@ -1,0 +1,22 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/base.css">
+<style>
+body { margin: 0; height: 200vh; }
+loom-stage { width: 320px; }
+.row { display: flex; height: 100px; }
+button { padding: 0; border: 0; appearance: none; width: 100px; background: blue; }
+[magnetic] { background: red; }
+[glass] { height: 160px; margin-top: 50px; background: blue; }
+[glass] button:first-child { width: 19px; background: red; }
+</style>
+<loom-stage bare boot="none" reticle="focus">
+  <div class="row"><button id="a">A</button><button magnetic=".8" id="b">B</button><button id="c">C</button></div>
+  <div class="row" glass><button id="d">D</button><button id="e">E</button></div>
+</loom-stage>
+<script type="module">
+import '/src/components/magnetic.js';
+import '/src/components/glass.js';
+window.hits = [];
+document.addEventListener('click', e => window.hits.push(e.target.id));
+</script>

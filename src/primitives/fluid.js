@@ -32,7 +32,7 @@ fn fluidAt(p: vec2f, it: Item) -> vec2f {
   },
   light: {
     wgsl: /* wgsl */ `
-      if (!insideR(p, it.r) || u.wipe.x > 0.5 || u.field.z < 0.5) { continue; }
+      if (it.p.y <= 0.0 || !insideR(p, it.r) || u.wipe.x > 0.5 || u.field.z < 0.5) { continue; }
       let cell = u.view.zw / u.field.xy;
       let o = fluidAt(p, it);
       // The picture's map through the water, q = p + o, and its Jacobian by differences one cell apart.

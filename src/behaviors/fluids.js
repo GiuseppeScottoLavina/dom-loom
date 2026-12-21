@@ -1,3 +1,4 @@
+import { publish } from '../engines/fields.js';
 import { FluidSim } from './fluid-sim.js';
 
 const SELECTOR = '[fluid]';
@@ -20,7 +21,7 @@ export function strengthOf(el) {
 export class Fluids {
   constructor(stage) {
     this.stage = stage;
-    this.sim = new FluidSim(stage.field.cols, stage.field.rows, stage.field.data);
+    this.sim = null;
     this.fingers = new Map();
     this.owned = false; // this behaviour switched the field on
     stage.listen('pointermove', (e) => this.stir(e));
@@ -63,14 +64,14 @@ export class Fluids {
       const vy = last.vy * 0.4 + ((y - last.y) / dt) * 0.6;
       this.fingers.set(e.pointerId, { x, y, t, vx, vy });
       if (Math.hypot(vx, vy) < 12) continue;
+      this.sim ??= new FluidSim(stage.field.cols, stage.field.rows);
       this.sim.resize(box.width, box.height);
       this.sim.splat(x, y, vx, vy);
       stirred = true;
     }
     if (stirred) {
       this.owned = true;
-      stage.field.active = true;
-      stage.field.changed();
+      stage.wake();
     }
   }
 
@@ -79,21 +80,22 @@ export class Fluids {
     if (this.stage.reduced || !this.stage.gpu) return this.rest();
     this.sim.step(dt || 1 / 60);
     if (this.sim.resting) return this.rest();
-    this.stage.field.changed();
+    publish(this.stage.field, this.sim.data, true);
     return true;
   }
 
   /** Back at rest: the field is zero and off, and no frames are needed. */
   rest() {
-    this.sim.reset();
+    this.sim?.reset();
     this.fingers.clear();
     if (this.owned) {
       this.owned = false;
-      this.stage.field.active = false;
-      this.stage.field.changed();
+      publish(this.stage.field, this.sim.data, false);
     }
     return false;
   }
+
+  dispose() { this.rest(); }
 
   emit(scene) {
     if (!this.owned || !this.stage.field.active) return;

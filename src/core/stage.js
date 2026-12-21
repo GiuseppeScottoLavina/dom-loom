@@ -213,6 +213,7 @@ export class LoomStage extends ElementBase {
   #armed = null;
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
   #arrivals = []; // elements assembling block by block
+  #arrivalHolds = new WeakSet(); // arrivals waiting for something to land on them
   #flights = [];
   #boot = null; // { start, over }: over, the line of light passes over content that stays on screen
   #allowed = null;
@@ -801,6 +802,15 @@ export class LoomStage extends ElementBase {
     this.#arrivals.push({ el, start: NaN });
     this.play('appear');
     this.wake();
+  }
+
+  /**
+   * @internal Keeps an element that is assembling hidden until `held` is false again:
+   * a flight of particles lands on it first (dom-loom/transport).
+   */
+  _holdArrival(el, held) {
+    if (held) this.#arrivalHolds.add(el);
+    else if (this.#arrivalHolds.delete(el)) this.wake();
   }
 
   /**
@@ -1559,6 +1569,11 @@ export class LoomStage extends ElementBase {
       // Added by a transition: it assembles once the new picture is there.
       if (this.#transition?.pending && Number.isNaN(a.start)) continue;
       active = true;
+      if (this.#arrivalHolds.has(a.el)) {
+        a.start = NaN;
+        if (this.visible(a.el)) scene.push(MATERIALIZE, this.rectOf(a.el), [1]);
+        continue;
+      }
       if (Number.isNaN(a.start)) a.start = now;
       const k = clamp01((now - a.start) / ARRIVE_MS);
       if (this.visible(a.el)) scene.push(MATERIALIZE, this.rectOf(a.el), [1 - easeOutCubic(k)]);
@@ -2320,6 +2335,14 @@ export class LoomStage extends ElementBase {
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 
+      // A viewport change can reflow the source and change the observed
+      // stage height. Fit before ResizeObserver delivery so the stage does
+      // not resize itself during the same notification (WebKit rotation).
+      this.listenGlobal('resize', () => {
+        if (this.#canvas === canvas && !this.overlay && canvas.style.width !== `${this.clientWidth}px`) {
+          this.#fitCanvas();
+        }
+      }, { passive: true });
       const resize = new ResizeObserver(() => {
         this.#fitCanvas();
         this.wake();

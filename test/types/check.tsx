@@ -2,6 +2,20 @@
 import { useRef } from 'react';
 import { defineSkin, extendSkin, PILL, ADD, type LoomStage as Stage } from 'dom-loom';
 import 'dom-loom/tabs';
+import 'dom-loom/magnetic';
+import 'dom-loom/glass';
+import 'dom-loom/portal';
+import { transfer } from 'dom-loom/transport';
+const fly = (a: Element, b: Element, signal: AbortSignal): Promise<boolean> => transfer(a, b, { signal, duration: 900 });
+void fly;
+import 'dom-loom/organic';
+import 'dom-loom/physics';
+import 'dom-loom/material';
+import { createHistory } from 'dom-loom/history';
+void createHistory;
+import { radial } from 'dom-loom/primitives/radial';
+import { GLASS } from 'dom-loom/primitives/glass';
+void [radial, GLASS];
 import { defineBehavior, defineStrings, getSkin, type LoomStage as CoreStage } from 'dom-loom/core';
 import { PILL as Pill } from 'dom-loom/primitives/pill';
 // @ts-expect-error: the core exports no primitive kinds (import them from dom-loom or dom-loom/primitives/*)
@@ -57,7 +71,7 @@ export function App() {
     <LoomStage ref={r} sound skin="holo" onReady={(renderer) => renderer === 'webgpu'}>
       <table sortable=""><tbody /></table>
       <label dropzone=""><input type="file" /></label>
-      <button hold="900ms" onClick={() => transition(() => {}, { morph: [], cut: false })}>Go</button>
+      <button transfer="cart" transfer-duration={800} magnetic=".5" hold="900ms" onClick={() => transition(() => {}, { morph: [], cut: false })}>Go</button>
     </LoomStage>
   );
 }
@@ -69,7 +83,7 @@ export function Shell() {
       <LoomStage bare fill bleed="inline" boot="none"><nav aria-label="Sections" /></LoomStage>
       <LoomStage bare><ol toasts="viewport" /></LoomStage>
       <LoomStage page><main /></LoomStage>
-      <LoomStage fps={30}><section water="0.5" water-idle="60" fluid="" /><div vessel="mix" aria-hidden="true" /></LoomStage>
+      <LoomStage fps={30}><section glass="" water="0.5" water-idle="60" fluid="" /><div vessel="mix" aria-hidden="true" /></LoomStage>
       <LoomStage><div removable="row" /><button className="loom-plain" /></LoomStage>
     </>
   );
