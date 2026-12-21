@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.6 - 2026-12-21
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.3. It follows Chromium's rules of 2026-12-11 to 15: a modal dialog or popover that is a child of a canvas keeps its own position and takes pointer input, a drawable in the top layer is placed and hit tested at its own place, and SVG clip paths, masks and filters apply by where they lie. No API change in either package.
+
 ## 0.7.5 - 2026-12-20
 
 ### Fixed
