@@ -4,7 +4,8 @@ import { MORPH } from '../primitives/morph.js';
 const pipelines = new WeakMap();
 
 // Each workgroup owns a matched pair. The tail of the scene storage holds
-// one global estimate and 32 horizontal and vertical profiles per pair.
+// one global estimate (with both background colours) and 32 horizontal and
+// vertical profiles per pair.
 // These records never count as primitives or enter the input mapper.
 export const PROFILE_ITEMS = 33;
 
@@ -112,7 +113,9 @@ fn profiles(@builtin(workgroup_id) id: vec3u, @builtin(local_invocation_index) l
   totals[line] = col;
   workgroupBarrier();
   if (line == 0u) {
-    items[base] = Item(moments(0u, 1u, true), globalY, vec4f(0.0), vec4f(0.0));
+    // The background estimates travel with the profiles: the fragment shader needs them
+    // to tell each shape from its box.
+    items[base] = Item(moments(0u, 1u, true), globalY, bgA, bgB);
   }
 }
 `;

@@ -8,6 +8,7 @@ import '../src/loom.css';
 import './demo.css';
 import '../src/index.js';
 import { transfer } from '../src/components/transport.js';
+import '../src/components/organic.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
@@ -74,6 +75,21 @@ function show(view) {
   startedAt = toReceipt ? performance.now() : null;
   syncClock();
 }
+
+// Each role has its insignia. Choosing another one, the old silhouette flows into the new.
+const insignia = document.querySelector('#insignia');
+const emblems = {
+  Scout: 'M32 14C46 14 58 32 58 32S46 50 32 50 6 32 6 32 18 14 32 14ZM32 23a9 9 0 1 0 .01 0Z',
+  Breacher: 'M32 5 55 13V30C55 44 45 54 32 59 19 54 9 44 9 30V13Z',
+  Medic: 'M24 7H40V24H57V40H40V57H24V40H7V24H24Z',
+  Engineer: 'M52.9 27 60.6 27.5V36.5L52.9 37 50.3 43.2 55.5 49 49 55.5 43.2 50.3 37 52.9 36.5 60.6H27.5L27 52.9 20.8 50.3 15 55.5 8.5 49 13.7 43.2 11.1 37 3.4 36.5V27.5L11.1 27 13.7 20.8 8.5 15 15 8.5 20.8 13.7 27 11.1 27.5 3.4H36.5L37 11.1 43.2 13.7 49 8.5 55.5 15 50.3 20.8ZM32 23a9 9 0 1 0 .01 0Z',
+};
+const showRole = (role) => insignia.querySelector('path').setAttribute('d', emblems[role] ?? emblems.Scout);
+form.addEventListener('change', (event) => {
+  if (event.target.name !== 'role') return;
+  stage.transition(() => showRole(event.target.value), { scope: insignia, style: 'organic' });
+});
+form.addEventListener('reset', () => requestAnimationFrame(() => showRole(form.elements.role.value)));
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

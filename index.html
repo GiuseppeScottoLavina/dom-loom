@@ -154,9 +154,14 @@ await stage.<b>transition</b>(() =&gt; showReceipt());</code></pre>
     <loom-stage id="loadout" class="panel" haptics>
       <div class="views">
         <form id="loadout-form" class="view loadout" data-view="form">
-          <header class="sheet-head">
-            <p class="loom-caption">Squad 04 · pre-deploy check</p>
-            <h2 style="view-transition-name: title">Loadout</h2>
+          <header class="sheet-head loadout-head">
+            <div>
+              <p class="loom-caption">Squad 04 · pre-deploy check</p>
+              <h2 style="view-transition-name: title">Loadout</h2>
+            </div>
+            <div class="insignia" id="insignia" aria-hidden="true">
+              <svg data-morph="insignia" viewBox="0 0 64 64"><path fill-rule="evenodd" d="M32 14C46 14 58 32 58 32S46 50 32 50 6 32 6 32 18 14 32 14ZM32 23a9 9 0 1 0 .01 0Z"/></svg>
+            </div>
           </header>
 
           <label class="field">

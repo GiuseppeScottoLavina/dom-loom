@@ -659,7 +659,8 @@ export class LoomStage extends ElementBase {
    * fly from the old place to the new one.
    *
    * Options:
-   * - scope: an element or a list of them; only that region is cut.
+   * - scope: an element or a list of them; only that region is cut. Only the data-morph
+   *   elements inside it fly (not view-transition-names).
    * - direction: 1 (the blade runs left to right) or -1.
    * - morph: a list of elements that fly from where they were to where they are
    *   (a reorder, a move); with it, the names of the rest of the stage are ignored.
@@ -690,7 +691,7 @@ export class LoomStage extends ElementBase {
     const scopes = scope ? [scope].flat().filter(Boolean) : null;
     const listed = () => [...(typeof morph === 'function' ? morph() : morph)];
     const movers = morph ? listed() : null;
-    const measure = () => (movers ? this.#measured(typeof morph === 'function' ? listed() : movers) : scopes ? new Map() : this.#keyed());
+    const measure = () => (movers ? this.#measured(typeof morph === 'function' ? listed() : movers) : this.#keyed(scopes));
     const before = measure();
     const scopeBefore = scopes ? this.#rectsOf(scopes) : [];
     const cutStyle = style ? primitives.all().find((d) => d.name === style && d.cut) : null;
@@ -699,6 +700,8 @@ export class LoomStage extends ElementBase {
       exit: exit ? primitives.all().find((d) => d.exit?.name === exit) ?? null : null, exitFx: [],
       scope: null, direction: direction < 0 ? -1 : 1,
       style: cutStyle?.kind ?? 0,
+      // A style that draws its matched elements itself (organic) morphs them over its whole pace.
+      morphMs: cutStyle?.cut.matched ? 480 * (cutStyle.cut.pace ?? 1) : 0,
       // A style may run slower than the blade (a page turn needs time to be seen): its pace scales the skin's time.
       ms: (scopes ? this.skin.transition.scopedMs : this.skin.transition.ms) * (cutStyle?.cut.pace ?? 1),
       band: this.skin.transition.band, slant: this.skin.transition.slant,
@@ -1298,14 +1301,18 @@ export class LoomStage extends ElementBase {
     }
   }
 
-  #keyed() {
+  #keyed(scopes = null) {
     const map = new Map();
     let origin;
     // A page stage holds a whole view: only data-morph is read there (not every element's
-    // style), and only what shows in its window flies.
+    // style), and only what shows in its window flies. A scoped cut pairs only the
+    // data-morph elements inside its scope.
     const page = this.page;
     const [w, h] = page ? [this.#source.clientWidth, this.#source.clientHeight] : [0, 0];
-    for (const el of this.#source.querySelectorAll(page ? '[data-morph]' : '*')) {
+    const candidates = scopes
+      ? scopes.flatMap((scope) => [...(scope.matches?.('[data-morph]') ? [scope] : []), ...scope.querySelectorAll('[data-morph]')])
+      : this.#source.querySelectorAll(page ? '[data-morph]' : '*');
+    for (const el of candidates) {
       const name = el.dataset.morph || getComputedStyle(el).viewTransitionName;
       if (!name || name === 'none' || map.has(name)) continue;
       if (!this.visible(el)) continue;
@@ -1522,11 +1529,11 @@ export class LoomStage extends ElementBase {
             vx *= 160 / speed;
             vy *= 160 / speed;
           }
-          const dissolve = picture ?? clamp01((e - delay - 140) / 480);
+          const dissolve = picture ?? (t.morphMs ? clamp01((e - delay - 60) / t.morphMs) : clamp01((e - delay - 140) / 480));
           // The trail looks back along the motion: from a point behind, ahead is the element.
           scene.push(MORPH, r, a, b, dissolve, vx, vy);
           if (el) this.#flights.push({ el, to: b, now: r });
-          end = Math.max(end, delay + FLIGHT_MS);
+          end = Math.max(end, delay + FLIGHT_MS, t.morphMs ? delay + 60 + t.morphMs : 0);
         });
         if (e > end + 16) {
           // The last frame of the transition is the plain live page.

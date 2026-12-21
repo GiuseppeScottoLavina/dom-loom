@@ -36,10 +36,10 @@
 //             shows the OLD page (no input target), undefined where it shows the live
 //             new page. While the cut waits for the new picture, front is 0: the style
 //             must then show the old page everywhere, and its js answer null.
-//             matched (optional) names a WGSL fn(uv: vec2f, it: Item, ordinal: u32) -> vec3f
-//             for paired elements inside the moving hit rectangle. ordinal counts
-//             preceding MORPH items. prepare(scene) may reserve extra GPU item slots
-//             after scene.count and encode a compute pass before drawing.
+//             matched (optional) names a WGSL fn(p: vec2f, light) -> vec4f that draws the
+//             paired (MORPH) elements over the cut, with their own coverage in w; the
+//             cut then shows no pairs of its own. prepare(scene) may reserve extra GPU
+//             item slots after scene.count and encode a compute pass before drawing.
 //             pace (optional, default 1) scales the skin's transition time for this style.
 //   exit      a way out for the elements a transition removes, in place of the
 //             crumble: { name, ms, item(rect, elapsed, { seed, origin, whole }) ->

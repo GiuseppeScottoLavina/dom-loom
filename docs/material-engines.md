@@ -46,7 +46,7 @@ The first integration put nine effects into four demo panels and three standalon
 | --- | --- | --- |
 | `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
 | `magnetic` | A fisheye that bulged the whole row and bent the picture above it | To rework |
-| `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | To rework |
+| `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
 | `material` | `emissive` was barely visible. `ink` read as a stain. `hologram` parallax was imperceptible. | To rework |
 | `glass`, `portal` | Hardly visible at demo scale | To rework |
 | `physics`, `history` | Shown only alongside other effects | To review |
@@ -92,36 +92,33 @@ Run `node test/effects-transport.browser.mjs` for both paths. The fixture assert
 
 It also checks replacement and reduced motion, and runs the demo's tag flow once.
 
-## Experimental modules not in the demo
+## Organic morph
 
-The notes below describe the modules as the first integration left them.
-
-### Organic transitions
-
-Use `await stage.transition(update, { style: 'organic' })` for a flowing boundary. A local luminance gradient and brightness change steer the old image near the edge. The JavaScript mapper rejects input on the old side. For elements with a matching `data-morph` key, Organic also aligns the foreground inside the moving rectangle.
-
-```html
-<loom-stage id="scene">
-  <div data-morph="art" class="moon"></div>
-  <h2 data-morph="title">Night<br>sky</h2>
-</loom-stage>
-```
+In the demo's Loadout panel, choose another role. The insignia beside the title flows from one silhouette into the next: eye, shield, cross, gear.
 
 ```js
 import 'dom-loom/organic';
 
-const scene = document.querySelector('#scene');
-await scene.transition(() => {
-  scene.querySelector('.moon').className = 'sun';
-  scene.querySelector('h2').innerText = 'Day\nlight';
-}, { style: 'organic' });
+// <div id="insignia"><svg data-morph="insignia">…</svg></div>
+await stage.transition(() => path.setAttribute('d', next), { scope: insignia, style: 'organic' });
 ```
 
-Give both art classes a size and draw their shapes against a uniform background. During the blend, a compute pass samples a 32 × 32 grid per picture and key. Contrast against a point 1% in from the top left estimates foreground coverage. Each workgroup measures the centre and spread of the foreground, both across the box and along each row and column. The fragment shader uses the resulting profiles to sample both images at corresponding positions. Missing line profiles use the whole box estimate. Without detectable contrast the two pictures dissolve in place.
+- **Pairs.** A scoped transition pairs the `data-morph` elements inside its scope. An unscoped one pairs every `data-morph` or `view-transition-name` in the stage.
+- **Silhouette, not box.** The matched style draws its pairs over the cut with their own coverage. Coverage is the contrast against the box's background, which the compute pass samples 1% in from the top left corner. Before, the whole rectangle travelled with its background.
+- **Liquid.** Profiles align both pictures (32 rows and 32 columns of centre and spread per pair). Each endpoint's coverage is blurred over 13 taps, 9% of the box. The blend of the two fields passes a threshold, so the edge moves continuously. Toward both ends the exact pictures return.
+- **No copies.** While a pair is in flight, its shapes leave both the old and the new picture. Inside each box the background is rebuilt row by row from just outside the box's sides. This works on flat or horizontally smooth backgrounds.
+- **Timing.** The morph runs over 480 ms × the style's pace (1.7), after a 60 ms delay. The cut's flow and rim scale with the size of the scope, so a small insignia is not swept like a page.
+- **Limits.** Use solid silhouettes. Strokes thinner than the blur vanish mid-morph and come back at the end. Keep a uniform background around a keyed shape.
 
-Two strokes in different rows can travel in opposite directions within one key. Multiple features sharing a line can still merge, and details narrower than one sample interval may be missed. This is an approximation, without individual particle or glyph identities. Use distinct, non-overlapping keys for independent controls. Input follows the moving rectangle.
+Run `node test/effects-organic.browser.mjs` for both paths. It checks three things:
 
-Profiles use 33 records of 64 bytes per matched pair in the existing scene buffer (2,112 bytes per pair). The buffer retains its high-water capacity until teardown. The compute pipeline is shared per device. No compute work is scheduled at the endpoints or at rest.
+- a circle leaves one corner and lands as a rounded square in the other;
+- in flight it lies between the two ends while neither end shows it;
+- the demo's insignia changes with the role and returns with Reset.
+
+## Experimental modules not in the demo
+
+The notes below describe the modules as the first integration left them.
 
 ### Elastic surfaces and shared motion
 

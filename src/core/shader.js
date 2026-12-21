@@ -277,15 +277,18 @@ fn composeTransition(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
 }
 
 fn composeCut(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
-  var ordinal = 0u;
-  if (present(1u << 4u, 0u)) {
+/*MATCHED*/
+  return cutBody(p, light, true);
+}
+
+fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
+  if (pairs && present(1u << 4u, 0u)) {
     let n = u32(u.misc.x);
     for (var i = 0u; i < n; i++) {
       let it = items[i];
       if (u32(it.h.x + 0.5) != 4u) { continue; }
-      if (!insideR(p, it.r)) { ordinal++; continue; }
+      if (!insideR(p, it.r)) { continue; }
       let uv = (p - it.r.xy) / it.r.zw;
-      /*MATCHED*/
       let live = sampleSrc(it.q.xy + uv * it.q.zw);
       let ghost = sampleGhost(it.p.xy + uv * it.p.zw);
       // Reassemble in interlaced rows, left to right, each row a little early or late.
@@ -491,9 +494,16 @@ ${cuts.map((d) => `    if (style == ${d.kind}u) { return ${d.cut.fn}(p, sc, s, f
     `const SPATIAL: u32 = ${spatial}u;\nconst SPATIAL_HI: u32 = ${spatialHi}u;`,
     functions,
     offsetAt,
-    CORE.replace('/*MATCHED*/', cuts.filter(d => d.cut.matched).map(d =>
-      `if (u32(u.wipe2.y + 0.5) == ${d.kind}u) { return ${d.cut.matched}(uv, it, ordinal); }`
-    ).join('\n')).replace('/*CUTS*/', cutChain).replace('/*TRANSITION*/', overCut.map((d) => /* wgsl */ `
+    // A style with its own matched elements draws them over its cut (see primitives.js).
+    CORE.replace('/*MATCHED*/', cuts.filter(d => d.cut.matched).map(d => /* wgsl */ `
+  if (u32(u.wipe2.y + 0.5) == ${d.kind}u) {
+    let base = cutBody(p, light, false);
+    let under = shownAlpha;
+    shownAlpha = 0.0;
+    let over = ${d.cut.matched}(p, light);
+    shownAlpha = mix(under, max(under, shownAlpha), over.a);
+    return mix(base, over.rgb, over.a);
+  }`).join('\n')).replace('/*CUTS*/', cutChain).replace('/*TRANSITION*/', overCut.map((d) => /* wgsl */ `
   if (present(${maskOf([d])})) {
     let over = ${d.picture.name}(p, light);
     if (over.w >= 0.0) { c = mix(c, over.rgb, over.w); }

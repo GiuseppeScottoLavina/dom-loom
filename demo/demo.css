@@ -348,6 +348,12 @@ body {
 
 /* ------------------------------------------------------------------ overlays */
 .ops-head { grid-template-columns: 1fr auto; align-items: end; }
+/* The role's insignia: a solid holo silhouette that flows into the next role's. */
+.loadout-head { grid-template-columns: 1fr auto; align-items: end; }
+.insignia { display: grid; place-items: center; width: 84px; aspect-ratio: 1; margin-bottom: 4px;
+  border: 1px solid var(--line); background: radial-gradient(closest-side, #7ff0ff14, transparent); }
+.insignia svg { width: 60px; height: 60px; fill: var(--holo); }
+@media (max-width: 420px) { .insignia { width: 64px; } .insignia svg { width: 44px; height: 44px; } }
 .abort-row, .replay-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .abort-row output { color: var(--dim); font: 500 12px/1 'JetBrains Mono Variable', monospace; }
 .vitals > [hidden] { display: none; }
