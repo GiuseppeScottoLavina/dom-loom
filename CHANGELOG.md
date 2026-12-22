@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Experimental effects, each an import of its own that the full `dom-loom` entry leaves out, each shown in the demo at one moment: `transport` (an element's pixels fly to where it goes), `organic` (a liquid silhouette between two shapes), `glass` (round lenses), `magnetic` (a pull around a control), `material` (`heat` that builds with the pace of hits, an `emissive` lamp whose light rakes across the panel, a `hologram` projection that lands on the page) and `portal` (a live inset that can zoom on an element and follow it with `portal-zoom` and `portal-focus`). `physics` and `history` stay out of the demo. Their markup, limits and tests are in `docs/material-engines.md` in the repository; they can change before they leave the experimental state.
+- `stage.pointOn(event, el)` and `stage.shows(el, point)` for behaviours: the point where a press lands on an element, also when it reached the element through a portal or a loupe, and whether a point is over where an element is drawn.
+
+### Fixed
+
+- Through a portal, the loupe, the `lit` light and a tilted card no longer open over the portal, where their element is not drawn. A press, `heat`, `ink`, a `physics` kick or a file dropped through a portal starts where it lands on the element: before, a press bent its element toward the far-away pointer.
+
 ## 0.7.7 - 2026-12-22
 
 ### Changed
