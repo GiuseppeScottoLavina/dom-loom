@@ -45,7 +45,7 @@ The first integration put nine effects into four demo panels and three standalon
 | Module | Observed defect | State |
 | --- | --- | --- |
 | `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
-| `magnetic` | A fisheye that bulged the whole row and bent the picture above it | To rework |
+| `magnetic` | A fisheye that bulged the whole row and bent the picture above it | Reworked, in the demo |
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
 | `material` | `emissive` was barely visible. `ink` read as a stain. `hologram` parallax was imperceptible. | To rework |
 | `glass` | Hardly visible at demo scale | Reworked, in the demo |
@@ -141,6 +141,30 @@ Run `node test/effects-glass.browser.mjs` for both paths. It checks four things:
 - a second id in `glass-for` is a lens too, and dropping one id leaves the other;
 - reduced motion draws no glass;
 - in the demo each lens straddles one end of the strip on the panel, and the arrows scroll the strip forward and back.
+
+## Magnetic space
+
+In the demo's Ops panel (Vitals), point at Abort mission or reach it with Tab. Abort stays put. The panel around it falls toward it, as toward the heaviest action on the console: the Uplink bar bends down, Take a hit is drawn against it, Patch hull tilts and the panel's edge comes in. A first placement on Loadout's Deploy was dropped: the effect had no meaning there.
+
+```html
+<script type="module">import 'dom-loom/magnetic';</script>
+<button type="button" magnetic>Abort mission</button>
+```
+
+- **The control stays rigid.** The first version magnified a disc around the control's centre. That fisheye bulged the control and its whole row. The `pull` primitive is zero inside the control's box, so its label, its edges and its click targets stay where the layout puts them.
+- **The space falls in.** At distance `s` outside the box, a pixel shows what lies at `s + pull·s·(1 − s/reach)²` along the outward normal. The band along the edge is squeezed in, and the field ends flat at the reach. Past a corner it points away from the corner.
+- **Never folds.** Along the normal the slope is at least `1 − pull/3`. `pull` is capped at 2, so the slope never drops below 1/3 and every click lands on what is shown.
+- **Strength.** `magnetic` takes 0 to 0.8 (default 0.42), which maps to a pull of 0 to 2. The reach is 0.8 of the control's diagonal, between 48 and 160 px.
+- **Timing.** The field eases in on hover or keyboard focus and holds still while pressed. It eases out on leave and closes on pointer cancel. A touch tap gives a short kick that settles on its own. Reduced motion and the DOM path draw nothing.
+
+Run `node test/effects-magnetic.browser.mjs` for both paths, with mouse and with touch. It checks four things:
+
+- the control is rigid and the space beside it shows content from farther out;
+- clicks land on what is shown, by pointer and by keyboard;
+- a touch tap kicks and settles, and a touch scroll stays a scroll;
+- in the demo, Abort mission draws in the gap above it on hover, and the field closes on leave.
+
+The unit tests in `test/pull.test.mjs` check the fixed box, edge and reach, the symmetry, and that the map never folds up to pull 5.
 
 ## Experimental modules not in the demo
 

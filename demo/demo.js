@@ -10,6 +10,7 @@ import '../src/index.js';
 import { transfer } from '../src/components/transport.js';
 import '../src/components/organic.js';
 import '../src/components/glass.js';
+import '../src/components/magnetic.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
