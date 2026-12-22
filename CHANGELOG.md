@@ -7,6 +7,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Changed
 
 - `stage.discard()` also takes a list of elements: they crumble together, and what follows them moves once.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.4. Without native HTML-in-Canvas, a picture in the making is no longer thrown away for a change that does not alter its look: the polyfill's own style sheets, a class no rule names, or an attribute whose rules match as before. At the demo's start, the builds thrown away are the ones a stage's switch to WebGPU really restyles. No API change in either package.
 
 ### Fixed
 
