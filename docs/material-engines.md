@@ -47,7 +47,7 @@ The first integration put nine effects into four demo panels and three standalon
 | `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
 | `magnetic` | A fisheye that bulged the whole row and bent the picture above it | Reworked, in the demo |
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
-| `material` | `emissive` was barely visible. `ink` read as a stain. `hologram` parallax was imperceptible. | To rework |
+| `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat` reworked, in the demo. The rest to rework |
 | `glass` | Hardly visible at demo scale | Reworked, in the demo |
 | `portal` | Hardly visible at demo scale | To rework |
 | `physics`, `history` | Shown only alongside other effects | To review |
@@ -166,6 +166,24 @@ Run `node test/effects-magnetic.browser.mjs` for both paths, with mouse and with
 
 The unit tests in `test/pull.test.mjs` check the fixed box, edge and reach, the symmetry, and that the map never folds up to pull 5.
 
+## Heat
+
+In the demo, Ops → Vitals: every hit that reaches the hull heats the Hull bar. A hit flashes where the bar now ends, and a share of its heat goes over the whole bar. Hits close together add up, so the bar goes from a dull red through orange and yellow to white. Hits far apart leave it time to cool. Shield hits pass less to the hull (4 to 8 against 16 to 26) and heat it less.
+
+```js
+import { scorch } from 'dom-loom/material';
+
+scorch(hull, { at: hull.value / hull.max, amount: damage / 20 });
+```
+
+The heat is a field of 43 temperatures along the element, simulated on the CPU at 120 steps per second. It spreads along the element and goes into the air, faster the hotter it is. On a meter or a progress bar it stays on the filled part. Past the end it slides back to the end as the bar empties, and it cools twice as fast. The field reaches the GPU as six `material` items (mode 4) over the same area: the bar widened by 30 px on each side, 120 px above and 30 px below. Each item carries eight temperatures, and the shader draws:
+
+- incandescence on the bar, with a bloom that widens with the heat and a flicker;
+- bands of rising air above the bar, and a haze that bends the picture there (the input mapper follows it);
+- sparks, five per item, thrown from where its part of the bar is hotter than 0.45, fewer as it cools.
+
+At rest the field is gone and nothing draws. With reduced motion, or without WebGPU, `scorch` returns false and nothing heats. Run `node test/effects-heat.browser.mjs` for both paths.
+
 ## Experimental modules not in the demo
 
 The notes below describe the modules as the first integration left them.
@@ -195,7 +213,7 @@ Import `dom-loom/material`. Up to six press effects share one stage. Long presse
 | Markup | Preview |
 | --- | --- |
 | `<button emissive="#43ffdf">` | An RGB light spills onto neighbouring pixels, modulated by image relief. |
-| `<button heat>` | Heat spreads with hold time, glows and bends the source. The mapper follows the shimmer. |
+| `<button heat>` | Heat spreads with hold time, glows and bends the source. The mapper follows the shimmer. For heat from code, see [Heat](#heat). |
 | `<button ink="#1642ae">` | A fibrous pigment front spreads inside the surface. Use light backgrounds. |
 | `<div hologram><button depth="1">…</button><button depth="-1">…</button></div>` | Pointer movement or touch drives opposite parallax and a spectral tint. Depth ranges from −1 to 1. |
 

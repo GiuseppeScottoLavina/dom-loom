@@ -5,7 +5,7 @@ import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
 import { mapThrough, offsetAt } from '../src/core/mapper.js';
 import { primitives } from '../src/core/primitives.js';
 import { ORGANIC } from '../src/primitives/organic.js';
-import { MATERIAL } from '../src/primitives/material.js';
+import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../src/primitives/material.js';
 import { PORTAL } from '../src/primitives/portal.js';
 import { TRANSPORT } from '../src/primitives/transport.js';
 import { createHistory } from '../src/components/history.js';
@@ -66,10 +66,47 @@ test('only heat and depth change input. A flight leaves the underlying control a
   assert.deepEqual(mapThrough(75, 75, u, s.data, s.count), { x: 75, y: 75 });
   s.push(MATERIAL, area, [75, 75, 30, 1], [], 1, .7);
   const at = (x, y) => offsetAt(x, y, s.data, s.count);
-  assert.ok(Math.abs(at(75, 75).x - Math.sin(75 * .26 + .7) * 2.5) < 1e-6);
-  assert.equal(at(0, 75).x, 0);
-  assert.equal(at(75, 75).y, 0);
+  // At the hot spot the haze has its full strength; its clock (h.z) is 0.7 s.
+  const t = .7;
+  assert.ok(Math.abs(at(75, 75).x - (Math.sin(75 * .31 + t * 7) + .5 * Math.sin(75 * .17 - t * 4.3 + 75 * .04)) * 2.2) < 1e-6);
+  assert.ok(Math.abs(at(75, 75).y - Math.sin(75 * .19 + t * 5.1) * .9) < 1e-6);
+  assert.deepEqual(at(0, 75), { x: 0, y: 0 });
   assert.ok(Math.abs(at(10, 75).x) < .001);
+  // The heat rises: a radius above the spot it is far stronger than a radius below.
+  const strength = (y) => {
+    const one = new Scene();
+    one.push(MATERIAL, area, [75, 75, 30, 1], [], 1, 0);
+    // With the clock at 0 and x = 75 the waves' phase is known: divide it out.
+    const o = offsetAt(75, y, one.data, one.count);
+    return Math.abs(o.y / Math.sin(75 * .19));
+  };
+  assert.ok(strength(45) > 4 * strength(105), `above ${strength(45)}, below ${strength(105)}`);
+});
+
+test('a heat field bends the air above a hot bar only, one item at each point along it', () => {
+  // A bar 420 x 12 at (100, 200), hot over its left half, as six items over the same area.
+  const bar = [100, 200, 420, 12];
+  const area = [bar[0] - HEAT_SIDE, bar[1] - HEAT_TOP, bar[2] + 2 * HEAT_SIDE, bar[3] + HEAT_TOP + HEAT_BOTTOM];
+  const T = Array.from({ length: HEAT_N }, (_, i) => (i < 21 ? 1.2 : 0));
+  const s = new Scene();
+  for (let k = 0; k < HEAT_ITEMS; k++) {
+    const part = T.slice(k * 7, k * 7 + 8);
+    s.push(MATERIAL, area, part.slice(0, 4), part.slice(4, 8), 4, 0.7, k * 7);
+  }
+  const at = (x, y) => offsetAt(x, y, s.data, s.count);
+  const size = (o) => Math.hypot(o.x, o.y);
+  // Above the hot half the air moves; above the cold half, below the bar and beyond the area, not.
+  const above = (x) => Math.max(...[180, 186, 190, 194].map((y) => size(at(x, y))));
+  assert.ok(above(160) > 0.5, `above the hot half: ${above(160)}`);
+  assert.ok(above(460) < 1e-3, `above the cold half: ${above(460)}`);
+  assert.ok(size(at(160, 230)) < 1e-6, 'below the bar');
+  assert.ok(size(at(160, area[1] - 1)) < 1e-6, 'beyond the area');
+  // Where one item hands over to the next (sample 7), the haze goes on without a step.
+  const seam = bar[0] + 7 / (HEAT_N - 1) * bar[2];
+  for (const y of [182, 190]) {
+    const [a, b] = [at(seam - 0.01, y), at(seam + 0.01, y)];
+    assert.ok(Math.abs(a.x - b.x) < 0.02 && Math.abs(a.y - b.y) < 0.02, `continuous at the seam (${a.x}, ${b.x})`);
+  }
 });
 
 test('organic cut protects the old page, opens in both directions and yields every pixel at completion', () => {

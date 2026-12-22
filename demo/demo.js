@@ -11,6 +11,7 @@ import { transfer } from '../src/components/transport.js';
 import '../src/components/organic.js';
 import '../src/components/glass.js';
 import '../src/components/magnetic.js';
+import { scorch } from '../src/components/material.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
@@ -132,12 +133,16 @@ const between = (a, b) => a + Math.random() * (b - a);
 
 document.querySelector('#hit').addEventListener('click', () => {
   // The shield takes a cell first; with no cells left, the hull takes it all.
+  const before = hull.value;
   if (shield.value > 0) {
     shield.value -= 1;
     hull.value = Math.max(0, hull.value - Math.round(between(4, 8)));
   } else {
     hull.value = Math.max(0, hull.value - Math.round(between(16, 26)));
   }
+  // What reaches the hull heats it: a flash where the bar now ends, and the whole bar warms.
+  // Hits close together add up; far apart, it cools in between.
+  scorch(hull, { at: hull.value / hull.max, amount: (before - hull.value) / 20 });
   showVitals();
 });
 

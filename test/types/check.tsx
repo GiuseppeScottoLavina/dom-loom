@@ -16,7 +16,9 @@ void createHistory;
 import { radial } from 'dom-loom/primitives/radial';
 import { GLASS } from 'dom-loom/primitives/glass';
 import { pull } from 'dom-loom/primitives/pull';
-void [radial, GLASS, pull];
+import { scorch } from 'dom-loom/material';
+const scorched: boolean = scorch(document.body, { at: 0.4, amount: 1.2, whole: 0.45 });
+void [radial, GLASS, pull, scorched];
 import { defineBehavior, defineStrings, getSkin, type LoomStage as CoreStage } from 'dom-loom/core';
 import { PILL as Pill } from 'dom-loom/primitives/pill';
 // @ts-expect-error: the core exports no primitive kinds (import them from dom-loom or dom-loom/primitives/*)

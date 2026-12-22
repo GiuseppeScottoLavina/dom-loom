@@ -1,12 +1,19 @@
 import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
 import { Spring, clamp01 } from '../core/spring.js';
-import { MATERIAL } from '../primitives/material.js';
+import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../primitives/material.js';
 
 const selector = '[emissive], [heat], [ink]';
 function colour(raw, fallback) {
   if (!/^#[a-f0-9]{6}$/i.test(raw)) return fallback;
   return [1, 3, 5].map(i => parseInt(raw.slice(i, i + 2), 16) / 255);
+}
+
+/** How much of a meter or a progress bar is filled, from 0 to 1; all of any other element. */
+function filledOf(el) {
+  if (el.localName !== 'meter' && el.localName !== 'progress') return 1;
+  const min = el.localName === 'meter' ? el.min : 0;
+  return el.max > min ? Math.min(Math.max((el.value - min) / (el.max - min), 0), 1) : 1;
 }
 
 class Materials {
@@ -16,6 +23,8 @@ class Materials {
     this.x = new Spring(0);
     this.y = new Spring(0);
     this.card = null;
+    this.clock = 0;
+    this.fields = new Map(); // element -> its heat field (see scorch)
     const point = e => {
       if (stage.reduced || !stage.gpu || !e.isPrimary) return;
       const el = e.target.closest?.('[hologram]');
@@ -67,6 +76,63 @@ class Materials {
     this.stage.wake();
   }
 
+  /**
+   * Heat put into an element (see scorch below): a flash where it lands, and a share spread
+   * over the whole element, which warms as hits come close together.
+   */
+  scorch(el, at, amount, whole) {
+    if (!this.stage.gpu || this.stage.reduced || !this.stage.source.contains(el)) return false;
+    let field = this.fields.get(el);
+    if (!field) this.fields.set(el, field = { T: new Float32Array(HEAT_N), next: new Float32Array(HEAT_N) });
+    const c = Math.min(Math.max(at, 0), 1) * (HEAT_N - 1);
+    const end = filledOf(el) * (HEAT_N - 1) + .5;
+    for (let i = 0; i < HEAT_N; i++) {
+      const flash = Math.exp(-(((i - c) / 1.8) ** 2));
+      field.T[i] = Math.min(2, field.T[i] + amount * (flash + (i <= end ? whole : 0)));
+    }
+    this.stage.wake();
+    return true;
+  }
+
+  /**
+   * Heat spreads along the element and goes into the air, faster the hotter it is. On a meter
+   * or a progress bar, past the end of what is filled there is nothing to hold it: it goes
+   * twice as fast, and what is left slides back to the end.
+   */
+  stepHeat(dt) {
+    let active = false;
+    for (const [el, field] of this.fields) {
+      if (!this.stage.source.contains(el)) {
+        this.fields.delete(el);
+        continue;
+      }
+      const filled = filledOf(el);
+      const steps = Math.max(1, Math.ceil(Math.min(dt, .1) * 120));
+      const h = Math.min(dt, .1) / steps;
+      let hottest = 0;
+      // Past the end, what is left slides back to the end, as the bar empties: the heat of
+      // hits close together gathers on the edge.
+      const end = filled * (HEAT_N - 1) + .5;
+      const slide = Math.min(1, 24 * h);
+      for (let n = 0; n < steps; n++) {
+        const { T, next } = field;
+        for (let i = 0; i < HEAT_N; i++) {
+          const spread = T[Math.max(i - 1, 0)] + T[Math.min(i + 1, HEAT_N - 1)] - 2 * T[i];
+          const held = i <= end;
+          const cool = (.6 + .2 * T[i]) * T[i] * (held ? 1 : 2);
+          const moved = (i + 1 < HEAT_N && i + 1 > end ? slide * T[i + 1] : 0) - (held ? 0 : slide * T[i]);
+          next[i] = Math.min(2, Math.max(0, T[i] + h * (.5 * spread - cool) + moved));
+        }
+        field.T = next;
+        field.next = T;
+      }
+      for (const t of field.T) hottest = Math.max(hottest, t);
+      if (hottest < .004) this.fields.delete(el);
+      else active = true;
+    }
+    return active;
+  }
+
   leave() {
     if (!this.card) return;
     this.x.set(0);
@@ -80,11 +146,14 @@ class Materials {
       this.x.snap(0);
       this.y.snap(0);
       this.spots.length = 0;
+      this.fields.clear();
       return false;
     }
+    // The heat haze's clock, in seconds: it keeps the air moving while a spot is hot.
+    this.clock = (now / 1000) % 600;
     const moving = this.x.step(dt) | this.y.step(dt);
     if (!moving && !this.x.target && !this.y.target) this.card = null;
-    let active = Boolean(moving);
+    let active = this.stepHeat(dt) || Boolean(moving);
     for (let i = this.spots.length - 1; i >= 0; i--) {
       const s = this.spots[i];
       s.age = Math.min(1, s.age + dt);
@@ -103,7 +172,18 @@ class Materials {
       const x = r[0] + s.x, y = r[1] + s.y;
       const radius = s.mode === 0 ? 190 : 16 + Math.sqrt(s.age) * 115;
       const area = s.mode === 0 ? [x - radius, y - radius, radius * 2, radius * 2] : r;
-      scene.push(MATERIAL, area, [x, y, radius, s.power], s.rgb, s.mode, s.age * 12);
+      scene.push(MATERIAL, area, [x, y, radius, s.power], s.rgb, s.mode, s.mode === 1 ? this.clock : s.age * 12);
+    }
+    for (const [el, { T }] of this.fields) {
+      if (!stage.visible(el)) continue;
+      const [x, y, w, h] = stage.rectOf(el);
+      const area = [x - HEAT_SIDE, y - HEAT_TOP, w + 2 * HEAT_SIDE, h + HEAT_TOP + HEAT_BOTTOM];
+      for (let k = 0; k < HEAT_ITEMS; k++) {
+        const from = k * 7;
+        const part = T.subarray(from, from + 8);
+        if (Math.max(...part) < .004) continue;
+        scene.push(MATERIAL, area, [part[0], part[1], part[2], part[3]], [part[4], part[5], part[6], part[7]], 4, this.clock, from);
+      }
     }
     if (!this.card || !stage.visible(this.card)) return;
     for (const el of this.card.querySelectorAll('[depth]')) {
@@ -116,3 +196,18 @@ class Materials {
 }
 
 defineComponent('materials', Materials, 69);
+
+/**
+ * Heats an element of a stage, a bar above all. A hit flashes at a point along it (`at`, a
+ * fraction of its width), and a share of its heat (`whole`, 0.45 by default) goes over the whole
+ * element: hits close together add up, and the element warms through a dull red, orange and
+ * yellow to white; between hits far apart it cools down. The air above it shimmers, and where
+ * it is hot it throws sparks. `amount` 1 is a hard hit; heat adds up to 2. On a meter or a
+ * progress bar the heat stays on the filled part: past its end it slides back to the end and
+ * cools twice as fast. A visual effect only. Returns false when effects are unavailable (no
+ * WebGPU, reduced motion, not in a stage).
+ */
+export function scorch(el, { at = 0.5, amount = 1, whole = 0.45 } = {}) {
+  const stage = el.closest('loom-stage');
+  return stage?.behavior?.('materials')?.scorch(el, at, amount, whole) ?? false;
+}

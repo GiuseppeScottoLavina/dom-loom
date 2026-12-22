@@ -62,6 +62,10 @@
       "types": "./types/transport.d.ts",
       "default": "./src/components/transport.js"
     },
+    "./material": {
+      "types": "./types/material.d.ts",
+      "default": "./src/components/material.js"
+    },
     "./history": {
       "types": "./types/history.d.ts",
       "default": "./src/components/history.js"
