@@ -367,6 +367,7 @@ test('a floating list reopening after presentation accepts the press and freezes
 test('organic profiles share scene storage, skip endpoints and never enter the mapper', async () => {
   const { ORGANIC } = await import('../src/primitives/organic.js');
   const { MORPH } = await import('../src/primitives/morph.js');
+  const { PROFILE_ITEMS } = await import('../src/engines/organic.js');
   const device = gpu();
   let compiled = 0;
   const calls = [];
@@ -400,7 +401,7 @@ test('organic profiles share scene storage, skip endpoints and never enter the m
     assert.equal(compiled, 1);
     assert.deepEqual(calls, [5, 5]);
     const buffer = device.log.groups.at(-1).entries[3].resource.buffer;
-    assert.ok(buffer.size >= (6 + 5 * 33) * ITEM_FLOATS * 4);
+    assert.ok(buffer.size >= (6 + 5 * PROFILE_ITEMS) * ITEM_FLOATS * 4);
     assert.equal(scene.count, 6);
     scene.uniforms[U.wipeActive] = 0;
     render();

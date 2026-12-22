@@ -29,26 +29,27 @@ fn organicCover(c: vec4f, bg: vec4f) -> f32 {
   return smoothstep(0.01, 0.25, dot(d, d));
 }
 
-// A matched shape in its own box, with both pictures sampled at corresponding places.
-// x: old box uv, y: new box uv (from the profiles), for one fragment of the pair rect.
+// One endpoint at a point of its box (uv): the texel (rgba) and how much it is the shape
+// (returned in place of the alpha, which overBg does not use past a box). Past the box:
+// the background, not the shape.
+struct OrganicTap { rgba: vec4f, a: f32 }
+fn organicTap(box: vec4f, uv: vec2f, ghostSide: bool, bg: vec4f) -> OrganicTap {
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return OrganicTap(bg, 0.0); }
+  let inset = 0.5 / max(box.zw, vec2f(1.0));
+  let at = box.xy + clamp(uv, inset, 1.0 - inset) * box.zw;
+  var c: vec4f;
+  if (ghostSide) { c = organicGhostAt(at); } else { c = organicLiveAt(at); }
+  return OrganicTap(c, organicCover(c, bg));
+}
+
+// A matched shape in its own box, with both pictures sampled at corresponding places:
+// the whole shapes' centres and spreads align them. x: old box uv, y: new box uv, for one
+// fragment of the pair rect. (Refining that row by row stepped the silhouette and pushed
+// bars out of it wherever one shape had a row the other had not.)
 fn organicAlign(uv: vec2f, base: u32, t: f32) -> vec4f {
   let global = items[base];
-  var x = organicAxis(uv.x, global.h, t);
-  var y = organicAxis(uv.y, global.r, t);
-  // Locate the corresponding row and column in each endpoint, even
-  // when the entire shape has travelled diagonally.
-  let rows = vec2u(clamp(y * 32.0, vec2f(0.0), vec2f(31.0)));
-  let cols = vec2u(clamp(x * 32.0, vec2f(0.0), vec2f(31.0)));
-  let left = items[base + 1u + rows.x].h;
-  let right = items[base + 1u + rows.y].h;
-  let top = items[base + 1u + cols.x].r;
-  let bottom = items[base + 1u + cols.y].r;
-  if (min(left.z, right.w) > 0.0) {
-    x = organicAxis(uv.x, vec4f(left.x, right.y, left.z, right.w), t);
-  }
-  if (min(top.z, bottom.w) > 0.0) {
-    y = organicAxis(uv.y, vec4f(top.x, bottom.y, top.z, bottom.w), t);
-  }
+  let x = organicAxis(uv.x, global.h, t);
+  let y = organicAxis(uv.y, global.r, t);
   return vec4f(x.x, y.x, x.y, y.y);
 }
 
@@ -80,47 +81,43 @@ fn organicPair(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     // The silhouette sways a little as it flows.
     let sway = 0.022 * w * vec2f(sin(uv.y * 7.0 + t * 6.0), cos(uv.x * 6.0 - t * 5.0));
     let m = organicAlign(clamp(uv + sway, vec2f(0.0), vec2f(1.0)), base, t);
-    let insetA = 0.5 / max(it.p.zw, vec2f(1.0));
-    let insetB = 0.5 / max(it.q.zw, vec2f(1.0));
-    let ua = clamp(m.xy, insetA, 1.0 - insetA);
-    let ub = clamp(m.zw, insetB, 1.0 - insetB);
-    let ea = organicGhostAt(it.p.xy + ua * it.p.zw);
-    let eb = organicLiveAt(it.q.xy + ub * it.q.zw);
-    let ca = organicCover(ea, bgA);
-    let cb = organicCover(eb, bgB);
+    // Past its box an endpoint shows only background: a clamped coordinate would repeat the
+    // box's edge outward as a bar.
+    let ea = organicTap(it.p, m.xy, true, bgA);
+    let eb = organicTap(it.q, m.zw, false, bgB);
+    let ca = ea.a;
+    let cb = eb.a;
     var fa = ca;
     var fb = cb;
-    var colA = overBg(ea) * ca;
-    var colB = overBg(eb) * cb;
-    // Twelve taps on a golden-angle disc, 7% of the box across.
+    // The flow takes the colour of the fullest tap of each shape: its fill, not an average
+    // of fill and edge, which would show rings.
+    var colA = vec4f(overBg(ea.rgba), ca);
+    var colB = vec4f(overBg(eb.rgba), cb);
+    // Twelve taps on a golden-angle disc, 9% of the box out.
     for (var k = 1u; k <= 12u; k++) {
       let r = 0.09 * sqrt(f32(k) / 12.0);
       let a = f32(k) * 2.39996323;
       let o = r * vec2f(cos(a), sin(a));
-      let ta = organicGhostAt(it.p.xy + clamp(ua + o, insetA, 1.0 - insetA) * it.p.zw);
-      let tb = organicLiveAt(it.q.xy + clamp(ub + o, insetB, 1.0 - insetB) * it.q.zw);
-      let wa = organicCover(ta, bgA);
-      let wb = organicCover(tb, bgB);
-      fa += wa;
-      fb += wb;
-      colA += overBg(ta) * wa;
-      colB += overBg(tb) * wb;
+      let ta = organicTap(it.p, m.xy + o, true, bgA);
+      let tb = organicTap(it.q, m.zw + o, false, bgB);
+      fa += ta.a;
+      fb += tb.a;
+      if (ta.a > colA.a) { colA = vec4f(overBg(ta.rgba), ta.a); }
+      if (tb.a > colB.a) { colB = vec4f(overBg(tb.rgba), tb.a); }
     }
     fa /= 13.0;
     fb /= 13.0;
     let field = mix(fa, fb, t);
     let liquid = smoothstep(0.32, 0.6, field);
-    let alpha = mix(mix(ca, cb, t), liquid, w);
-    // Where only one shape is, its colour fills the flow; where neither is yet,
-    // the neighbourhood's colour does.
-    // In the flow the colour is the neighbourhood's (no traces of either outline);
-    // toward both ends it returns to the exact pictures.
-    let avgA = colA / max(fa * 13.0, 1e-3);
-    let avgB = colB / max(fb * 13.0, 1e-3);
-    let flowA = select(avgB, avgA, fa > 1e-3);
-    let flowB = select(avgA, avgB, fb > 1e-3);
-    let exact = mix(overBg(ea), overBg(eb), t);
-    let rgb = mix(exact, mix(flowA, flowB, t), w);
+    // The exact pictures only near both ends: halfway a faint copy of the new shape would show
+    // its straight edges through the flow.
+    let liquidShare = 1.0 - (1.0 - w) * (1.0 - w) * (1.0 - w);
+    let alpha = mix(mix(ca, cb, t), liquid, liquidShare);
+    // Where only one shape is, its colour fills the flow.
+    let flowA = select(colB.rgb, colA.rgb, colA.a > 1e-3);
+    let flowB = select(colA.rgb, colB.rgb, colB.a > 1e-3);
+    let exact = mix(overBg(ea.rgba), overBg(eb.rgba), t);
+    let rgb = mix(exact, mix(flowA, flowB, t), liquidShare);
     let rim = 4.0 * alpha * (1.0 - alpha) * w;
     *light += u.holo.rgb * rim * 0.6;
     shownAlpha = max(shownAlpha, alpha);
@@ -162,7 +159,23 @@ fn organicClean(p: vec2f, ghostSide: bool) -> vec3f {
       l = organicLiveAt(vec2f(box.x - 3.0, p.y));
       r = organicLiveAt(vec2f(box.x + box.z + 3.0, p.y));
     }
-    return mix(col, overBg(mix(l, r, k)), smoothstep(0.0, 0.6, cover));
+    // Near the shape's edge its place takes the background just around it, the least covered
+    // of eight taps 4 and 7 px out: the shape's glow is there, and the box's sides are darker,
+    // which would leave a dark outline. Deep inside, the taps are on the shape too: there
+    // the rows rebuilt from the box's sides fill it.
+    var ring = vec4f(0.0);
+    var least = 2.0;
+    for (var j = 0u; j < 8u; j++) {
+      let angle = f32(j) * 0.78539816;
+      let q = p + select(4.0, 7.0, (j & 1u) == 1u) * vec2f(cos(angle), sin(angle));
+      var c: vec4f;
+      var cv: f32;
+      if (ghostSide) { c = organicGhostAt(q); cv = organicCover(c, items[base].p); }
+      else { c = organicLiveAt(q); cv = organicCover(c, items[base].q); }
+      if (cv < least) { least = cv; ring = c; }
+    }
+    let fill = mix(ring, mix(l, r, k), smoothstep(0.1, 0.5, least));
+    return mix(col, overBg(fill), smoothstep(0.0, 0.6, cover));
   }
   return col;
 }
@@ -178,7 +191,11 @@ fn organicCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<func
   // Sized for a page: over a small region (one insignia) the flow and the rim are gentler.
   let reach = clamp(min(sc.z, sc.w) / 420.0, 0.12, 1.0);
   let rim = exp(-abs(d) / 13.0) * swell * reach;
-  *light += u.holo.rgb * rim * 1.4;
+  // Over a small region (one insignia) the band only swaps the pictures, which are the same
+  // around the matched shapes: its rim would cross the box as a band of scanlines and its
+  // flow smear the old shape's glow into streaks.
+  let flows = smoothstep(0.3, 0.6, reach);
+  *light += u.holo.rgb * rim * 1.4 * flows;
   if (d < 0.0) { return organicClean(p, false); }
   if (d > 70.0) { return organicClean(p, true); }
   // Estimate local motion from the old luminance gradient and the change
@@ -196,7 +213,7 @@ fn organicCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<func
   let next = textureSampleLevel(src, samp, (a - vec2f(0.0, u.source.z)) / u.source.xy, 0.0);
   let motion = gradient * luma(next.rgb - old.rgb) / (dot(gradient, gradient) + 0.003);
   let flow = vec2f(-dir * 65.0, sin(y * 17.0 + t * 6.0) * 44.0) * reach;
-  let q = clamp(p + rim * (flow + 4.0 * motion), sc.xy, sc.xy + sc.zw);
+  let q = clamp(p + rim * flows * (flow + 4.0 * motion), sc.xy, sc.xy + sc.zw);
   return organicClean(q, true);
 }`,
     js(x, y, sc, s, front, dir, u) {

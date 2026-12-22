@@ -3,11 +3,10 @@ import { MORPH } from '../primitives/morph.js';
 
 const pipelines = new WeakMap();
 
-// Each workgroup owns a matched pair. The tail of the scene storage holds
-// one global estimate (with both background colours) and 32 horizontal and
-// vertical profiles per pair.
+// Each workgroup owns a matched pair. The tail of the scene storage holds one record per
+// pair: the centre and spread of each shape on both axes, and both background colours.
 // These records never count as primitives or enter the input mapper.
-export const PROFILE_ITEMS = 33;
+export const PROFILE_ITEMS = 1;
 
 export function prepareOrganic(scene) {
   let pairs = 0, active = false;
@@ -59,16 +58,15 @@ fn weight(tex: texture_2d<f32>, box: vec4f, pos: vec2f, bg: vec4f) -> f32 {
   return smoothstep(0.01, 0.25, dot(d, d));
 }
 
-// Centre and standard deviation of each endpoint, in box coordinates.
-// A zero spread flags an empty line and selects the global fallback.
-fn moments(first: u32, stride: u32, whole: bool) -> vec4f {
+// Centre and standard deviation of each endpoint along one axis, in box coordinates, from
+// the 32 line totals. A zero spread flags an empty shape: the shader then leaves the axis as is.
+fn moments() -> vec4f {
   var mass = vec2f(0.0);
   var sum = vec2f(0.0);
   var square = vec2f(0.0);
   for (var j = 0u; j < 32u; j++) {
     let x = (f32(j) + 0.5) / 32.0;
-    var w = weights[first + stride * j];
-    if (whole) { w = totals[j]; }
+    let w = totals[j];
     mass += w;
     sum += w * x;
     square += w * x * x;
@@ -103,10 +101,7 @@ fn profiles(@builtin(workgroup_id) id: vec3u, @builtin(local_invocation_index) l
   totals[line] = row;
   workgroupBarrier();
   let base = n + id.x * ${PROFILE_ITEMS}u;
-  let x = moments(line * 32u, 1u, false);
-  let y = moments(line, 32u, false);
-  items[base + 1u + line] = Item(x, y, vec4f(0.0), vec4f(0.0));
-  let globalY = moments(0u, 1u, true);
+  let globalY = moments();
   var col = vec2f(0.0);
   for (var j = 0u; j < 32u; j++) { col += weights[j * 32u + line]; }
   workgroupBarrier();
@@ -115,7 +110,7 @@ fn profiles(@builtin(workgroup_id) id: vec3u, @builtin(local_invocation_index) l
   if (line == 0u) {
     // The background estimates travel with the profiles: the fragment shader needs them
     // to tell each shape from its box.
-    items[base] = Item(moments(0u, 1u, true), globalY, bgA, bgB);
+    items[base] = Item(moments(), globalY, bgA, bgB);
   }
 }
 `;
