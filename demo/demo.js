@@ -232,7 +232,7 @@ tagInput.addEventListener('keydown', (event) => {
   li.textContent = text;
   // The letters you typed leave the field and become the chip. The flight starts from
   // the picture already on the GPU, before the field empties and the list grows.
-  transfer(tagInput, li, { duration: 950, fit: 'height' });
+  transfer(tagInput, li, { duration: 950 });
   tags.append(li);
   tagInput.value = '';
 });

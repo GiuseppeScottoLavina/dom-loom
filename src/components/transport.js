@@ -32,7 +32,7 @@ class Transfers {
   // The source is measured now, against the picture already on the GPU: call this
   // before the DOM changes. The destination may arrive with that change (a new chip);
   // it only has to be there by the next frame.
-  start(from, to, { duration, signal, fit } = {}) {
+  start(from, to, { duration, signal } = {}) {
     const s = this.stage;
     if (signal?.aborted || !s.gpu || s.reduced || document.hidden || !to || from === to || !this.shown(from)) {
       return Promise.resolve(false);
@@ -48,7 +48,7 @@ class Transfers {
         this.finish(false);
         this.stage.wake();
       };
-      this.flight = { from, to, a, start: null, progress: 0, ms, bend, resolve, signal, cancel, width: fit === 'height' ? a[2] / a[3] : 0 };
+      this.flight = { from, to, a, start: null, progress: 0, ms, bend, resolve, signal, cancel };
       // A destination that is assembling (a new chip) waits for the first landings.
       this.stage._holdArrival(to, true);
       signal?.addEventListener('abort', cancel, { once: true });
@@ -92,9 +92,6 @@ class Transfers {
     if (!f) return;
     const b = this.stage.rectOf(f.to);
     if (Math.min(b[2], b[3]) <= 0) return this.finish(false);
-    // fit: 'height' keeps the source's proportions from the destination's start edge,
-    // so a line of text lands as text instead of being squeezed into the box.
-    if (f.width) b[2] = b[3] * f.width;
     this.pass.update(b, f.progress, f.bend);
   }
 

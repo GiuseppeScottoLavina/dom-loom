@@ -63,16 +63,17 @@ import { transfer } from 'dom-loom/transport';
 
 // Start the flight before changing the DOM. The source is measured against
 // the picture already on the GPU. The destination may arrive with the change.
-transfer(input, chip, { duration: 950, fit: 'height' });
+transfer(input, chip, { duration: 950 });
 list.append(chip);
 input.value = '';
 ```
 
+- **Departure.** Until its particle takes off, each 2 px cell of the source is drawn from a full-resolution copy of the crop. The text stays sharp and dissolves grain by grain, nearest side first. Particles a cell apart standing in for it would show the letters striped.
 - **Background rejection.** Each particle compares its colour with the mean of the four corner samples. Only glyphs, icons and edges take off. A plain background stays behind.
 - **Look.** Particles are premultiplied. Their cores cover the picture and their halos only add light. Short streaks follow the velocity. The side nearest the destination departs first.
 - **Short hops still rise.** Each path is a quadratic Bézier. Its control point bows sideways, and up to 54 px upward on short distances.
-- **Arrival.** A destination that is assembling, such as a new `[removable]` chip, stays hidden until 60% of the flight. The first particles land at 62%. A landing flash fades while the chip assembles.
-- **`fit: 'height'`** scales the source uniformly to the destination's height from its start edge. Without it, a line of text from a wide field would be squeezed into the chip.
+- **Arrival.** Each particle lands at a random point inside the destination's box, so the swarm settles over it as a spray. Landing in the source's layout would spell the source's text over the destination's own: a field's "Thermite" over a chip's "THERMITE". A destination that is assembling, such as a new `[removable]` chip, stays hidden until 60% of the flight. The first particles land at 62%. A landing flash fades while the chip assembles.
+- **No stall on the first flight.** A stage with transfers compiles the three pipelines in the background as soon as it has a GPU device. Compiling them at the first flight froze its first 350 ms.
 - **Sampling.** One particle per 2 CSS px, from 4 to 128 per axis, so at most 16,384 instances in one draw. No CPU readback.
 
 The promise resolves to `true` on completion. It resolves to `false` in these cases:
