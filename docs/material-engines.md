@@ -47,7 +47,7 @@ The first integration put nine effects into four demo panels and three standalon
 | `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
 | `magnetic` | A fisheye that bulged the whole row and bent the picture above it | Reworked, in the demo |
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
-| `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat` reworked, in the demo. The rest to rework |
+| `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat` and `emissive` reworked, in the demo. The rest to rework |
 | `glass` | Hardly visible at demo scale | Reworked, in the demo |
 | `portal` | Hardly visible at demo scale | To rework |
 | `physics`, `history` | Shown only alongside other effects | To review |
@@ -184,6 +184,17 @@ The heat is a field of 43 temperatures along the element, simulated on the CPU a
 
 At rest the field is gone and nothing draws. With reduced motion, or without WebGPU, `scorch` returns false and nothing heats. Run `node test/effects-heat.browser.mjs` for both paths.
 
+## Emissive
+
+In the demo, Comms: Ping squad is a lamp. A press lights it, and its light falls on the panel around it, raking: the edges of labels and frames that face the button catch the light, the edges turned away fall into shadow, so the Intercept card and the buttons next to it stand out in relief. The light falls off with the square of the distance: past four times its reach (110 px) it is all but out, and the rings at the top of the panel do not change.
+
+```html
+<button type="button" emissive>Ping squad</button>
+<button type="button" emissive="#ff8a3d">…</button>
+```
+
+A click lights the element (any click: pointer, keyboard, `click()`). The lamp flares in 60 ms and dies down in about 1.5 s. Pressed again while it still shines, it flares again from where it is: it never drops, and there is one lamp per element. The light reaches the GPU as one `material` item (mode 0); the shader reads the relief from the brightness of the picture around each pixel and the direction to the element. At rest nothing draws. With reduced motion, without WebGPU, or on a disabled element, nothing lights. Run `node test/effects-emissive.browser.mjs` for both paths.
+
 ## Experimental modules not in the demo
 
 The notes below describe the modules as the first integration left them.
@@ -212,7 +223,7 @@ Import `dom-loom/material`. Up to six press effects share one stage. Long presse
 
 | Markup | Preview |
 | --- | --- |
-| `<button emissive="#43ffdf">` | An RGB light spills onto neighbouring pixels, modulated by image relief. |
+| [`<button emissive="#43ffdf">`](#emissive) | A click lights the element like a lamp: its light rakes across the panel around it, edges facing it lit, edges turned away in shadow. |
 | `<button heat>` | Heat spreads with hold time, glows and bends the source. The mapper follows the shimmer. For heat from code, see [Heat](#heat). |
 | `<button ink="#1642ae">` | A fibrous pigment front spreads inside the surface. Use light backgrounds. |
 | `<div hologram><button depth="1">…</button><button depth="-1">…</button></div>` | Pointer movement or touch drives opposite parallax and a spectral tint. Depth ranges from −1 to 1. |

@@ -4,6 +4,12 @@ import { Spring, clamp01 } from '../core/spring.js';
 import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../primitives/material.js';
 
 const selector = '[emissive], [heat], [ink]';
+const pressed = '[heat], [ink]';
+// A ping's light: how far from the element it falls to a quarter, in CSS pixels; how long it
+// takes to flare and how fast it dies, in seconds.
+const PING_REACH = 110;
+const PING_RISE = .06;
+const PING_FADE = .32;
 function colour(raw, fallback) {
   if (!/^#[a-f0-9]{6}$/i.test(raw)) return fallback;
   return [1, 3, 5].map(i => parseInt(raw.slice(i, i + 2), 16) / 255);
@@ -25,6 +31,7 @@ class Materials {
     this.card = null;
     this.clock = 0;
     this.fields = new Map(); // element -> its heat field (see scorch)
+    this.pings = []; // { el, rgb, level, rising }: one lamp per element
     const point = e => {
       if (stage.reduced || !stage.gpu || !e.isPrimary) return;
       const el = e.target.closest?.('[hologram]');
@@ -42,12 +49,15 @@ class Materials {
     stage.listen('pointerdown', e => {
       point(e);
       if (!stage.gpu || stage.reduced || e.button !== 0) return;
-      const el = e.target.closest?.(selector);
+      const el = e.target.closest?.(pressed);
       if (el && stage.source.contains(el)) this.add(el, stage.pointOf(e), e.pointerId);
     });
     stage.listen('click', e => {
-      if (e.detail !== 0 || !stage.gpu || stage.reduced) return;
-      const el = e.target.closest?.(selector);
+      if (!stage.gpu || stage.reduced) return;
+      const lamp = e.target.closest?.('[emissive]');
+      if (lamp && stage.source.contains(lamp) && !lamp.disabled) return this.ping(lamp);
+      if (e.detail !== 0) return;
+      const el = e.target.closest?.(pressed);
       if (!el || !stage.source.contains(el)) return;
       const [x, y, w, h] = stage.rectOf(el);
       this.add(el, [x + w / 2, y + h / 2], null);
@@ -68,11 +78,20 @@ class Materials {
 
   add(el, [x, y], id) {
     const [left, top] = this.stage.rectOf(el);
-    const mode = el.hasAttribute('ink') ? 2 : el.hasAttribute('heat') ? 1 : 0;
-    const rgb = mode === 2 ? colour(el.getAttribute('ink'), [.12, .23, .6]) :
-      colour(el.getAttribute('emissive'), [.1, .95, .82]);
+    const mode = el.hasAttribute('ink') ? 2 : 1;
+    const rgb = mode === 2 ? colour(el.getAttribute('ink'), [.12, .23, .6]) : [1, .5, .2];
     if (this.spots.length === 6) this.spots.shift();
     this.spots.push({ el, x: x - left, y: y - top, mode, rgb, id, age: 0, power: .55 });
+    this.stage.wake();
+  }
+
+  /** An [emissive] element sends out its light: a front that crosses the whole stage. */
+  ping(el) {
+    // Pressed again while it still shines, the lamp flares again from where it is: it never drops.
+    let lamp = this.pings.find(g => g.el === el);
+    if (!lamp) this.pings.push(lamp = { el, rgb: null, level: 0, rising: true });
+    lamp.rgb = colour(el.getAttribute('emissive'), [.1, .95, .82]);
+    lamp.rising = true;
     this.stage.wake();
   }
 
@@ -146,6 +165,7 @@ class Materials {
       this.x.snap(0);
       this.y.snap(0);
       this.spots.length = 0;
+      this.pings.length = 0;
       this.fields.clear();
       return false;
     }
@@ -154,6 +174,13 @@ class Materials {
     const moving = this.x.step(dt) | this.y.step(dt);
     if (!moving && !this.x.target && !this.y.target) this.card = null;
     let active = this.stepHeat(dt) || Boolean(moving);
+    // A lamp flares in PING_RISE, then dies down; it goes once its light is under 1 %.
+    for (const g of this.pings) {
+      if (g.rising) g.rising = (g.level = Math.min(1, g.level + dt / PING_RISE)) < 1;
+      else g.level *= Math.exp(-dt / PING_FADE);
+    }
+    this.pings = this.pings.filter(g => (g.rising || g.level > .01) && this.stage.source.contains(g.el));
+    if (this.pings.length) active = true;
     for (let i = this.spots.length - 1; i >= 0; i--) {
       const s = this.spots[i];
       s.age = Math.min(1, s.age + dt);
@@ -166,13 +193,20 @@ class Materials {
 
   emit(scene) {
     const stage = this.stage;
+    for (const g of this.pings) {
+      if (!stage.visible(g.el)) continue;
+      const [x, y, w, h] = stage.rectOf(g.el);
+      // Eased, so the flare starts and ends soft. Past four times PING_REACH it is all but out.
+      const power = g.level * g.level * (3 - 2 * g.level);
+      const pad = PING_REACH * 4;
+      scene.push(MATERIAL, [x - pad, y - pad, w + 2 * pad, h + 2 * pad], [x + w / 2, y + h / 2, PING_REACH, power], [...g.rgb, w / 2], 0, h / 2, power);
+    }
     for (const s of this.spots) {
       if (!stage.visible(s.el)) continue;
       const r = stage.rectOf(s.el);
       const x = r[0] + s.x, y = r[1] + s.y;
-      const radius = s.mode === 0 ? 190 : 16 + Math.sqrt(s.age) * 115;
-      const area = s.mode === 0 ? [x - radius, y - radius, radius * 2, radius * 2] : r;
-      scene.push(MATERIAL, area, [x, y, radius, s.power], s.rgb, s.mode, s.mode === 1 ? this.clock : s.age * 12);
+      const radius = 16 + Math.sqrt(s.age) * 115;
+      scene.push(MATERIAL, r, [x, y, radius, s.power], s.rgb, s.mode, s.mode === 1 ? this.clock : s.age * 12);
     }
     for (const [el, { T }] of this.fields) {
       if (!stage.visible(el)) continue;

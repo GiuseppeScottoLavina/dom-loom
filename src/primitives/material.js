@@ -1,9 +1,13 @@
 import { definePrimitive } from '../core/primitives.js';
 import { edge } from '../core/math.js';
 
-// h.y selects light (0), heat (1), ink (2), a diffraction layer (3) or a heat field along a
-// bar (4). h.z: heat's clock, in seconds. p carries the point, radius and intensity. q carries
-// RGB or parallax.
+// h.y selects a ping of light (0), heat (1), ink (2), a diffraction layer (3) or a heat field
+// along a bar (4). h.z: heat's clock, in seconds. p carries the point, radius and intensity. q
+// carries RGB or parallax.
+//
+// A ping (0) carries the element's centre, the distance at which its light falls to a quarter and
+// how bright it is in p; its RGB and half width in q; its half height in h.z and how much the
+// element itself shines in h.w.
 //
 // A heat field (4) comes as HEAT_ITEMS items over the same area: the bar, widened by HEAT_SIDE
 // on each side, HEAT_TOP above and HEAT_BOTTOM below. Item k carries the temperatures at
@@ -159,16 +163,37 @@ fn heatHazeAt(p: vec2f, it: Item) -> f32 {
         }
         continue;
       }
+      if (it.h.y == 0.0) {
+        // A ping: the element flares like a lamp set on the panel, and its light rakes across
+        // what is shown around it. Edges that face it catch the light, edges turned away fall
+        // into shadow, so labels and frames stand out in relief; it all fades with the distance.
+        let c = it.p.xy;
+        let half = vec2f(it.q.w, it.h.z);
+        let round = min(half.y, 10.0);
+        let qd = abs(p - c) - half + round;
+        let out = length(max(qd, vec2f(0.0))) - round;
+        let gap = max(out, 0.0);
+        let away = p - (c + clamp(p - c, -half, half));
+        let dir = away / max(length(away), 0.001);
+        let e = 1.5;
+        let gx = luma(sampleSrc(p + vec2f(e, 0.0))) - luma(sampleSrc(p - vec2f(e, 0.0)));
+        let gy = luma(sampleSrc(p + vec2f(0.0, e))) - luma(sampleSrc(p - vec2f(0.0, e)));
+        // Brightness that rises away from the lamp: an edge that faces it.
+        let facing = dot(vec2f(gx, gy), dir);
+        let reach = gap / it.p.z;
+        let fall = 1.0 / ((1.0 + reach * reach) * (1.0 + reach * reach));
+        let power = it.p.w * fall;
+        let lit = luma(base);
+        light += it.q.rgb * power * (0.04 + 0.55 * lit + 5.5 * max(facing, 0.0));
+        base *= 1.0 - clamp(power * 3.0 * max(-facing, 0.0), 0.0, 0.8);
+        // The lamp itself: its face lights up and a halo hugs it.
+        light += it.q.rgb * it.h.w * (exp(-gap / 12.0) * 0.75 + select(0.0, 0.3 + 0.8 * lit, out < 0.0));
+        continue;
+      }
       let v = (p - it.p.xy) / it.p.z;
       let power = it.p.w * edgeF(p, it.r, 5.0);
       let dist = dot(v, v);
-      if (it.h.y == 0.0) {
-        // Surface relief modulates the light that reaches nearby labels.
-        let dx = luma(sampleSrc(p + vec2f(1.0, 0.0))) - luma(sampleSrc(p - vec2f(1.0, 0.0)));
-        let dy = luma(sampleSrc(p + vec2f(0.0, 1.0))) - luma(sampleSrc(p - vec2f(0.0, 1.0)));
-        let incidence = clamp(0.42 - dot(v, vec2f(dx, dy)), 0.1, 1.0);
-        light += it.q.rgb * power * incidence * exp(-dist * 2.7);
-      } else if (it.h.y == 1.0) {
+      if (it.h.y == 1.0) {
         // The hot spot, flattened along what burns: white at its hottest, then yellow, orange
         // and a dull red as it cools. Soot darkens what it touched and goes with the heat.
         let T = power;
