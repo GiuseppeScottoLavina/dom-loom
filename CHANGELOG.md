@@ -4,7 +4,13 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## 0.7.7 - 2026-12-22
 
+### Changed
+
+- `stage.discard()` also takes a list of elements: they crumble together, and what follows them moves once.
+
 ### Fixed
+
+- Many toasts timing out one after another no longer make the stage flicker. Each started a removal that cut the last one short, and the stage alternated between a frame of the old picture and a live one: the lights of the whole stage (rings, buttons, frames) went out and came back, and the toasts' countdown bars jumped. Toasts whose time runs out while others are leaving now wait for them and leave together. While a transition without a cut waits for the new picture, what does not fly keeps its lights, and an element with a flight keeps them where its flight shows it.
 
 - During a transition's cut, the lights of the new layout (meter and progress bars, and the other primitives drawn over the picture) wait for the blade like the rest of the new page. Before, they appeared at once over the old page. In the demo, Redeploy showed the Hull and Shield bars over the Aborted title before the blade reached them. The cut now records how much of each pixel is still the old page, and the lights are drawn only where the new page shows.
 - The boot sweep no longer hides a stage's content. Until a stage starts, its content is plain HTML on the page. The sweep used to blank that content and reveal it again under the line of light, so a panel could appear, vanish and come back. The line now passes over the content, which stays visible, as after a page transition.

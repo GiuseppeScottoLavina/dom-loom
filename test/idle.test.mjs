@@ -110,7 +110,35 @@ test('toast sleeps while hover or focus persists and removes once after the rema
   assert.equal(behavior.step(1200, 0.1), false);
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(removed, 1);
-  assert.deepEqual(stage.discarded, [toast]);
+  assert.deepEqual(stage.discarded, [[toast]]);
+});
+
+test('toasts whose time is up while one leaves wait for it, then leave together', async () => {
+  const { stage, region, toast, behavior } = toastFixture();
+  const later = element(region);
+  const last = element(region);
+  for (const t of [later, last]) {
+    t.dataset.timeout = '200ms';
+    t.closest = () => t;
+    region.children.push(t);
+  }
+  let finish;
+  stage.discard = (node) => {
+    stage.discarded.push(node);
+    return new Promise((resolve) => (finish = resolve));
+  };
+  behavior.sync();
+  behavior.step(100, 0.1);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(stage.discarded, [[toast]]);
+  // Both run out while the first is still leaving: nothing new starts until it is gone.
+  behavior.step(200, 0.1);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(stage.discarded, [[toast]]);
+  finish();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(stage.discarded, [[toast], [later, last]]);
 });
 
 test('a framework can remove or move a toast before its deferred expiration', async () => {

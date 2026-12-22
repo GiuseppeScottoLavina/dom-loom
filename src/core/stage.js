@@ -630,10 +630,13 @@ export class LoomStage extends ElementBase {
 
   /** Has the skin draw one state of a control into the scene (behaviours call this). */
   draw(name, scene, state) {
-    // While a transition waits for the new picture, the old one is shown: lights of
-    // elements that are about to fly would sit at their new places over it.
+    // While a transition waits for the new picture, the old one is shown. An element with a
+    // flight is drawn where its flight shows it (rectOf): where it was. One that moves without
+    // a flight would sit at its new place over the old picture: its lights wait.
     const t = this.#transition;
-    if (t?.ghosted && t.pending && t.movers && state.el && t.movers.some((m) => m === state.el || m.contains(state.el))) return;
+    const moves = (m) => m === state.el || m.contains(state.el);
+    if (t?.ghosted && t.pending && t.movers && state.el && t.movers.some(moves)
+      && !this.#flights.some((f) => moves(f.el))) return;
     this.skin?.draw[name]?.(scene, state, this.#ctx);
   }
 
@@ -778,22 +781,28 @@ export class LoomStage extends ElementBase {
    * owns the element passes its own `update` (which removes it from its state). On a
    * page stage the page stays where it is scrolled.
    * `exit` names another way out ('shatter': it breaks into shards).
+   * Several elements (a list) go in one motion: they crumble together, and the rest moves once.
    */
-  async discard(el, update = () => el.remove(), { exit = null } = {}) {
-    if (!el?.isConnected) return;
+  async discard(target, update, { exit = null } = {}) {
+    const els = [target].flat().filter((el) => el?.isConnected);
+    if (!els.length) return;
+    update ??= () => els.forEach((el) => el.remove());
     // A page stage at rest has no compositor: the transition starts it, for the visible part.
     const page = this.page && !this.#paging;
-    if ((!page && !this.#canPresent()) || !this.visible(el)) {
+    if ((!page && !this.#canPresent()) || !els.some((el) => this.visible(el))) {
       await this.#withoutVisual(update);
       return;
     }
-    // What can move: its siblings, and what follows each of its ancestors.
-    const movers = [...el.parentElement.children].filter((c) => c !== el).concat(this.#after(el.parentElement));
-    const release = holdToasts(el.parentElement);
+    // What can move: their siblings, and what follows each of their ancestors.
+    const parents = [...new Set(els.map((el) => el.parentElement))];
+    const movers = [...new Set(parents.flatMap((parent) => [...parent.children].concat(this.#after(parent))))]
+      .filter((c) => !els.includes(c));
+    const releases = parents.map(holdToasts);
     try {
-      await this.transition(update, { morph: movers.slice(0, MAX_MOVERS - 1).concat(el), cut: false, sound: 'remove', exit, stay: page });
+      const room = Math.max(MAX_MOVERS - els.length, 0);
+      await this.transition(update, { morph: movers.slice(0, room).concat(els), cut: false, sound: 'remove', exit, stay: page });
     } finally {
-      release();
+      releases.forEach((release) => release());
     }
   }
 
@@ -1480,7 +1489,8 @@ export class LoomStage extends ElementBase {
 
     const t = this.#transition;
     if (t?.ghosted) {
-      u[U.wipeActive] = 1;
+      // 2: a transition without a cut, where what does not fly stays put and keeps its lights.
+      u[U.wipeActive] = t.cut ? 1 : 2;
       u[U.wipeBand] = t.band;
       u[U.wipeSlant] = t.slant;
       // Pending visuals hold a still picture. Source paints and the callback

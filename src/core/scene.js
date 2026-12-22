@@ -22,9 +22,9 @@ export const INVERT = 4; // reverses the picture (the colour is unused): ink tur
 export const U = {
   viewport: 0, // backing w, h, css w, h
   count: 4, time: 5, dpr: 6,
-  wipeActive: 8, wipeFront: 9, wipeBand: 10, wipeSlant: 11,
+  wipeActive: 8, wipeFront: 9, wipeBand: 10, wipeSlant: 11, // wipeActive: 1 with a cut, 2 without
   bg: 12, // rgb
-  ghostCss: 16, // w, h, ready
+  ghostCss: 16, // w, h, ready, lit (1: drawn as shown, with its lights; 0: the bare page)
   hot: 20, // rgb
   bootActive: 24, bootLine: 25,
   holo: 28, // rgb
