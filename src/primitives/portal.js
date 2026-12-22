@@ -2,7 +2,7 @@ import { definePrimitive } from '../core/primitives.js';
 import { inside } from '../core/math.js';
 
 // A single hop into a live rect in the same source. Sample the live picture
-// directly, never recurse through the other portals on the page.
+// directly, never recurse through the other portals on the page. h.y = 1: a zoomed portal.
 export const PORTAL = definePrimitive({
   kind: 43, name: 'portal',
   picture: {
@@ -15,7 +15,12 @@ fn portalPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     let uv = (p - it.r.xy) / it.r.zw;
     let q = it.p.xy + it.p.zw * uv;
     *light += u.holo.rgb * (1.0 - edgeF(p, it.r, 3.0)) * 0.6;
-    return vec4f(livePicture(q), 1.0);
+    // A zoomed portal shows what happens to the target (a press, larger), not a loupe over it:
+    // magnified once more, that is a blur.
+    plainView = it.h.y > 0.5;
+    let c = livePicture(q);
+    plainView = false;
+    return vec4f(c, 1.0);
   }
   return vec4f(0.0, 0.0, 0.0, -1.0);
 }`,

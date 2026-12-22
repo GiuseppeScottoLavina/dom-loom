@@ -88,7 +88,7 @@ fn loupeSrc(q: vec2f) -> vec3f {
     whole: true,
     wgsl: /* wgsl */ `
       let gd = p - it.p.xy;
-      if (length(gd) < it.p.z) {
+      if (!plainView && length(gd) < it.p.z) {
         o += it.q.xy + loupeMap(gd, it.p.z, it.p.w, it.h.y) - gd;
       }`,
     js(x, y, d, b, out) {

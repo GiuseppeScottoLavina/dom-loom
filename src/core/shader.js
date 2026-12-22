@@ -105,6 +105,10 @@ var<private> shownAlpha: f32 = 0.0;
 // During a transition, how much of the pixel is the old page (0..1). The lights are drawn
 // for the new layout: where the old page still shows, they wait for the cut like the rest.
 var<private> oldShare: f32 = 0.0;
+// True while a view of the page drawn elsewhere (a zoomed portal) samples it: what happens to
+// the page shows there (a press, a ripple), but not the lenses over it, which are the
+// pointer's own and would magnify twice.
+var<private> plainView: bool = false;
 // source.z: where its top is drawn. Not 0 only for a page's toasts that lost one: they stand on
 // the bottom of the viewport, so the older, taller picture stays at the bottom.
 fn sampleSrc(at: vec2f) -> vec3f {

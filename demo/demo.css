@@ -264,6 +264,11 @@ body {
 .recon-map .mark[aria-pressed=true]::before { background: var(--holo); box-shadow: 0 0 0 3px #7ff0ff40; }
 .recon-map .mark:focus-visible { outline: 2px solid var(--holo); outline-offset: 2px; }
 .brief { min-height: 3.1em; margin: 0; max-width: 38em; color: var(--dim); }
+/* The inset: a live, larger view of the plan around the chosen mark (a portal). Drawn by the GPU;
+   as plain HTML it would be an empty box, so it shows only on a stage the GPU draws. */
+.brief-row { display: flex; gap: 14px; align-items: flex-start; }
+.recon-inset { display: none; flex: 0 0 168px; height: 100px; border: 1px solid var(--line); background: #0d1230; }
+loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
 .brief strong { color: var(--ink); font-weight: 600; }
 
 /* ------------------------------------------------------ the requisition panel */

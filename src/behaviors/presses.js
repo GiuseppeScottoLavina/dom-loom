@@ -17,7 +17,7 @@ export class Presses {
       if (e.button !== 0) return;
       const el = pressable(e.target, root);
       if (!el) return;
-      this.start(el, stage.pointOf(e), performance.now(), e.pointerId);
+      this.start(el, stage.pointOn(e, el), performance.now(), e.pointerId);
     });
     const release = (e) => this.release(performance.now(), e.pointerId);
     // A press can end anywhere, also outside the stage.

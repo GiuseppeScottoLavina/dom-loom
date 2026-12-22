@@ -36,6 +36,7 @@ function fixture() {
     discard(node) { this.discarded.push(node); },
     rectOf() { return [0, 0, 100, 40]; },
     pointOf(event) { return [event.clientX ?? 0, 0]; },
+    pointOn(event) { return this.pointOf(event); },
     listen(type, fn) { local.set(type, fn); },
     listenGlobal(type, fn) { global.set(type, fn); },
   };

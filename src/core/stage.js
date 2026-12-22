@@ -617,6 +617,24 @@ export class LoomStage extends ElementBase {
     return [event.clientX - box.left, event.clientY - box.top];
   }
 
+  /** Whether a point (the canvas's CSS pixels) is over where an element is drawn. */
+  shows(el, [x, y]) {
+    const [left, top, w, h] = this.rectOf(el);
+    return x >= left && y >= top && x < left + w && y < top + h;
+  }
+
+  /**
+   * A pointer event's point on the element it reached, in the canvas's CSS pixels. An event
+   * can reach an element away from where the element is drawn: a portal shows it elsewhere,
+   * a loupe larger. Then the point is where it lands on the element, not where the user sees it.
+   */
+  pointOn(event, el) {
+    const point = this.pointOf(event);
+    if (!el || this.shows(el, point)) return point;
+    const at = this.mapPoint({ x: point[0], y: point[1] });
+    return at ? [at.x, at.y] : point;
+  }
+
   /** Where a visible point of the stage is in the live content; null over no element. */
   mapPoint(point) {
     if (!this.#host) return { ...point };

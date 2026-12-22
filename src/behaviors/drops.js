@@ -32,7 +32,7 @@ export class Drops {
       if (s.pull.target !== 1) stage.play('pull');
       s.pull.set(1);
       if (stage.reduced) s.pull.snap();
-      s.point = stage.pointOf(e);
+      s.point = stage.pointOn(e, zone);
       zone.toggleAttribute('data-over', true);
       stage.wake();
     });
@@ -57,7 +57,7 @@ export class Drops {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       const s = state(zone);
-      s.point = stage.pointOf(e);
+      s.point = stage.pointOn(e, zone);
       s.droppedAt = performance.now();
       s.files = input.files.length;
       s.pull.set(0);

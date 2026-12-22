@@ -48,7 +48,7 @@ class Materials {
     stage.listen('pointerdown', e => {
       if (!stage.gpu || stage.reduced || e.button !== 0) return;
       const el = e.target.closest?.(pressed);
-      if (el && stage.source.contains(el)) this.add(el, stage.pointOf(e), e.pointerId);
+      if (el && stage.source.contains(el)) this.add(el, stage.pointOn(e, el), e.pointerId);
     });
     stage.listen('click', e => {
       if (!stage.gpu || stage.reduced) return;

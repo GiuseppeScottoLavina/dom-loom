@@ -23,7 +23,8 @@ export class Tilts {
       this.client = { clientX: e.clientX, clientY: e.clientY };
       this.pointer = stage.pointOf(e);
       const card = e.target.closest?.('[tilt]');
-      this.hover(card && stage.source.contains(card) ? card : null);
+      // Through a portal the card is shown elsewhere: it turns only toward a pointer over it.
+      this.hover(card && stage.source.contains(card) && stage.shows(card, this.pointer) ? card : null);
     });
     stage.listen('pointerleave', () => {
       this.client = this.pointer = null;

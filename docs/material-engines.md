@@ -49,8 +49,8 @@ The first integration put nine effects into four demo panels and three standalon
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
 | `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat`, `emissive` and `hologram` reworked, in the demo. `ink` set aside (a stain on a dark skin) |
 | `glass` | Hardly visible at demo scale | Reworked, in the demo |
-| `portal` | Hardly visible at demo scale | To rework |
-| `physics`, `history` | Shown only alongside other effects | To review |
+| `portal` | Hardly visible at demo scale | Reworked, in the demo |
+| `physics`, `history` | Shown only alongside other effects | Left out of the demo |
 
 The modules stay in `src/` as experimental imports. The default entry leaves them out. Each returns to the demo on its own, at a moment in the console that calls for it.
 
@@ -205,6 +205,21 @@ In the demo, Ops → Intel: opening the tab projects the roof plan. Once the tab
 
 A `[hologram]` element is projected each time it comes into view in a stage that is already running (a tab, a panel shown): the projection waits for the transition that shows it. The planes come from the picture itself, by colour over the element's background. Lines whose red is weaker than their green and blue, with green about as strong as blue, are structures. White, grey and red are labels. The grid, bluer than it is green, stays on the floor. Where a line or a label was, the floor under it (the darkest of the picture 3 and 7 px around) shows. The planes add as light, so once landed nothing is left of the effect. Input stays with the page: during the 1.3 s the marks show above where they take clicks. With reduced motion, or without WebGPU, nothing is projected. Run `node test/effects-hologram.browser.mjs` for both paths.
 
+## Portal
+
+In the demo, Ops → Intel: next to the brief, an inset shows the roof plan around the chosen mark, 2.4 times larger, live. Choose another mark and the inset's window pans to it on a critically damped spring, about 0.4 s, and rests centred on it. A click in the inset reaches the mark it shows, and the press is drawn on the mark itself, so the inset shows it larger.
+
+```html
+<div class="recon-map" id="recon-plan">…the plan and its marks…</div>
+<div class="recon-inset" portal="recon-plan" portal-zoom="2.4" portal-focus="[aria-pressed=true]" aria-hidden="true"></div>
+```
+
+Import `dom-loom/portal`. `portal="id"` names the target, an element of the same stage. `portal-zoom` shows a part of it that much larger: a window the portal's size divided by the zoom, kept inside the target. `portal-focus` is a selector inside the target: the window centres on the element it matches (without one, or with no match, on the target's centre) and pans when the match changes. With reduced motion the window jumps. A zoomed portal shows what happens to its target (a press, a ripple) but not a loupe over it, which belongs to the pointer and would be magnified twice.
+
+The pointer goes through the portal to the target. Effects that follow the pointer as it hovers (a loupe, a `lit` light, a tilted card) open only over the element itself, not through the portal. Effects of a press (the press, `heat`, `ink`, a `physics` kick, a file dropped on a zone) start where the press lands on the element: `stage.pointOn(event, el)` gives that point to behaviours, and `stage.shows(el, point)` tells whether a point is over where an element is drawn. On the polyfill only the click goes through the portal: a press there is not drawn.
+
+Keep the target visible and keyboard accessible, and the portal empty and `aria-hidden`: it is a view, not a second control. Without WebGPU the portal draws nothing, so the demo hides it (`loom-stage[data-renderer=webgpu] .recon-inset`). Nested portals, cycles and other stages are excluded. Run `node test/effects-portal.browser.mjs` for both paths.
+
 ## Experimental modules not in the demo
 
 The notes below describe the modules as the first integration left them.
@@ -240,9 +255,7 @@ Import `dom-loom/material`. Up to six press effects share one stage. Long presse
 
 These models approximate propagation and pigment spread. They do not yet simulate light occlusion, fluid mixing of dyes, material phase changes or hidden geometry. Depth layers operate on visible, non-overlapping rectangles.
 
-### Live portal and checkpoints
-
-Import `dom-loom/portal` and place `<div portal="controls" aria-hidden="true"></div>` next to the original `<nav id="controls">` inside one stage. Size the preview with CSS. The window samples the live target and forwards pointer coordinates. Keep the original target visible and keyboard accessible. Leave the preview empty of interactive children. Nested portals, cycles and other stages are excluded. Without WebGPU the original controls remain the only actionable targets.
+### Checkpoints
 
 ```js
 import { createHistory } from 'dom-loom/history';

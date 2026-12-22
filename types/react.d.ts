@@ -55,6 +55,10 @@ interface DomLoomAttributes {
   glass?: string;
   'glass-thickness'?: string;
   portal?: string;
+  /** How much larger a portal shows its target, around its focus ('2.5'). */
+  'portal-zoom'?: number | string;
+  /** A selector inside the target: the element a zoomed portal centres on. */
+  'portal-focus'?: string;
   transfer?: string;
   'transfer-duration'?: number | string;
   soft?: string;

@@ -75,12 +75,11 @@ export class Loupes {
   find(target, px, py) {
     const stage = this.stage;
     let el = target?.closest?.('[loupe]');
-    if (el && !stage.source.contains(el)) el = null;
-    if (!el && this.current?.isConnected) {
-      // The target can be a gap or the canvas: stay on the element while the pointer is over it.
-      const [x, y, w, h] = stage.rectOf(this.current);
-      if (px >= x && py >= y && px < x + w && py < y + h) el = this.current;
-    }
+    // The target can be shown elsewhere too: a portal passes the pointer on to what it shows.
+    // The glass is only for the element itself; the portal is a view of its own.
+    if (el && (!stage.source.contains(el) || !stage.shows(el, [px, py]))) el = null;
+    // The target can be a gap or the canvas: stay on the element while the pointer is over it.
+    if (!el && this.current?.isConnected && stage.shows(this.current, [px, py])) el = this.current;
     return el;
   }
 
@@ -137,9 +136,10 @@ export class Loupes {
   down(e) {
     if (e.pointerType !== 'touch' || !this.stage.gpu || e.isPrimary === false) return;
     this.cancelHold();
+    const at = this.stage.pointOf(e);
     const el = e.target?.closest?.('[loupe]');
-    if (!el || !this.stage.source.contains(el)) return;
-    const hold = { id: e.pointerId, el, client: [e.clientX, e.clientY], at: this.stage.pointOf(e), timer: 0 };
+    if (!el || !this.stage.source.contains(el) || !this.stage.shows(el, at)) return;
+    const hold = { id: e.pointerId, el, client: [e.clientX, e.clientY], at, timer: 0 };
     hold.timer = setTimeout(() => {
       if (this.hold !== hold) return;
       this.hold = null;

@@ -334,7 +334,7 @@ hull.value -= 18;</code></pre>
                 <span class="loom-caption">Relay roof · plan</span>
                 <span class="recon-scale">1:400 · rev C</span>
               </figcaption>
-              <div class="recon-map" loupe="3" loupe-size="190" hologram>
+              <div class="recon-map" id="recon-plan" loupe="3" loupe-size="190" hologram>
                 <svg viewBox="0 0 480 250" role="img" aria-label="Roof plan of the relay station: the dish, the east stair where the drones come up, the freight lift to level −2 and the south ramp out" fill="none" font-family="'JetBrains Mono Variable', monospace" font-size="6.5" letter-spacing="0.3">
                   <path stroke="#2b3766" stroke-width="0.5" d="M40 0V250M80 0V250M120 0V250M160 0V250M200 0V250M240 0V250M280 0V250M320 0V250M360 0V250M400 0V250M440 0V250M0 40H480M0 80H480M0 120H480M0 160H480M0 200H480"/>
                   <g fill="#8d99c7" font-size="5.5" text-anchor="middle">
@@ -409,7 +409,10 @@ hull.value -= 18;</code></pre>
                 <button type="button" class="mark" style="--x: 41.7%; --y: 87.2%" aria-pressed="false" data-brief="The way out: down the ramp to the street, 72 seconds on foot from the roof door.">South ramp</button>
               </div>
             </figure>
-            <p class="brief" id="recon-brief" aria-live="polite"><strong>East stair.</strong> <span>Drones come up here every 90 seconds. The last pass before the window is at 04:08.</span></p>
+            <div class="brief-row">
+              <div class="recon-inset" portal="recon-plan" portal-zoom="2.4" portal-focus="[aria-pressed=true]" aria-hidden="true"></div>
+              <p class="brief" id="recon-brief" aria-live="polite"><strong>East stair.</strong> <span>Drones come up here every 90 seconds. The last pass before the window is at 04:08.</span></p>
+            </div>
             <dl class="readout">
               <div><dt>Window</dt><dd>04:10–04:40</dd></div>
               <div><dt>Weather</dt><dd>Rain · W 9 km/h</dd></div>

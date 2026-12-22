@@ -48,11 +48,9 @@ export class Lits {
   find(target, px, py) {
     const stage = this.stage;
     let el = target?.closest?.('[lit]');
-    if (el && !stage.source.contains(el)) el = null;
-    if (!el && this.current?.isConnected) {
-      const [x, y, w, h] = stage.rectOf(this.current);
-      if (px >= x && py >= y && px < x + w && py < y + h) el = this.current;
-    }
+    // Through a portal the target is shown elsewhere: the light is only where it is drawn.
+    if (el && (!stage.source.contains(el) || !stage.shows(el, [px, py]))) el = null;
+    if (!el && this.current?.isConnected && stage.shows(this.current, [px, py])) el = this.current;
     return el;
   }
 

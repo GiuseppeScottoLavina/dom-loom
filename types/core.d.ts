@@ -97,6 +97,13 @@ export declare class LoomStage extends HTMLElement {
   visible(el: Element | null | undefined): boolean;
   /** A pointer event's point as the user sees it, in the canvas's CSS pixels. */
   pointOf(event: { clientX: number; clientY: number }): [x: number, y: number];
+  /**
+   * A pointer event's point on the element it reached: where the user sees it, or, when the
+   * event reached the element through a portal or a loupe, where it lands on the element.
+   */
+  pointOn(event: { clientX: number; clientY: number }, el: Element | null | undefined): [x: number, y: number];
+  /** Whether a point (CSS px) is over where an element is drawn. */
+  shows(el: Element, point: readonly [x: number, y: number]): boolean;
   /** Has the skin draw one state of a control into the scene. */
   draw(name: string, scene: SceneLike, state: Record<string, any>): void;
   /** Plays one of the skin's sounds (with the `sound` attribute, after a gesture). */

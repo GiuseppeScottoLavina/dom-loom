@@ -12,10 +12,13 @@ class Physics {
       if (!stage.gpu || stage.reduced || !e.isPrimary || e.button !== 0) return;
       const el = e.target.closest?.('[soft], [impulse]');
       if (!el || !stage.source.contains(el)) return;
-      const [x, y] = stage.pointOf(e);
+      // The kick lands where the press is on the element (through a portal, where that is drawn);
+      // a drag then follows the pointer as the user moves it.
+      const [x, y] = stage.pointOn(e, el);
       this.kick(x, y, 0, -350);
       if (el.hasAttribute('soft')) {
-        this.drag = { id: e.pointerId, x, y };
+        const [px, py] = stage.pointOf(e);
+        this.drag = { id: e.pointerId, x: px, y: py };
         // A button keeps its own activation target. Capture only the bare surface.
         if (el === e.target && e.isTrusted && !el.matches('button, input, a, select, textarea')) {
           try { el.setPointerCapture(e.pointerId); } catch { /* a forwarded event may have no native pointer */ }

@@ -12,6 +12,7 @@ import '../src/components/organic.js';
 import '../src/components/glass.js';
 import '../src/components/magnetic.js';
 import { scorch } from '../src/components/material.js';
+import '../src/components/portal.js';
 import { audio } from '../src/core/audio.js';
 
 const stage = document.querySelector('#loadout');
