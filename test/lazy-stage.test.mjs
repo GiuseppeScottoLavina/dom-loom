@@ -30,7 +30,7 @@ function fixture() {
       stages = new Set();
       records = [];
       constructor(callback, { rootMargin }) {
-        assert.equal(rootMargin, '240px');
+        assert.equal(rootMargin, '300% 240px');
         this.deliver = (...entries) => callback(entries);
         observer = this;
         observers++;
@@ -116,24 +116,44 @@ test('ready, focus or a press starts once even during scroll; abort removes ever
 
 test('three approaching stages start centre-first over separate intervals with one geometry pass', () => {
   const env = fixture();
-  const fringe = env.stage(850);
+  const below = env.stage(1250);
   const edge = env.stage(5);
   const centre = env.stage(330);
-  const stages = [fringe, edge, centre];
+  const stages = [below, edge, centre];
+  const started = [];
+  for (const stage of stages) scheduleLazyStage(stage, () => started.push([stage, env.now]), new AbortController().signal);
+  env.advance(200);
+  env.observer.deliver(...stages.map(target => ({ target, isIntersecting: true })));
+  assert.deepEqual(started, [[centre, 200]]);
+  env.advance(119);
+  assert.equal(started.length, 1);
+  env.advance(1);
+  assert.deepEqual(started, [[centre, 200], [edge, 320]]);
+  env.advance(120);
+  assert.deepEqual(started, [[centre, 200], [edge, 320], [below, 440]]);
+  assert.equal(env.reads, 3);
+  assert.equal(env.timers, 0);
+});
+
+test('while the page scrolls, stages out of sight start nearest first; those on screen wait for quiet', () => {
+  const env = fixture();
+  const far = env.stage(2600);
+  const near = env.stage(900);
+  const above = env.stage(-1500);
+  const onScreen = env.stage(330);
+  const stages = [far, near, above, onScreen];
   const started = [];
   for (const stage of stages) scheduleLazyStage(stage, () => started.push([stage, env.now]), new AbortController().signal);
   env.scroll();
   env.observer.deliver(...stages.map(target => ({ target, isIntersecting: true })));
-  assert.equal(env.reads, 0);
-  env.advance(120);
-  assert.deepEqual(started, [[centre, 120]]);
+  assert.deepEqual(started, [[near, 0]]);
+  // A flick: scroll events every 30 ms. Out of sight, one start per interval, nearest first.
+  for (let i = 0; i < 8; i++) { env.advance(30); env.scroll(); }
+  assert.deepEqual(started, [[near, 0], [above, 120], [far, 240]]);
   env.advance(119);
-  assert.equal(started.length, 1);
+  assert.equal(started.length, 3);
   env.advance(1);
-  assert.deepEqual(started, [[centre, 120], [edge, 240]]);
-  env.advance(120);
-  assert.deepEqual(started, [[centre, 120], [edge, 240], [fringe, 360]]);
-  assert.equal(env.reads, 3);
+  assert.deepEqual(started, [[near, 0], [above, 120], [far, 240], [onScreen, 360]]);
   assert.equal(env.timers, 0);
 });
 
@@ -147,9 +167,8 @@ test('scroll and exits between scheduled starts invalidate the previous ranking'
   env.advance(80);
   env.scroll();
   env.observer.records.push({ target: stages[1], isIntersecting: false });
+  // Out of sight, the stage below need not wait for the scroll to pause.
   env.advance(40);
-  assert.deepEqual(started, [stages[0]]);
-  env.advance(80);
   assert.deepEqual(started, [stages[0], stages[2]]);
   assert.equal(env.timers, 0);
 });

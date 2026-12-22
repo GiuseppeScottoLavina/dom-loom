@@ -559,8 +559,9 @@ async function run(path, browser, url) {
         const turn = await open(browser, url, { vendor });
         turn.on('pageerror', (e) => errors.push(e.message));
         await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
-        // Quiet for longer than the stage waits before it makes its copy.
-        await turn.waitForTimeout(1200);
+        // Its line of light crosses it as it comes into view (760 ms in Holo), then it is quiet
+        // for longer than the stage waits before it makes its copy.
+        await turn.waitForTimeout(2000);
         const r = await turn.evaluate(async () => {
           const view = document.querySelector('#view');
           const inner = document.querySelector('#inner');

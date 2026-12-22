@@ -24,23 +24,33 @@ function queueFor(doc) {
     }
   }
 
-  // The next one to start; none while those nearby wait for the page stage around them.
-  function nextStage() {
+  // Live rectangles, read together: IO rectangles can be from before the scroll.
+  function measure(stages) {
+    const w = win.innerWidth;
+    const h = win.innerHeight;
+    return stages.map(stage => {
+      const r = stage.getBoundingClientRect();
+      const visible = r.right > 0 && r.left < w && r.bottom > 0 && r.top < h;
+      const x = (r.left + r.right - w) / 2;
+      const y = (r.top + r.bottom - h) / 2;
+      return { stage, visible, distance: x * x + y * y };
+    });
+  }
+
+  // The next one to start, nearest first; none while those nearby wait for the page stage around
+  // them. While the page scrolls only stages out of sight start: one on screen would change from
+  // HTML to canvas under the eyes, so it waits for the scroll to pause.
+  function nextStage(quiet) {
     const ready = [...nearby].filter(stage => !stage._held);
+    if (!quiet) {
+      const hidden = measure(ready).filter(c => !c.visible).sort((a, b) => a.distance - b.distance);
+      return hidden[0]?.stage;
+    }
     if (ready.length < 2) return ready[0];
     ranked = ranked.filter(stage => ready.includes(stage));
     if (!ranked.length) {
-      // IO rectangles can be from before the scroll. Read the live rectangles
-      // together once after it settles, before any enhancement changes layout.
-      const w = win.innerWidth;
-      const h = win.innerHeight;
-      const candidates = ready.map(stage => {
-        const r = stage.getBoundingClientRect();
-        const visible = r.right > 0 && r.left < w && r.bottom > 0 && r.top < h;
-        const x = (r.left + r.right - w) / 2;
-        const y = (r.top + r.bottom - h) / 2;
-        return { stage, visible, distance: x * x + y * y };
-      });
+      // Once after the scroll settles, before any enhancement changes layout.
+      const candidates = measure(ready);
       candidates.sort((a, b) => Number(b.visible) - Number(a.visible) || a.distance - b.distance);
       ranked = candidates.map(c => c.stage);
     }
@@ -63,21 +73,28 @@ function queueFor(doc) {
       timer = null;
       return;
     }
-    const earliest = Math.max(lastScroll + QUIET_MS, lastStart + START_GAP_MS);
-    const remaining = earliest - win.performance.now();
-    if (remaining > 0) {
-      arm(remaining);
+    const now = win.performance.now();
+    if (now < lastStart + START_GAP_MS) {
+      arm(lastStart + START_GAP_MS - now);
       return;
     }
-    const stage = nextStage();
+    const quiet = now >= lastScroll + QUIET_MS;
+    const stage = nextStage(quiet);
     if (stage) starts.get(stage)();
+    else if (!quiet) {
+      arm(lastScroll + QUIET_MS - now);
+      return;
+    }
     if (nearby.size) arm(START_GAP_MS);
   }
 
   const observer = new win.IntersectionObserver(entries => {
     update(entries);
     flush();
-  }, { rootMargin: '240px' });
+  // Three screens ahead and behind, out of sight even while the page scrolls: a stage is ready
+  // before it is seen, so its line of light crosses it as it comes in, even after a flick.
+  // Across, 240 px.
+  }, { rootMargin: '300% 240px' });
   const onScroll = () => {
     lastScroll = win.performance.now();
     ranked.length = 0;

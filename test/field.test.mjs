@@ -189,7 +189,7 @@ test('a rolling value maps as itself', () => {
   assert.deepEqual(mapThrough(120, 110, uniforms(), scene.data, scene.count), { x: 120, y: 110 });
 });
 
-test('a flat tilt is the identity; a turned card maps onto its plane, beside it nothing', () => {
+test('a flat tilt is the identity; a turned card maps onto its plane, the page around it, nothing behind it', () => {
   const flat = new Scene();
   flat.push(TILT, [100, 100, 200, 120], [0, 0, 900, 1], [0, 0, 0, 0], 12);
   assert.deepEqual(mapThrough(150, 130, uniforms(), flat.data, flat.count), { x: 150, y: 130 });
@@ -199,7 +199,24 @@ test('a flat tilt is the identity; a turned card maps onto its plane, beside it 
   assert.ok(Math.abs(centre.x - 200) < 0.01 && Math.abs(centre.y - 160) < 0.01, 'the centre stays');
   const right = mapThrough(290, 160, uniforms(), turned.data, turned.count);
   assert.ok(right && right.x > 290, `the receding side is drawn smaller: the pixel shows a farther point (${right?.x})`);
-  assert.equal(mapThrough(305, 104, uniforms(), turned.data, turned.count), null, 'beside the turned card');
+  // Beside the turned card: the page around it, nothing where it lay flat and turned away from.
+  assert.deepEqual(mapThrough(305, 104, uniforms(), turned.data, turned.count), { x: 305, y: 104 }, 'the page around the card');
+  let behind = null;
+  for (let x = 290; x < 300 && !behind; x++) for (let y = 100; y < 110 && !behind; y++) {
+    if (mapThrough(x, y, uniforms(), turned.data, turned.count) === null) behind = [x, y];
+  }
+  assert.ok(behind, 'where the card lay flat and turned away from, nothing');
+});
+
+test('a tilted card cut by a scroller shows only where the scroller shows it', () => {
+  // The scroller shows the card from x 100 to 220 of its 200.
+  const cut = new Scene();
+  cut.push(TILT, [100, 100, 200, 120], [0.12, 0.2, 900, 1.03], [0, 0, 0, 0], 14, 100, 220);
+  assert.deepEqual(mapThrough(260, 160, uniforms(), cut.data, cut.count), { x: 260, y: 160 }, 'beyond the cut, the page');
+  for (let x = 100; x <= 220; x += 4) {
+    const at = mapThrough(x, 160, uniforms(), cut.data, cut.count);
+    assert.ok(at && at.x >= 100.5 && at.x <= 219.5, `within the cut, the card's shown part (${x} -> ${at?.x})`);
+  }
 });
 
 test('a bent strip keeps its middle and its ends, and crowds the sides', () => {

@@ -58,6 +58,17 @@ const framesDuring = (page, ms, selector = '#loadout canvas') => page.evaluate(a
   return n;
 }, { ms, selector });
 
+/**
+ * Scrolls a stage into view and waits until it rests: started, and its line of light (which
+ * runs once the stage is in view, 760 ms in Holo) has crossed it.
+ */
+async function showSettled(page, selector) {
+  await page.locator(selector).scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await page.evaluate((sel) => document.querySelector(sel).ready, selector);
+  await page.waitForTimeout(1100);
+}
+
 const formActive = (page) => page.evaluate(() => !document.querySelector('#loadout-form').inert);
 
 async function fillValid(page) {
@@ -686,9 +697,7 @@ async function opsChecks(path, page) {
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   });
-  await page.locator('#ops').scrollIntoViewIfNeeded();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(600);
+  await showSettled(page, '#ops');
 
   await check(`${path}: the second stage renders no frame at rest`, async () => {
     assert.equal(await page.evaluate(() => document.querySelector('#ops').dataset.renderer), 'webgpu');
@@ -813,9 +822,7 @@ async function opsChecks(path, page) {
 async function rosterChecks(path, page) {
   const firstCells = () => page.evaluate(() =>
     [...document.querySelectorAll('#roster-table tbody tr')].filter((r) => !r.hidden).map((r) => r.cells[0].textContent));
-  await page.locator('#roster').scrollIntoViewIfNeeded();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(700);
+  await showSettled(page, '#roster');
 
   await check(`${path}: the roster renders no frame at rest`, async () => {
     assert.equal(await framesDuring(page, 800, '#roster canvas'), 0);
@@ -924,9 +931,7 @@ async function rosterChecks(path, page) {
 
 /** The fourth stage: numbers, an interval, a combobox, chips, a dropzone, a rating. */
 async function inputChecks(path, page) {
-  await page.locator('#req').scrollIntoViewIfNeeded();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(700);
+  await showSettled(page, '#req');
   const value = (sel) => page.evaluate((sel) => document.querySelector(sel).value, sel);
 
   await check(`${path}: the supply stage renders no frame at rest`, async () => {
@@ -1107,9 +1112,7 @@ async function inputChecks(path, page) {
 
 /** The fifth stage: toasts, an alert, a badge, a busy region, ring gauges. */
 async function feedbackChecks(path, page) {
-  await page.locator('#comms').scrollIntoViewIfNeeded();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(700);
+  await showSettled(page, '#comms');
   const frames = (ms) => framesDuring(page, ms, '#comms canvas');
   const addToast = (text, timeout) => page.evaluate(({ text, timeout }) => {
     const li = document.createElement('li');
@@ -1170,9 +1173,7 @@ async function feedbackChecks(path, page) {
 
 /** The sixth stage: a tilting card, a carousel, a splitter. */
 async function surfaceChecks(path, page) {
-  await page.locator('#archive').scrollIntoViewIfNeeded();
-  await page.mouse.move(2, 2);
-  await page.waitForTimeout(800);
+  await showSettled(page, '#archive');
   const frames = (ms) => framesDuring(page, ms, '#archive canvas');
 
   await check(`${path}: the archive renders no frame at rest`, async () => {
@@ -1361,11 +1362,44 @@ async function overlayChecks(path, page) {
     assert.deepEqual(await page.evaluate(() => [
       document.querySelector('#mission-live').hidden, document.querySelector('#aborted').hidden, document.activeElement.id,
     ]), [true, false, 'redeploy']);
-    await page.click('#redeploy');
-    await page.waitForTimeout(1000);
+    const title = await page.locator('.aborted-title').boundingBox();
+    const frames = await recordFrames(page, async () => {
+      await page.click('#redeploy');
+      await page.waitForTimeout(1000);
+    });
     assert.deepEqual(await page.evaluate(() => [
       document.querySelector('#mission-live').hidden, document.querySelector('#aborted').hidden, document.activeElement.id,
     ]), [false, true, 'abort']);
+    // The meters are lights of the new layout: they come in behind the blade like the
+    // rest of the page, never over the old page's title. In the same 30 px of columns,
+    // no frame shows the title's red just under the bar and the bar's cyan at once
+    // (the blade crosses 30 px within a frame or two).
+    const bar = await page.locator('#hull').boundingBox();
+    const x = Math.round(title.x + 8);
+    const strips = {
+      bar: { x, y: Math.round(bar.y + 3), width: 30, height: Math.round(bar.height - 6) },
+      title: { x, y: Math.round(bar.y + bar.height + 4), width: 30, height: Math.round(title.y + title.height - bar.y - bar.height - 12) },
+    };
+    assert.ok(strips.title.height >= 8, 'the title reaches below the bar');
+    const both = await page.evaluate(async ({ frames, strips }) => {
+      const count = async (bitmap, clip, test) => {
+        const c = new OffscreenCanvas(clip.width, clip.height);
+        c.getContext('2d').drawImage(bitmap, -clip.x, -clip.y);
+        const d = c.getContext('2d').getImageData(0, 0, clip.width, clip.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (test(d[i], d[i + 1], d[i + 2])) n++;
+        return n;
+      };
+      let frames2 = 0;
+      for (const b64 of frames) {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+        const red = await count(bitmap, strips.title, (r, g) => r > 170 && g < 110);
+        const cyan = await count(bitmap, strips.bar, (r, g, b) => g > 90 && g > r + 30 && b > r + 30);
+        if (red > 10 && cyan > 10) frames2++;
+      }
+      return frames2;
+    }, { frames, strips });
+    assert.ok(both <= 2, `${both} frames show the old title and the new bar at once`);
   });
 
   await check(`${path}: the glass scopes the Intel map, and a mark briefs its spot`, async () => {
