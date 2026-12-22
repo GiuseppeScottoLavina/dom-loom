@@ -82,7 +82,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test test/*.test.mjs",
-    "test:browser": "node test/stage.browser.mjs",
+    "test:browser": "node test/stage.browser.mjs && node test/lazy-scan.browser.mjs && node test/tilt.browser.mjs",
     "test:app": "node test/app.browser.mjs",
     "test:dialog": "node test/dialog.browser.mjs",
     "test:select": "node test/select.browser.mjs",

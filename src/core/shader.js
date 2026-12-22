@@ -102,6 +102,9 @@ fn overBg(c: vec4f) -> vec3f {
 // On a transparent canvas a pixel is as opaque as the pictures it shows: the live page, the
 // old one (a transition, a ghost), or both. Each sample records its alpha here.
 var<private> shownAlpha: f32 = 0.0;
+// During a transition, how much of the pixel is the old page (0..1). The lights are drawn
+// for the new layout: where the old page still shows, they wait for the cut like the rest.
+var<private> oldShare: f32 = 0.0;
 // source.z: where its top is drawn. Not 0 only for a page's toasts that lost one: they stand on
 // the bottom of the viewport, so the older, taller picture stays at the bottom.
 fn sampleSrc(at: vec2f) -> vec3f {
@@ -261,6 +264,7 @@ fn composeTransition(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
     if (g.w >= 0.0) {
       c = mix(c, g.rgb, g.w);
       shownAlpha = mix(under, shownAlpha, g.w);
+      oldShare = mix(oldShare, 1.0, g.w);
     } else {
       shownAlpha = under;
     }
@@ -298,6 +302,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
       let k = smoothstep(noise - 0.03, noise + 0.03, m);
       let rim = exp(-pow((m - noise) / 0.025, 2.0)) * step(0.001, it.h.y) * step(it.h.y, 0.999);
       *light += u.holo.rgb * rim * 0.8;
+      oldShare = 1.0 - k;
       return mix(ghost, live, k);
     }
   }
@@ -316,6 +321,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
   let band = u.wipe.z;
 /*CUTS*/
   if (s > front) {
+    oldShare = 1.0;
     // The old page, pushed along the cut as the blade arrives.
     let push = clamp(1.0 - (s - front) / 0.25, 0.0, 1.0) * step(1e-4, front);
     let gp = p + vec2f(push * push * 18.0 * dir, 0.0);
@@ -339,6 +345,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
     let blade = mix(u.hot.rgb, u.hot.rgb * 0.72, hatch * 0.5 * u.style.w);
     let lead = exp(-pow((front - s) * (w + h * slant) / 1.6, 2.0));
     let solid = 1.0 - smoothstep(0.55, 0.62, behind);
+    oldShare = solid;
     *light += vec3f(1.0, 0.95, 0.97) * lead * 0.9;
     return mix(live, blade, solid);
   }
@@ -472,11 +479,18 @@ ${chain(views, (d) => d.view.wgsl)}
   }
 
   if (present(${maskOf(lights)})) {
+    let before = base;
+    let lit = light;
     let n = u32(u.misc.x);
     for (var i = 0u; i < n; i++) {
       let it = items[i];
       let kind = u32(it.h.x + 0.5);
 ${chain(lights, (d) => d.light.wgsl)}
+    }
+    // Where the cut still shows the old page, the lights of the new layout wait.
+    if (oldShare > 0.0) {
+      base = mix(base, before, oldShare);
+      light = mix(light, lit, oldShare);
     }
   }
 `;

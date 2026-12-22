@@ -14,7 +14,8 @@ export class Carousels {
     const state = (el) => {
       let s = this.states.get(el);
       if (!s) {
-        s = { speed: new Spring(0, { stiffness: 120, damping: 18, epsilon: 0.002 }), last: el.scrollLeft, at: performance.now() };
+        // Critically damped: when the strip stops, the curve eases out without bending back.
+        s = { speed: new Spring(0, { stiffness: 120, damping: 23, epsilon: 0.002 }), last: el.scrollLeft, at: performance.now() };
         this.states.set(el, s);
       }
       return s;

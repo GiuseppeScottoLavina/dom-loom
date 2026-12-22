@@ -63,6 +63,8 @@ const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
 const UNFOLD_MS = 240;
+// A stage in view this long before it could start gets no line of light: it would come late.
+const LATE_SWEEP_MS = 500;
 
 /** Where a keyed element is, `ms` into its flight from a to b: an arc, not a line. */
 function flight(a, b, index, ms) {
@@ -215,7 +217,11 @@ export class LoomStage extends ElementBase {
   #arrivals = []; // elements assembling block by block
   #arrivalHolds = new WeakSet(); // arrivals waiting for something to land on them
   #flights = [];
-  #boot = null; // { start, over }: over, the line of light passes over content that stays on screen
+  #boot = null; // { start, over, wait, parked }: over, the line of light passes over content that stays on screen;
+  // wait: it starts only once the stage is in view (parked meanwhile, drawing no frames)
+  #viewWait = null; // stops listening for the scroll that brings a parked line into view
+  #seenAt = null; // since when the stage has been in view (#inView), before it started
+  #seen = null; // the observer that notes it
   #allowed = null;
   #colors = null;
   #ctx = null;
@@ -469,6 +475,7 @@ export class LoomStage extends ElementBase {
     for (const button of this.#source.querySelectorAll('button[hold]')) this.#describeHold(button);
     this.#observe();
     const generation = ++this.#generation;
+    this.#noteSeen();
     if ((this.getAttribute('loading') === 'lazy' || this._held) && typeof this.ownerDocument?.defaultView?.IntersectionObserver === 'function') {
       this.#startEnhancement = scheduleLazyStage(this, () => {
         this.#startEnhancement = null;
@@ -499,6 +506,10 @@ export class LoomStage extends ElementBase {
 
   #teardown() {
     ++this.#generation;
+    this.#viewWait?.abort();
+    this.#viewWait = null;
+    this.#seen?.disconnect();
+    this.#seen = null;
     this.#uncover?.();
     this.#covered = null;
     clearTimeout(this.#copyTimer);
@@ -1468,7 +1479,12 @@ export class LoomStage extends ElementBase {
     const whole = [0, 0, sourceRect.width, sourceRect.height];
     this.#ctx = { colors, now, reduced: this.reduced, whole, durations: skin.durations, stage: this };
 
-    if (this.#boot) {
+    if (this.#boot && Number.isNaN(this.#boot.start) && this.#boot.wait && !this.#inView()) this.#parkBoot();
+    else if (this.#boot && Number.isNaN(this.#boot.start) && this.#seenAt !== null && performance.now() - this.#seenAt > LATE_SWEEP_MS) {
+      // In view for a while before it could start (a scroll that never paused): a line now
+      // would come late. The stage takes over without one.
+      this.#boot = null;
+    } else if (this.#boot) {
       if (Number.isNaN(this.#boot.start)) this.#boot.start = now;
       const k = (now - this.#boot.start) / (skin.boot?.ms ?? 1);
       if (k >= 1) this.#boot = null;
@@ -1639,7 +1655,54 @@ export class LoomStage extends ElementBase {
 
   /** @internal */
   _needsFrames() {
-    return !this.#frozen && Boolean(this.#animating || this.#boot || this.#arrivals.length);
+    return !this.#frozen && Boolean(this.#animating || (this.#boot && !this.#boot.parked) || this.#arrivals.length);
+  }
+
+  /** Whether enough of the stage is on screen to see a line of light cross it: 30 % of what can show. */
+  #inView() {
+    const r = this.getBoundingClientRect();
+    const win = this.ownerDocument.defaultView;
+    const w = win.innerWidth, h = win.innerHeight;
+    if (r.right <= 0 || r.left >= w) return false;
+    return Math.min(r.bottom, h) - Math.max(r.top, 0) >= Math.min(r.height, h) * 0.3;
+  }
+
+  /**
+   * Notes when the stage came into view before it started: its line of light must not come late.
+   * Out of view again, it forgets: seen only as HTML in passing, the stage keeps its line for the
+   * next time it comes in.
+   */
+  #noteSeen() {
+    this.#seen?.disconnect();
+    this.#seenAt = null;
+    const win = this.ownerDocument?.defaultView;
+    if (this.overlay || typeof win?.IntersectionObserver !== 'function') return;
+    // Every tenth of the stage: #inView asks for 30 % of what can show. Held under the last
+    // picture of a page stage's transition (see _held), it is not seen.
+    this.#seen = new win.IntersectionObserver(() => {
+      this.#seenAt = this.#inView() && !this._held ? this.#seenAt ?? performance.now() : null;
+    }, { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] });
+    this.#seen.observe(this);
+  }
+
+  /** Keeps the line of light for when the stage comes into view, drawing nothing until then. */
+  #parkBoot() {
+    this.#boot.parked = true;
+    this.#seenAt = null; // out of view: the line waits for the next time it comes in
+    if (this.#viewWait) return;
+    const win = this.ownerDocument.defaultView;
+    const wait = new AbortController();
+    this.#viewWait = wait;
+    const look = () => {
+      if (!this.#inView()) return;
+      wait.abort();
+      this.#viewWait = null;
+      if (this.#boot) this.#boot.parked = false;
+      this.wake();
+    };
+    // Capture: a scroll inside any container reaches the window on its way down.
+    win.addEventListener('scroll', look, { capture: true, passive: true, signal: wait.signal });
+    win.addEventListener('resize', look, { passive: true, signal: wait.signal });
   }
 
   /** @internal A frame drawn at the canvas's size: its picture fills it again. */
@@ -2338,7 +2401,12 @@ export class LoomStage extends ElementBase {
         return 'dom';
       }
       this.#host = host;
-      this.#boot = this.#sweeps() && this.#covered !== 'under' ? { start: NaN, over: this.#covered === 'bare' } : null;
+      // Until now the content was plain HTML on the page: the line of light passes over it, as
+      // after a page transition, and never hides it. It runs when the stage is in view: a lazy
+      // stage starts near the viewport, often before it is seen.
+      this.#boot = this.#sweeps() && this.#covered !== 'under' ? { start: NaN, over: true, wait: true, parked: false } : null;
+      this.#seen?.disconnect();
+      this.#seen = null;
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 

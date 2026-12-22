@@ -90,8 +90,20 @@ async function demo(browser, path) {
   try {
     await page.goto(url);
     await page.waitForSelector('#demo-loader', { state: 'detached' });
-    await page.evaluate(() => document.getElementById('archive').scrollIntoView({ block: 'start' }));
-    await page.waitForTimeout(400);
+    // The line of light that starts the Archive passes over content that stays shown, and
+    // the lenses with it: they stay whole while it starts.
+    await page.evaluate(() => {
+      window.clips = [];
+      const lens = document.getElementById('strip-next');
+      const watch = () => {
+        window.clips.push(lens.style.clipPath);
+        if (window.clips.length < 90) requestAnimationFrame(watch);
+      };
+      requestAnimationFrame(watch);
+      document.getElementById('archive').scrollIntoView({ block: 'start' });
+    });
+    await page.waitForFunction(() => window.clips.length >= 90);
+    assert.deepEqual([...new Set(await page.evaluate(() => window.clips))], ['']);
     // Each lens straddles one end of the strip and stays on the panel.
     const [prev, next, strip, panel] = await page.evaluate(() => ['#strip-prev', '#strip-next', '#ops-strip', '#archive'].map(s => {
       const r = document.querySelector(s).getBoundingClientRect();
