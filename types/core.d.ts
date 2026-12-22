@@ -70,8 +70,11 @@ export declare class LoomStage extends HTMLElement {
   readonly field: DisplacementField;
   /** Like document.startViewTransition(update), drawn by the compositor and live while it plays. */
   transition(update?: () => unknown, options?: TransitionOptions): Promise<void>;
-  /** Removes an element with motion; `update` removes it (default: el.remove()). */
-  discard(el: Element, update?: () => unknown, options?: DiscardOptions): Promise<void>;
+  /**
+   * Removes an element with motion; `update` removes it (default: el.remove()). A list of
+   * elements goes in one motion (default update: each one's remove()).
+   */
+  discard(el: Element | readonly Element[], update?: () => unknown, options?: DiscardOptions): Promise<void>;
   /** Has an element that was just added assemble block by block. */
   reveal(el: Element): void;
   /** The point of the live content shown at a visible point of the stage (CSS px), null over no element. */

@@ -9,7 +9,7 @@ struct Uniforms {
   misc: vec4f,  // count, time (s), dpr, _
   wipe: vec4f,  // active, front, band, slant
   bg: vec4f,    // rgb
-  ghost: vec4f, // css w, h, ready
+  ghost: vec4f, // css w, h, ready, lit (it has the lights of the frame it was)
   hot: vec4f,   // rgb
   boot: vec4f,  // active (1: hides what is below the line, 2: light only), line y (css px)
   holo: vec4f,  // rgb
@@ -321,7 +321,10 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
   let band = u.wipe.z;
 /*CUTS*/
   if (s > front) {
-    oldShare = 1.0;
+    // Ahead of the cut the lights wait for it. Without a cut (u.wipe.x 2) the old picture shows
+    // only while the new one is on its way, and what does not fly stands where it was: its
+    // lights are those of the old picture when it has them, or else drawn now.
+    oldShare = select(1.0, u.ghost.w, u.wipe.x > 1.5);
     // The old page, pushed along the cut as the blade arrives.
     let push = clamp(1.0 - (s - front) / 0.25, 0.0, 1.0) * step(1e-4, front);
     let gp = p + vec2f(push * push * 18.0 * dir, 0.0);

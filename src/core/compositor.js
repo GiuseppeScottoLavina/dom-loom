@@ -260,6 +260,7 @@ export function createCompositor(runtime, stage) {
           ghost = { texture, view: texture.createView(), cssW: 0, cssH: 0 };
           groups = new WeakMap();
         }
+        ghost.lit = Boolean(asShown);
         ghost.cssW = asShown ? u[U.viewport + 2] : frame.cssWidth;
         ghost.cssH = asShown ? u[U.viewport + 3] : frame.cssHeight;
         if (asShown) {
@@ -445,6 +446,7 @@ export function createCompositor(runtime, stage) {
             uniforms[U.ghostCss] = ghost.cssW;
             uniforms[U.ghostCss + 1] = ghost.cssH;
             uniforms[U.ghostCss + 2] = 1;
+            uniforms[U.ghostCss + 3] = ghost.lit ? 1 : 0;
           }
           device.queue.writeBuffer(uniformBuffer, 0, uniforms);
           if (scene.count) device.queue.writeBuffer(itemBuffer, 0, scene.data, 0, scene.count * ITEM_FLOATS);

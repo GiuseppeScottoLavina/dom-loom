@@ -11,6 +11,9 @@ export class Toasts {
   constructor(stage) {
     this.stage = stage;
     this.items = new Map();
+    // Toasts whose time is up wait here while others leave; then they leave together.
+    this.queue = [];
+    this.leaving = false;
     const pause = (e, reason, on) => {
       const toast = e.target.closest?.('[toasts] > *');
       const item = toast && this.items.get(toast);
@@ -56,15 +59,32 @@ export class Toasts {
       item.elapsed += dt * 1000;
       if (item.elapsed >= item.ms) {
         item.leaving = true;
-        // Outside the frame callback: removing starts a transition that measures the page.
-        // `loom-remove` first: a framework that owns the toast removes it itself.
-        setTimeout(() => {
-          if (this.owns(toast) && toast.dispatchEvent(new CustomEvent('loom-remove', { bubbles: true, cancelable: true }))) this.stage.discard(toast);
-        });
+        this.queue.push(toast);
+        this.leave();
       } else running = true;
     }
     // A toast counts down on screen: it needs frames while it is there.
     return running;
+  }
+  /**
+   * The toasts whose time is up leave, in one motion, once no other is leaving: one after the
+   * other, each would cut the motion of the last short. Outside the frame callback: removing
+   * starts a transition that measures the page. `loom-remove` first: a framework that owns a
+   * toast removes it itself.
+   */
+  leave() {
+    if (this.leaving || !this.queue.length) return;
+    this.leaving = true;
+    setTimeout(async () => {
+      const toasts = this.queue.splice(0).filter((toast) => this.owns(toast)
+        && toast.dispatchEvent(new CustomEvent('loom-remove', { bubbles: true, cancelable: true })));
+      try {
+        if (toasts.length) await this.stage.discard(toasts);
+      } finally {
+        this.leaving = false;
+        this.leave();
+      }
+    });
   }
   emit(scene) {
     for (const [toast, item] of this.items) {
