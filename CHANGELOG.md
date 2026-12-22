@@ -2,6 +2,26 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.7 - 2026-12-22
+
+### Changed
+
+- `stage.discard()` also takes a list of elements: they crumble together, and what follows them moves once.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.4. Without native HTML-in-Canvas, a picture in the making is no longer thrown away for a change that does not alter its look: the polyfill's own style sheets, a class no rule names, or an attribute whose rules match as before. At the demo's start, the builds thrown away are the ones a stage's switch to WebGPU really restyles. No API change in either package.
+
+### Fixed
+
+- Many toasts timing out one after another no longer make the stage flicker. Each started a removal that cut the last one short, and the stage alternated between a frame of the old picture and a live one: the lights of the whole stage (rings, buttons, frames) went out and came back, and the toasts' countdown bars jumped. Toasts whose time runs out while others are leaving now wait for them and leave together. While a transition without a cut waits for the new picture, what does not fly keeps its lights, and an element with a flight keeps them where its flight shows it.
+
+- During a transition's cut, the lights of the new layout (meter and progress bars, and the other primitives drawn over the picture) wait for the blade like the rest of the new page. Before, they appeared at once over the old page. In the demo, Redeploy showed the Hull and Shield bars over the Aborted title before the blade reached them. The cut now records how much of each pixel is still the old page, and the lights are drawn only where the new page shows.
+- The boot sweep no longer hides a stage's content. Until a stage starts, its content is plain HTML on the page. The sweep used to blank that content and reveal it again under the line of light, so a panel could appear, vanish and come back. The line now passes over the content, which stays visible, as after a page transition.
+- The boot sweep runs once, as the stage comes into view (30 % of it). A stage that starts before it is seen keeps its line for then and draws nothing meanwhile. Before this change the sweep often ran off screen, or late, when scrolling paused over a stage that had been in view for a while.
+- A tilted card settles flat once when the pointer leaves it. Its springs swung past flat, and the card stopped being drawn, came back with its glare at full strength and stopped again, a flicker at the end of every hover. The springs are now critically damped, and the glare and the card's shading fade with the hover (`glow` in the skin's `tilt` state), so a flat card draws the page as it is.
+- A tilted card in a scroller shows only where the scroller shows it (`clip` in the skin's `tilt` state; `h.z`, `h.w` of `TILT`). Before, a card cut by the demo's Archive strip lit up beyond the strip's edge. Around a turned card the page now shows under its shadow, where the background colour used to cover the next card's edge.
+- When a scroller moves under a still pointer, the card under the pointer is the one that turns. Before, the card first hovered stayed turned and lit as it slid away.
+- A carousel that stops eases out of its curve without bending back the other way: its speed spring is critically damped.
+- A lazy stage now starts within three screens of the viewport (240 px across), nearest first, so that it is ready before it is seen however fast the page scrolls. A stage out of sight starts even while the page scrolls; one already on screen still waits for scrolling to pause. Before, lazy stages started only a screen away and only once scrolling paused, so a quick scroll reached panels that were not ready and skipped their sweep. A stage that was in view for more than half a second before it could start (a jump into view, then a scroll that never paused) starts without a sweep. A stage seen only in passing keeps its sweep for the next time it comes in.
+
 ## 0.7.6 - 2026-12-21
 
 ### Changed
