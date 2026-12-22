@@ -1119,6 +1119,11 @@ export class LoomStage extends ElementBase {
     return Boolean(outer?.dataset.mode && !outer.dataset.mode.startsWith('native'));
   }
 
+  /** @internal Whether a transition is under way: what it brings in is not settled yet. */
+  get _transitioning() {
+    return Boolean(this.#transition);
+  }
+
   /** @internal Draws a frame now (a stage at rest that a page stage has just moved into its canvas). */
   _repaint() {
     this.#compositor?.requestRender();

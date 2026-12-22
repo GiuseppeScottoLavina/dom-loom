@@ -1,6 +1,6 @@
 import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
-import { Spring, clamp01 } from '../core/spring.js';
+import { clamp01, easeInOutCubic } from '../core/spring.js';
 import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../primitives/material.js';
 
 const selector = '[emissive], [heat], [ink]';
@@ -10,6 +10,20 @@ const pressed = '[heat], [ink]';
 const PING_REACH = 110;
 const PING_RISE = .06;
 const PING_FADE = .32;
+// A hologram's projection: how long it takes, in seconds, and how high its labels' plane starts,
+// in CSS pixels (the structures' plane starts half as high).
+const PROJECT_S = 1.3;
+const PROJECT_RISE = 22;
+const smooth = (x) => {
+  const k = clamp01(x);
+  return k * k * (3 - 2 * k);
+};
+/** An element's background colour, 0..1, or null when it has none. */
+function floorOf(el) {
+  const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.map(Number);
+  if (!m || (m.length > 3 && m[3] === 0)) return null;
+  return m.slice(0, 3).map((v) => v / 255);
+}
 function colour(raw, fallback) {
   if (!/^#[a-f0-9]{6}$/i.test(raw)) return fallback;
   return [1, 3, 5].map(i => parseInt(raw.slice(i, i + 2), 16) / 255);
@@ -26,28 +40,12 @@ class Materials {
   constructor(stage) {
     this.stage = stage;
     this.spots = [];
-    this.x = new Spring(0);
-    this.y = new Spring(0);
-    this.card = null;
     this.clock = 0;
+    this.shown = new WeakMap(); // [hologram] element -> whether it was shown at the last frame
+    this.projections = []; // { el, t, floor }
     this.fields = new Map(); // element -> its heat field (see scorch)
     this.pings = []; // { el, rgb, level, rising }: one lamp per element
-    const point = e => {
-      if (stage.reduced || !stage.gpu || !e.isPrimary) return;
-      const el = e.target.closest?.('[hologram]');
-      if (!el || !stage.source.contains(el)) return this.leave();
-      const [x, y, w, h] = stage.rectOf(el);
-      if (!w || !h) return;
-      const [px, py] = stage.pointOf(e);
-      this.card = el;
-      this.x.set(2 * clamp01((px - x) / w) - 1);
-      this.y.set(2 * clamp01((py - y) / h) - 1);
-      stage.wake();
-    };
-    stage.listen('pointermove', point);
-    stage.listen('pointerleave', () => this.leave());
     stage.listen('pointerdown', e => {
-      point(e);
       if (!stage.gpu || stage.reduced || e.button !== 0) return;
       const el = e.target.closest?.(pressed);
       if (el && stage.source.contains(el)) this.add(el, stage.pointOf(e), e.pointerId);
@@ -64,14 +62,12 @@ class Materials {
     });
     const lift = e => {
       for (const spot of this.spots) if (spot.id === e.pointerId) spot.id = null;
-      if (e.pointerType === 'touch' || e.type === 'pointercancel') this.leave();
       if (this.spots.length) stage.wake();
     };
     stage.listenGlobal('pointerup', lift, { capture: true });
     stage.listenGlobal('pointercancel', lift, { capture: true });
     stage.listenGlobal('blur', () => {
       for (const spot of this.spots) spot.id = null;
-      this.leave();
       if (this.spots.length) stage.wake();
     });
   }
@@ -152,18 +148,29 @@ class Materials {
     return active;
   }
 
-  leave() {
-    if (!this.card) return;
-    this.x.set(0);
-    this.y.set(0);
-    this.stage.wake();
+  /**
+   * A [hologram] element that comes into view (a tab, a panel shown) is projected, once the
+   * transition that shows it is over. One seen when the stage starts is not.
+   */
+  stepHolograms(dt) {
+    const stage = this.stage;
+    for (const el of stage.source.querySelectorAll('[hologram]')) {
+      const seen = stage.visible(el);
+      if (seen && this.shown.get(el) === false && !this.projections.some((h) => h.el === el)) {
+        this.projections.push({ el, t: 0, floor: floorOf(el) ?? [0, 0, 0] });
+      }
+      this.shown.set(el, seen);
+    }
+    // Under the cut that brings it in, the projection waits for the cut to pass.
+    const waiting = stage._transitioning;
+    for (const h of this.projections) if (!waiting) h.t += dt;
+    this.projections = this.projections.filter((h) => h.t < PROJECT_S && stage.source.contains(h.el) && stage.visible(h.el));
+    return this.projections.length > 0;
   }
 
   step(now, dt) {
     if (!this.stage.gpu || this.stage.reduced) {
-      this.card = null;
-      this.x.snap(0);
-      this.y.snap(0);
+      this.projections.length = 0;
       this.spots.length = 0;
       this.pings.length = 0;
       this.fields.clear();
@@ -171,9 +178,8 @@ class Materials {
     }
     // The heat haze's clock, in seconds: it keeps the air moving while a spot is hot.
     this.clock = (now / 1000) % 600;
-    const moving = this.x.step(dt) | this.y.step(dt);
-    if (!moving && !this.x.target && !this.y.target) this.card = null;
-    let active = this.stepHeat(dt) || Boolean(moving);
+    let active = this.stepHeat(dt);
+    if (this.stepHolograms(dt)) active = true;
     // A lamp flares in PING_RISE, then dies down; it goes once its light is under 1 %.
     for (const g of this.pings) {
       if (g.rising) g.rising = (g.level = Math.min(1, g.level + dt / PING_RISE)) < 1;
@@ -219,12 +225,14 @@ class Materials {
         scene.push(MATERIAL, area, [part[0], part[1], part[2], part[3]], [part[4], part[5], part[6], part[7]], 4, this.clock, from);
       }
     }
-    if (!this.card || !stage.visible(this.card)) return;
-    for (const el of this.card.querySelectorAll('[depth]')) {
-      const depth = Math.max(-1, Math.min(1, Number(el.getAttribute('depth')) || 0));
-      if (!depth || !stage.visible(el)) continue;
-      const x = this.x.x * depth, y = this.y.x * depth;
-      scene.push(MATERIAL, stage.rectOf(el), [0, 0, 1, Math.hypot(x, y)], [-6 * x, -6 * y], 3);
+    for (const h of this.projections) {
+      const k = h.t / PROJECT_S;
+      // The structures appear first, the labels just after, both high above the floor; then
+      // the planes come down together and land.
+      const lines = smooth(k / .2), labels = smooth((k - .08) / .22);
+      const high = 1 - easeInOutCubic(clamp01((k - .15) / .85));
+      const up = (PROJECT_RISE / 2) * high;
+      scene.push(MATERIAL, stage.rectOf(h.el), [lines, labels, -.3 * up, -up], [...h.floor, 1 - k], 3, 0, high);
     }
   }
 }

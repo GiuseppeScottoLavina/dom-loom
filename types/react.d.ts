@@ -64,7 +64,6 @@ interface DomLoomAttributes {
   ink?: string;
   emissive?: string;
   hologram?: string;
-  depth?: string;
   lit?: string;
   fluid?: string;
   water?: string;

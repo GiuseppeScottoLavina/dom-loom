@@ -47,7 +47,7 @@ The first integration put nine effects into four demo panels and three standalon
 | `transport` | Sparse dark dots. The destination filled before the particles arrived. | Reworked, in the demo |
 | `magnetic` | A fisheye that bulged the whole row and bent the picture above it | Reworked, in the demo |
 | `organic` | The matched shape travelled as a hard-edged square beside a ghost copy | Reworked, in the demo |
-| `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat` and `emissive` reworked, in the demo. The rest to rework |
+| `material` | `emissive` was barely visible. `heat` stayed inside the pressed element and its haze stopped moving after a second. `ink` read as a stain. `hologram` parallax was imperceptible. | `heat`, `emissive` and `hologram` reworked, in the demo. `ink` set aside (a stain on a dark skin) |
 | `glass` | Hardly visible at demo scale | Reworked, in the demo |
 | `portal` | Hardly visible at demo scale | To rework |
 | `physics`, `history` | Shown only alongside other effects | To review |
@@ -195,6 +195,16 @@ In the demo, Comms: Ping squad is a lamp. A press lights it, and its light falls
 
 A click lights the element (any click: pointer, keyboard, `click()`). The lamp flares in 60 ms and dies down in about 1.5 s. Pressed again while it still shines, it flares again from where it is: it never drops, and there is one lamp per element. The light reaches the GPU as one `material` item (mode 0); the shader reads the relief from the brightness of the picture around each pixel and the direction to the element. At rest nothing draws. With reduced motion, without WebGPU, or on a disabled element, nothing lights. Run `node test/effects-emissive.browser.mjs` for both paths.
 
+## Hologram
+
+In the demo, Ops → Intel: opening the tab projects the roof plan. Once the tab's cut has passed, the table shows only its floor and grid. The structures (the lines in the holo colour) come in floating above it, the labels and the red drone route higher still, and the planes closer to the eye are larger. Then they come down together and land: after 1.3 s the map is the page again, to the pixel, and the stage is at rest.
+
+```html
+<div class="recon-map" hologram>…an SVG plan…</div>
+```
+
+A `[hologram]` element is projected each time it comes into view in a stage that is already running (a tab, a panel shown): the projection waits for the transition that shows it. The planes come from the picture itself, by colour over the element's background. Lines whose red is weaker than their green and blue, with green about as strong as blue, are structures. White, grey and red are labels. The grid, bluer than it is green, stays on the floor. Where a line or a label was, the floor under it (the darkest of the picture 3 and 7 px around) shows. The planes add as light, so once landed nothing is left of the effect. Input stays with the page: during the 1.3 s the marks show above where they take clicks. With reduced motion, or without WebGPU, nothing is projected. Run `node test/effects-hologram.browser.mjs` for both paths.
+
 ## Experimental modules not in the demo
 
 The notes below describe the modules as the first integration left them.
@@ -226,7 +236,7 @@ Import `dom-loom/material`. Up to six press effects share one stage. Long presse
 | [`<button emissive="#43ffdf">`](#emissive) | A click lights the element like a lamp: its light rakes across the panel around it, edges facing it lit, edges turned away in shadow. |
 | `<button heat>` | Heat spreads with hold time, glows and bends the source. The mapper follows the shimmer. For heat from code, see [Heat](#heat). |
 | `<button ink="#1642ae">` | A fibrous pigment front spreads inside the surface. Use light backgrounds. |
-| `<div hologram><button depth="1">…</button><button depth="-1">…</button></div>` | Pointer movement or touch drives opposite parallax and a spectral tint. Depth ranges from −1 to 1. |
+| [`<div hologram>…</div>`](#hologram) | Each time it comes into view, the element's picture splits by colour into planes that float above it and land. |
 
 These models approximate propagation and pigment spread. They do not yet simulate light occlusion, fluid mixing of dyes, material phase changes or hidden geometry. Depth layers operate on visible, non-overlapping rectangles.
 

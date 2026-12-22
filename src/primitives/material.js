@@ -1,9 +1,14 @@
 import { definePrimitive } from '../core/primitives.js';
 import { edge } from '../core/math.js';
 
-// h.y selects a ping of light (0), heat (1), ink (2), a diffraction layer (3) or a heat field
+// h.y selects a ping of light (0), heat (1), ink (2), a hologram projected (3) or a heat field
 // along a bar (4). h.z: heat's clock, in seconds. p carries the point, radius and intensity. q
-// carries RGB or parallax.
+// carries RGB.
+//
+// A hologram (3) is drawn over its element: p carries how much of its structures (lines in the
+// holo colour) and of its labels (white, grey and red) shows, and the shift of the structures'
+// plane in px (the labels' plane is twice as high); q the element's background colour and how
+// much the planes still glow; h.w how high they float, 0..1 (closer to the eye, they are larger).
 //
 // A ping (0) carries the element's centre, the distance at which its light falls to a quarter and
 // how bright it is in p; its RGB and half width in q; its half height in h.z and how much the
@@ -75,13 +80,35 @@ fn heatHazeAt(p: vec2f, it: Item) -> f32 {
   let above = b.y - p.y;
   let rise = smoothstep(-6.0, 4.0, above) * exp(-max(above, 0.0) / (26.0 + 36.0 * T));
   return T * 0.75 * rise * edgeF(p, it.r, 12.0);
+}
+// A hologram's planes, by colour over the floor f: x, how much of the pixel is a structure (a
+// line in the holo colour: red weaker than green and blue, green about as strong as blue); y, a
+// label (white, grey, or red). The grid, bluer than it is green, stays on the floor. By hue
+// rather than brightness, so the faint edges of thin lines go with their line.
+fn holoPlanes(c: vec3f, f: vec3f) -> vec2f {
+  let d = max(c - f, vec3f(0.0));
+  let lift = max(max(d.r, d.g), d.b);
+  if (lift < 0.02) { return vec2f(0.0); }
+  let red = d.r / max(max(d.g, d.b), 0.01);
+  let green = d.g / max(d.b, 0.01);
+  let line = (1.0 - smoothstep(0.62, 0.75, red)) * smoothstep(0.8, 0.9, green) * smoothstep(0.03, 0.1, lift);
+  let label = smoothstep(0.66, 0.8, red) * smoothstep(0.04, 0.12, lift);
+  return vec2f(line, label);
+}
+// What is under a line, a mark or a label at p: the darkest of the picture 3 and 7 px around it.
+fn holoUnder(p: vec2f) -> vec3f {
+  var under = sampleSrc(p + vec2f(3.0, 0.0));
+  for (var i = 1; i < 8; i++) {
+    let a = f32(i) * 1.5708 + select(0.0, 0.7854, i >= 4);
+    let c = sampleSrc(p + select(3.0, 7.0, i >= 4) * vec2f(cos(a), sin(a)));
+    if (luma(c) < luma(under)) { under = c; }
+  }
+  return under;
 }`,
   offset: {
     whole: true,
     wgsl: /* wgsl */ `
-      if (it.h.y == 3.0) {
-        o += it.q.xy * edgeF(p, it.r, 18.0);
-      } else if (it.h.y == 1.0) {
+      if (it.h.y == 1.0) {
         // Heat haze: the air over the hot spot shimmers, more above it than below.
         let v = (p - it.p.xy) / it.p.z;
         let a = heatPlume(v) * it.p.w * edgeF(p, it.r, 10.0);
@@ -103,17 +130,12 @@ fn heatHazeAt(p: vec2f, it: Item) -> f32 {
         out.y += Math.sin(x * .19 + t * 5.1) * a * .9;
         return;
       }
-      if (mode !== 3 && mode !== 1) return;
-      const k = edge(x, y, d[b + 4], d[b + 5], d[b + 6], d[b + 7], mode === 3 ? 18 : 10);
-      if (mode === 3) {
-        out.x += d[b + 12] * k;
-        out.y += d[b + 13] * k;
-      } else {
-        const u = (x - d[b + 8]) / d[b + 10], v = (y - d[b + 9]) / d[b + 10];
-        const a = heatPlume(u, v) * d[b + 11] * k, t = d[b + 2];
-        out.x += (Math.sin(y * .31 + t * 7) + .5 * Math.sin(y * .17 - t * 4.3 + x * .04)) * a * 2.2;
-        out.y += Math.sin(x * .19 + t * 5.1) * a * .9;
-      }
+      if (mode !== 1) return;
+      const k = edge(x, y, d[b + 4], d[b + 5], d[b + 6], d[b + 7], 10);
+      const u = (x - d[b + 8]) / d[b + 10], v = (y - d[b + 9]) / d[b + 10];
+      const a = heatPlume(u, v) * d[b + 11] * k, t = d[b + 2];
+      out.x += (Math.sin(y * .31 + t * 7) + .5 * Math.sin(y * .17 - t * 4.3 + x * .04)) * a * 2.2;
+      out.y += Math.sin(x * .19 + t * 5.1) * a * .9;
     },
   },
   light: {
@@ -161,6 +183,33 @@ fn heatHazeAt(p: vec2f, it: Item) -> f32 {
           let d = length(pa - ba * h);
           light += vec3f(1.0, 0.68, 0.32) * exp(-d * d / 1.1) * (1.0 - k) * (1.0 - k) * min(hot * 2.5, 1.0) * 1.6;
         }
+        continue;
+      }
+      if (it.h.y == 3.0) {
+        // A hologram projected: the picture splits by colour into planes. The grid stays on the
+        // floor; the structures float above it and the labels higher, both shifted up, then they
+        // come down onto the floor. The planes add as light, so once they have landed (shift 0,
+        // fully shown) the pixel is the picture again.
+        let f = it.q.rgb;
+        let shift = it.p.zw;
+        let here = base;
+        // Each plane, closer to the eye, is larger around the element's centre.
+        let centre = it.r.xy + it.r.zw * 0.5;
+        let atLine = sampleSrc(centre + (p - shift - centre) / (1.0 + 0.04 * it.h.w));
+        let atLabel = sampleSrc(centre + (p - 2.0 * shift - centre) / (1.0 + 0.08 * it.h.w));
+        let own = holoPlanes(here, f);
+        let line = holoPlanes(atLine, f).x * it.p.x;
+        let label = holoPlanes(atLabel, f).y * it.p.y;
+        let glow = 1.0 + 0.7 * it.q.w;
+        // Where a line or a label was, what is under it: the floor, the grid, a tinted area.
+        let lifted = min(own.x + own.y, 1.0);
+        var under = here;
+        if (lifted > 0.0) { under = holoUnder(p); }
+        base = mix(here, under, lifted)
+          + (atLine - f) * line * glow
+          + (atLabel - f) * label * glow;
+        // While they float, the planes give off a little of their light.
+        light += u.holo.rgb * (line + label) * it.q.w * 0.12;
         continue;
       }
       if (it.h.y == 0.0) {
@@ -213,10 +262,6 @@ fn heatHazeAt(p: vec2f, it: Item) -> f32 {
         let fibre = hash01((cell.x / 3u) * 173u + cell.y * 7937u);
         let wet = power * (1.0 - smoothstep(0.73, 1.0, length(v) + fibre * 0.17));
         base = mix(base, base * it.q.rgb, wet * (0.78 + fibre * 0.22));
-      } else {
-        let hue = p.x * 0.036 + p.y * 0.021 + dot(it.q.xy, vec2f(0.25, 0.2));
-        let rainbow = 0.5 + 0.5 * cos(hue + vec3f(0.0, 2.094, 4.189));
-        light += rainbow * power * (0.25 + 0.75 * luma(base)) * 0.45;
       }`,
   },
 });

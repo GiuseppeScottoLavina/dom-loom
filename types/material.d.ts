@@ -1,5 +1,5 @@
 // dom-loom/material: light, heat, ink and holographic layers (see docs/material-engines.md).
-// Markup: [emissive="#rrggbb"], [heat], [ink="#rrggbb"], [hologram] with [depth] children.
+// Markup: [emissive="#rrggbb"], [heat], [ink="#rrggbb"], [hologram].
 
 export interface ScorchOptions {
   /** Where the hit lands along the element, as a fraction of its width. Defaults to 0.5. */

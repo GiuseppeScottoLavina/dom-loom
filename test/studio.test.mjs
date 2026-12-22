@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { publish } from '../src/engines/fields.js';
 import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
 import { mapThrough, offsetAt } from '../src/core/mapper.js';
-import { primitives } from '../src/core/primitives.js';
+import { definePrimitive, primitives } from '../src/core/primitives.js';
 import { ORGANIC } from '../src/primitives/organic.js';
 import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../src/primitives/material.js';
 import { PORTAL } from '../src/primitives/portal.js';
@@ -49,20 +49,36 @@ function uniforms() {
   return u;
 }
 
+// A displacement for the tests: strictly inside its rect (not on its edge), every point
+// shifts by q.xy.
+const SHIFT = definePrimitive({
+  kind: 60,
+  name: 'test-shift',
+  offset: {
+    wgsl: 'if (p.x > it.r.x && p.y > it.r.y && p.x < it.r.x + it.r.z && p.y < it.r.y + it.r.w) { o += it.q.xy; }',
+    js(x, y, d, b, out) {
+      if (x <= d[b + 4] || y <= d[b + 5] || x >= d[b + 4] + d[b + 6] || y >= d[b + 5] + d[b + 7]) return;
+      out.x += d[b + 12];
+      out.y += d[b + 13];
+    },
+  },
+});
+
 test('portal forwards one hop, keeps half-open bounds and composes with the target displacement', () => {
   const s = new Scene(), u = uniforms();
   s.push(PORTAL, [0, 0, 50, 25], [100, 50, 150, 100]);
   s.push(PORTAL, [100, 50, 150, 100], [0, 0, 50, 25]);
-  s.push(MATERIAL, [100, 50, 150, 100], [0, 0, 1, 1], [3, -5], 3);
+  s.push(SHIFT, [100, 50, 150, 100], [0, 0, 0, 0], [3, -5]);
   assert.deepEqual(mapThrough(25, 12.5, u, s.data, s.count), { x: 178, y: 95 });
   assert.deepEqual(mapThrough(50, 10, u, s.data, s.count), { x: 50, y: 10 });
   assert.deepEqual(mapThrough(0, 0, u, s.data, s.count), { x: 100, y: 50 });
 });
 
-test('only heat and depth change input. A flight leaves the underlying control active', () => {
+test('only heat changes input. A flight leaves the underlying control active', () => {
   const s = new Scene(), u = uniforms(), area = [0, 0, 150, 150];
   s.push(TRANSPORT, area, area, [50, 50, 100, 100], .5, 20, 20);
-  for (const mode of [0, 2]) s.push(MATERIAL, area, [75, 75, 30, 1], [1, 1, 1], mode);
+  // A ping, ink and a hologram are light: they leave every point where it is.
+  for (const mode of [0, 2, 3]) s.push(MATERIAL, area, [75, 75, 30, 1], [1, 1, 1], mode);
   assert.deepEqual(mapThrough(75, 75, u, s.data, s.count), { x: 75, y: 75 });
   s.push(MATERIAL, area, [75, 75, 30, 1], [], 1, .7);
   const at = (x, y) => offsetAt(x, y, s.data, s.count);
