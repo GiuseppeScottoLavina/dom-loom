@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/GiuseppeScottoLavina/dom-loom/main/docs/media/deploy.webp" width="520" alt="A game-style loadout form: a callsign is typed, the role selection slides between options, the altitude slider sloshes like liquid, a switch lights up, and a held Deploy button bursts and cuts to the deployed receipt while the values fly into place.">
+<img src="https://raw.githubusercontent.com/GiuseppeScottoLavina/dom-loom/main/docs/media/deploy.webp" width="520" alt="A game-style loadout form: a callsign is typed and each letter tears into place, the role selection slides between options while its icon melts from one shape to the next, the altitude slider sloshes like liquid, a switch lights up, and a held Deploy button bursts and cuts to the deployed receipt while the values fly into place.">
 
 # DomLoom
 
@@ -47,6 +47,14 @@ It is built on [HTML-in-Canvas](https://github.com/WICG/html-in-canvas) and on t
 <tr>
 <td><b>Sort it, watch it move.</b> <code>&lt;table sortable&gt;</code>: the rows fly to their new places, and a click on a flying row reaches it.</td>
 <td><b>Read what is too small.</b> <code>[loupe]</code> magnifies the live picture; a click inside the glass lands on what it shows.</td>
+</tr>
+<tr>
+<td><img src="https://raw.githubusercontent.com/GiuseppeScottoLavina/dom-loom/main/docs/media/archive.webp" alt="A strip of cards: one turns under the pointer and its foil catches the light, round glass lenses move the strip and bend what is under them, a mouse throws it back, and a splitter is pulled to one side." width="100%"></td>
+<td><img src="https://raw.githubusercontent.com/GiuseppeScottoLavina/dom-loom/main/docs/media/comms.webp" alt="A comms panel: a coded message is swept by a scan line and becomes readable, toasts slide in with a countdown, and an alarm sends a red shock that bends every line of text it crosses." width="100%"></td>
+</tr>
+<tr>
+<td><b>Material you can handle.</b> <code>tilt</code> cards, a <code>carousel</code> that bends like film, <code>glass-for</code> lenses that refract the panel under them, and a splitter that gives.</td>
+<td><b>News that lands.</b> Toasts, badges, ring gauges and <code>role="alert"</code>: an alarm shakes the panel it arrives in.</td>
 </tr>
 </table>
 
