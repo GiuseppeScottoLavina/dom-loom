@@ -2493,14 +2493,19 @@ export class LoomStage extends ElementBase {
         // option, a switch, a slider's fill) until the next one, which the GPU lit again. So the
         // first picture is made in the CSS look and shown alone, as the HTML was; the switch
         // comes once it is on screen, and the GPU lights the controls (with the line of light)
-        // in the picture made after it. The old one stays on screen meanwhile.
+        // in the picture made after it. The old one stays on screen meanwhile. Far out of view
+        // (over half a screen) the polyfill draws nothing, and nobody sees the switch: no wait.
+        const wait = async (ms, until) => {
+          const end = performance.now() + ms;
+          while (generation === this.#generation && !host.stats().paused && performance.now() < end && !(await until())) { /* again */ }
+        };
         this.#plain = { after: Infinity };
-        if (this.#boot) this.#boot.due = !this.#late();
+        if (this.#boot) this.#boot.due = !this.#inView() || !this.#late();
         this.wake();
-        const deadline = performance.now() + FIRST_PICTURE_MS;
-        while (generation === this.#generation && !this.#compositor?.drawn && performance.now() < deadline) {
-          await (this.#compositor?.shown(100) ?? new Promise((resolve) => setTimeout(resolve, 100)));
-        }
+        await wait(FIRST_PICTURE_MS, async () => {
+          if (!this.#compositor?.drawn) await (this.#compositor?.shown(100) ?? new Promise((resolve) => setTimeout(resolve, 100)));
+          return this.#compositor?.drawn;
+        });
         if (generation !== this.#generation) return 'dom';
         const version = this.#compositor?.sourceVersion ?? -1;
         this.#plain.after = version;
@@ -2508,7 +2513,7 @@ export class LoomStage extends ElementBase {
         this.dataset.mode = runtime.mode;
         // A stage whose look does not change gets no new picture, and the GPU may light its old one:
         // it waits no longer than this. A picture that is slow to come must not be lit twice.
-        if (this.#compositor?.drawn) await this.#compositor.waitForSource(version, SWITCH_PICTURE_MS);
+        if (this.#compositor?.drawn) await wait(SWITCH_PICTURE_MS, () => this.#compositor?.waitForSource(version, 100));
         if (generation !== this.#generation) return 'dom';
         this.#plain = null;
       } else {
