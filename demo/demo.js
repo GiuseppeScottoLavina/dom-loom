@@ -426,7 +426,12 @@ function spendLenses() {
     lens.toggleAttribute('data-spent', spent);
   }
 }
-strip.addEventListener('scroll', spendLenses, { passive: true });
+// Once the strip has stopped: in Safari the change costs a frame, seen while it moves.
+let spendTimer;
+strip.addEventListener('scroll', () => {
+  clearTimeout(spendTimer);
+  spendTimer = setTimeout(spendLenses, 120);
+}, { passive: true });
 new ResizeObserver(spendLenses).observe(strip);
 for (const lens of lenses) lens.addEventListener('click', () => {
   const slide = strip.firstElementChild;

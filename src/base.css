@@ -143,7 +143,9 @@ loom-stage :where([carousel]) {
   display: grid;
   grid-auto-flow: column;
   overflow-x: auto;
-  overscroll-behavior-x: contain;
+  /* No bounce past the ends: Safari's leaves a gap there, and without native
+     HTML-in-Canvas each of its steps is a new picture. */
+  overscroll-behavior-x: none;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
