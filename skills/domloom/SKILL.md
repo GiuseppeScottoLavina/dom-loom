@@ -121,7 +121,7 @@ The full `dom-loom` entry registers every row of this table. For a smaller bundl
 | Less GPU and battery | Put `fps="30"` on `<html>` (or on one stage). The motion keeps its speed, with fewer frames. | (core) |
 | Modal dialog, popover or menu | Put the native `dialog` or `[popover]` outside the ordinary stage. Place a separate `<loom-stage overlay>` directly inside it (`overlay="zoom"` to open at scale, `"right"` for a drawer); one dialog whose content changes on every opening works too. Use `showModal()`, a form with `method="dialog"`, or a native `popovertarget` trigger. For a menu put a named `[role=menu]` and buttons with `role="menuitem"` inside the overlay stage. | `dialog`, `popover`, `menu` |
 
-Use native `input`, `change`, `click`, `submit` and `reset` events for application logic. Keep labels, field names, button types and keyboard operation. DomLoom boolean HTML attributes use **presence**. To turn off `static`, `sound` or `haptics`, remove the attribute. Enable sound and haptics when the experience calls for them.
+Use native `input`, `change`, `click`, `submit` and `reset` events for application logic. Keep labels, field names, button types and keyboard operation. DomLoom boolean HTML attributes use **presence**. To turn off `static`, `sound` or `haptics`, remove the attribute. Enable sound and haptics when the experience calls for them. On a touch screen Holo makes controls about 44 px: check the layout there, and set your own padding only where that does not fit. Do not use a positive `tabindex`: keep the reading order in the markup.
 
 ### Experimental effects
 
