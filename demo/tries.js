@@ -67,6 +67,13 @@ new MutationObserver(() => {
   if ($('#tab-intel').getAttribute('aria-selected') === 'true') tried('intel');
 }).observe(tabs, { subtree: true, attributeFilter: ['aria-selected'] });
 
+const ops = $('#ops');
+let plain = false;
+new MutationObserver(() => {
+  if (ops.hasAttribute('static')) plain = true;
+  else if (plain && ops.dataset.renderer === 'webgpu') tried('html');
+}).observe(ops, { attributeFilter: ['static', 'data-renderer'] });
+
 // Roster
 const health = $('#roster-table th:last-child');
 let sorts = 0;

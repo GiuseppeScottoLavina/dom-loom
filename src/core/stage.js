@@ -266,6 +266,8 @@ export class LoomStage extends ElementBase {
   #dirtyControls = new Map();
   #ready = Promise.resolve('dom');
   #startEnhancement = null;
+  // Ends with the canvas: what follows its size, and a lazy start still to come.
+  #run = null;
   #press = null; // the last pointer press: where an exit bursts from
   #motion = null;
 
@@ -287,10 +289,11 @@ export class LoomStage extends ElementBase {
   };
 
   static get observedAttributes() {
-    return ['skin', 'loading', 'fps'];
+    return ['skin', 'loading', 'fps', 'static'];
   }
 
-  attributeChangedCallback(name) {
+  attributeChangedCallback(name, before, now) {
+    if (name === 'static' && (before === null) !== (now === null)) this.#switchRenderer();
     if (name === 'skin' && this.#source) this.#restyle();
     if (name === 'loading' && this.getAttribute('loading') !== 'lazy') this.#startEnhancement?.();
     if (name === 'fps') this.#capFrames();
@@ -480,18 +483,45 @@ export class LoomStage extends ElementBase {
 
     for (const button of this.#source.querySelectorAll('button[hold]')) this.#describeHold(button);
     this.#observe();
+    this.#begin();
+  }
+
+  /** Starts the compositor, or waits for the time to (a lazy stage). */
+  #begin() {
     const generation = ++this.#generation;
+    const { signal } = this.#run = new AbortController();
     this.#noteSeen();
     if ((this.getAttribute('loading') === 'lazy' || this._held) && typeof this.ownerDocument?.defaultView?.IntersectionObserver === 'function') {
       this.#startEnhancement = scheduleLazyStage(this, () => {
         this.#startEnhancement = null;
         this.#ready = this.#enhance(generation);
         noteStart(this, this.#ready);
-      }, connection);
+      }, signal);
     } else {
       this.#ready = this.#enhance(generation);
       noteStart(this, this.#ready);
     }
+  }
+
+  /**
+   * `static` put on or taken off a running stage: its content goes back to the page as the HTML
+   * it is, or into the canvas again, with its values, its focus and its listeners. A page
+   * stage is HTML at rest and reads the attribute at each transition.
+   */
+  #switchRenderer() {
+    if (!this.#source || !this.isConnected || this.page) return;
+    if (!this.hasAttribute('static')) {
+      this.#begin();
+      return;
+    }
+    ++this.#generation;
+    this.#plain = null;
+    this.#viewWait?.abort();
+    this.#viewWait = null;
+    this.#startEnhancement = null;
+    this.#release();
+    this.#ready = Promise.resolve('dom');
+    this.wake();
   }
 
   /** Moved with moveBefore (a page stage taking its view into its canvas): it keeps running. */
@@ -2474,18 +2504,19 @@ export class LoomStage extends ElementBase {
       // A viewport change can reflow the source and change the observed
       // stage height. Fit before ResizeObserver delivery so the stage does
       // not resize itself during the same notification (WebKit rotation).
-      this.listenGlobal('resize', () => {
+      const run = this.#run.signal;
+      globalThis.addEventListener('resize', () => {
         if (this.#canvas === canvas && !this.overlay && canvas.style.width !== `${this.clientWidth}px`) {
           this.#fitCanvas();
         }
-      }, { passive: true });
+      }, { passive: true, signal: run });
       const resize = new ResizeObserver(() => {
         this.#fitCanvas();
         this.wake();
       });
       resize.observe(this);
       resize.observe(source);
-      this.#observers.push(resize);
+      run.addEventListener('abort', () => resize.disconnect());
 
       canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
       if (!String(runtime.mode).startsWith('native')) {
@@ -2566,6 +2597,7 @@ export class LoomStage extends ElementBase {
       this.#dropHost();
       return;
     }
+    this.#run?.abort();
     this.#dropHost();
     this.#host?.destroy();
     this.#host = null;

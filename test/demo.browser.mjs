@@ -104,6 +104,18 @@ async function tries(browser, url, path) {
       await page.waitForTimeout(900);
       await hold('#abort-dialog button[value=abort]');
     },
+    html: async () => {
+      await page.waitForTimeout(1200);
+      await page.click('#redeploy');
+      await page.click('#hit');
+      const hull = () => page.evaluate(() => [document.querySelector('#hull').value, document.querySelectorAll('#ops canvas').length, document.querySelector('#ops').dataset.renderer]);
+      const [before] = await hull();
+      await page.check('#drawn [value=html]');
+      assert.deepEqual(await hull(), [before, 0, 'dom'], 'plain HTML at once, with its values');
+      await page.click('#hit');
+      assert.ok((await hull())[0] < before, 'and it works');
+      await page.check('#drawn [value=gpu]');
+    },
     page: async () => { await at('#roster'); await page.click('[data-page="2"]'); },
     sort: async () => { for (let i = 0; i < 2; i++) { await page.click('#roster-table th:nth-child(5) button'); await page.waitForTimeout(900); } },
     header: async () => { await page.focus('#roster-table th:nth-child(3) button'); await page.keyboard.press('Enter'); },

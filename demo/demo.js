@@ -361,6 +361,18 @@ document.querySelector('#redeploy').addEventListener('click', async () => {
   }, { scope: vitalsPanel, direction: -1 });
   document.querySelector('#abort').focus({ preventScroll: true });
 });
+// The same panel without its canvas, and back: `static` is all it takes.
+const drawn = document.querySelector('#drawn');
+const drawnOut = document.querySelector('#drawn-out');
+drawn.addEventListener('change', ({ target }) => {
+  const html = target.value === 'html';
+  opsStage.toggleAttribute('static', html);
+  drawnOut.value = html
+    ? 'No canvas. Same elements, same values.'
+    : 'Canvas on: light, dents and shocks.';
+});
+// Nothing to choose where there is no GPU.
+stage.ready.then((renderer) => (drawn.hidden = renderer !== 'webgpu'));
 const crewDrawer = document.querySelector('#crew-drawer');
 document.querySelector('#crew').addEventListener('click', () => crewDrawer.showModal());
 

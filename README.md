@@ -219,7 +219,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | --- | --- |
 | `sound` | Procedural interface sounds (WebAudio, no files), after the first gesture in the stage |
 | `haptics` | Short vibrations where the device has them: toggles, tabs, ratings, a completed hold, a hit or a gain on a bar, an alert, a file drop |
-| `static` | Never start the compositor; plain DOM styling only |
+| `static` | No compositor: plain DOM styling only. Put on or taken off at any time, the content leaves the canvas or goes back in with its values, focus and listeners, and `stage.ready` follows |
 | `bare` | No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element (a nav in a header) or a page's toasts |
 | `page` | A page stage, around an app's main view: plain HTML at rest, drawn only for its transitions (see [A page stage](#a-page-stage-for-an-apps-views)) |
 | `transition-dpr` | On a page stage: the canvas pixels per CSS pixel of its transitions, at most the screen's and 2. Default 1 on the polyfill, the screen's density on Chrome's own HTML-in-Canvas. `stage.transitionDpr` reads the value in use and sets the attribute |

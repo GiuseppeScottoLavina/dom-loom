@@ -150,7 +150,7 @@
           <tr><td><code>sound</code></td><td>Procedural interface sounds (WebAudio, no files), after the first gesture in the stage.</td></tr>
           <tr><td><code>haptics</code></td><td>Short vibrations on toggles and on a completed hold, where the device has them.</td></tr>
           <tr><td><code>loading="lazy"</code></td><td>Keeps the HTML interactive and starts the GPU within three screens of the view, out of sight even while the page scrolls, so the stage is ready before it is seen. Focus or a press starts it at once.</td></tr>
-          <tr><td><code>static</code></td><td>Never starts the compositor: plain HTML styling only.</td></tr>
+          <tr><td><code>static</code></td><td>No compositor: plain HTML styling only. You can put it on and take it off while the page runs: the content keeps its values and its focus.</td></tr>
           <tr><td><code>skin</code></td><td>The skin that draws the stage. The default is <code>holo</code>; see <a href="skins.html">Skins and theming</a>.</td></tr>
           <tr><td><code>overlay</code></td><td>A transparent stage inside a <code>&lt;dialog&gt;</code> or a popover; see <a href="overlays.html">Overlays</a>.</td></tr>
           <tr><td><code>bare</code></td><td>No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element, or a page's toasts.</td></tr>

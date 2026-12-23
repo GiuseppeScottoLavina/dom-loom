@@ -3,10 +3,14 @@ import { Spring, clamp01 } from '../core/spring.js';
 const DAMAGE = 0;
 const GAIN = 1;
 
-/** Where a <meter>'s value is against its optimum: 0 good, 1 caution, 2 bad (HTML's three regions). */
-function meterTone(el) {
-  const region = (v) => (v < el.low ? 0 : v > el.high ? 2 : 1);
-  return Math.min(Math.abs(region(el.optimum) - region(el.value)), 2);
+/**
+ * Where a <meter>'s value is against its optimum: 0 good, 1 caution, 2 bad. As the browsers
+ * colour it: a value right on `low` or `high` counts on the better side.
+ */
+export function meterTone({ value, low, high, optimum }) {
+  if (optimum > high) return value >= high ? 0 : value >= low ? 1 : 2;
+  if (optimum < low) return value <= low ? 0 : value <= high ? 1 : 2;
+  return value >= low && value <= high ? 0 : 1;
 }
 
 /**

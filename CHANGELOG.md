@@ -7,6 +7,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Added
 
 - `<input keystroke="glitch">` (in `dom-loom/field`): each character typed tears and settles into its letter, whether the value is valid or not. It draws in the accent colour and plays no sound: the invalid glitch keeps the signal colour and its own. Off with reduced motion. A skin draws it with the `keystroke` hook and times it with `durations.keystroke`.
+- `static` works on a running stage: put on, its content goes back to the page as plain HTML; taken off, the compositor takes it again. Values, focus, caret and listeners stay, and `stage.ready` gives the new answer. Before, a stage read it only when it started. The demo's Ops panel has a switch for it.
 - `STENCIL`, a blend for `PILL`: it covers the box and cuts text and bright lines out of it, dark.
 
 ### Changed
@@ -15,6 +16,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 - Holo skin: placeholders and the number in a badge now reach a contrast of 4.5:1. The number is dark on the signal colour, and so is the text of the selected radio segment, cut out of the fill as it slides over the letters. `--loom-on-signal` sets that colour (the page's `--loom-void` by default): with a dark signal colour, set a light one.
 - A lazy stage out of sight waits while a stage on screen is starting (3 s at most). In Safari the two shared the main thread: on an iPad Pro, this and fewer font files in the demo take its first panel from HTML to the GPU in about 280 ms instead of 405.
 - The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.6. In Safari a key in a focused field no longer holds the page: on an iPad Pro 11" (M1), in the demo, the copy of the panel to the GPU takes about 2 ms per key instead of 27, and scrolling down the whole page the first time loses 6 frames instead of 17. A slow image decode no longer stops the drawing of the page for seconds. In Safari, a positive `tabindex` in a stage now orders its element among that stage's content only. No API change in either package.
+
+### Fixed
+
+- A `<meter>` whose value is right on `low` or `high` gets the colour the browser gives it: with `high="3" optimum="5"`, a value of 3 is good, where the GPU drew it as a caution.
 
 ## 0.8.0 - 2026-12-23
 

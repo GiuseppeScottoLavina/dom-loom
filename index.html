@@ -257,6 +257,12 @@ await stage.<b>transition</b>(() =&gt; showReceipt());</code></pre>
         <code>&lt;details&gt;</code>, and the tabs are the ARIA tabs pattern. Change a value
         from your code and the compositor shows how it changed.
       </p>
+      <fieldset class="drawn" id="drawn">
+        <legend>Draw this panel with</legend>
+        <label><input type="radio" name="drawn" value="gpu" autocomplete="off" checked> GPU</label>
+        <label><input type="radio" name="drawn" value="html" autocomplete="off"> HTML</label>
+        <output id="drawn-out">Canvas on: light, dents and shocks.</output>
+      </fieldset>
     </div>
 
     <loom-stage id="ops" class="panel panel--ops" haptics loading="lazy">
@@ -290,7 +296,7 @@ await stage.<b>transition</b>(() =&gt; showReceipt());</code></pre>
                   <label for="shield" class="loom-caption">Shield cells</label>
                   <output id="shield-out" for="shield">3 / 5</output>
                 </div>
-                <meter id="shield" min="0" max="5" low="2" high="3" optimum="5" value="3" segments="5">3 of 5</meter>
+                <meter id="shield" min="0" max="5" low="2" high="4" optimum="5" value="3" segments="5">3 of 5</meter>
               </div>
               <div class="gauge">
                 <div class="field-row">
@@ -444,6 +450,7 @@ await stage.<b>transition</b>(() =&gt; showReceipt());</code></pre>
         <li data-try="tabs"><strong>Switch tabs<span class="with-keys"> with the arrow keys</span>.</strong> The cut runs the way you move and the old panel crumbles ahead of it.</li>
         <li data-try="intel"><strong>Open Intel.</strong> The roof plan lands as a hologram, and the glass reads what is too small to see. Choose a mark for its brief.</li>
         <li data-try="abort"><strong>Abort the mission.</strong> <span class="with-keys">The panel leans toward the pointer near the button. </span>Confirm, and the controls break apart.</li>
+        <li data-try="html"><strong>Draw it with HTML, then with the GPU again.</strong> The canvas goes and comes back. The hull, the open tab and every button stay as they were.</li>
       </ul>
       <figure class="code">
         <figcaption>The hull bar and the code that hits it</figcaption>

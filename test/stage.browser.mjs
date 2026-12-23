@@ -69,6 +69,16 @@ async function showSettled(page, selector) {
   await page.waitForTimeout(1100);
 }
 
+/** Where the stage's content is and what it holds, to compare before and after a switch. */
+const holds = (page) => page.evaluate(() => {
+  const stage = document.querySelector('#loadout');
+  const field = stage.querySelector('[name=callsign]');
+  return {
+    renderer: stage.dataset.renderer, canvases: stage.querySelectorAll('canvas').length, same: field === window.__field,
+    value: field.value, focus: document.activeElement === field, caret: field.selectionStart, height: Math.round(stage.getBoundingClientRect().height),
+  };
+});
+
 const formActive = (page) => page.evaluate(() => !document.querySelector('#loadout-form').inert);
 
 async function fillValid(page) {
@@ -316,6 +326,54 @@ async function run(path, browser, url) {
   });
   let session = await open(browser, url);
   const { page } = session;
+
+  await check(`${path}: static, put on and taken off a running stage, moves its content out of the canvas and back`, async () => {
+    const { page: p, context, errors: seen } = await open(browser, url);
+    try {
+      await p.locator('#loadout [name=callsign]').pressSequentially('Night');
+      await p.evaluate(() => {
+        const field = (window.__field = document.querySelector('#loadout [name=callsign]'));
+        field.setSelectionRange(2, 2);
+      });
+      const before = await holds(p);
+      assert.deepEqual([before.renderer, before.canvases, before.focus], ['webgpu', 1, true]);
+      for (let i = 0; i < 3; i++) {
+        const ready = await p.evaluate(() => { const s = document.querySelector('#loadout'); s.toggleAttribute('static', true); return s.ready; });
+        assert.equal(ready, 'dom');
+        assert.deepEqual(await holds(p), { ...before, renderer: 'dom', canvases: 0 }, `HTML, round ${i}`);
+        await p.waitForTimeout(150);
+        assert.equal(await p.evaluate(() => document.querySelector('#loadout').dataset.renderer), 'dom', 'and it stays so');
+        assert.equal(await p.evaluate(() => { const s = document.querySelector('#loadout'); s.removeAttribute('static'); return s.ready; }), 'webgpu');
+        assert.deepEqual(await holds(p), before, `GPU, round ${i}`);
+      }
+      // In a hurry: on, off and on again while it starts. The last word counts.
+      const last = await p.evaluate(async () => {
+        const s = document.querySelector('#loadout');
+        const out = [];
+        for (const wait of [0, 0, 5, 20, 40]) {
+          s.toggleAttribute('static', true);
+          s.toggleAttribute('static', false);
+          await new Promise((r) => setTimeout(r, wait));
+          s.toggleAttribute('static', true);
+          await new Promise((r) => setTimeout(r, 400));
+          out.push(`${s.dataset.renderer} ${s.querySelectorAll('canvas').length}`);
+        }
+        s.toggleAttribute('static', false);
+        out.push(await s.ready);
+        return out;
+      });
+      assert.deepEqual(last, ['dom 0', 'dom 0', 'dom 0', 'dom 0', 'dom 0', 'webgpu']);
+      await p.waitForTimeout(1100);
+      // The canvas in use draws and takes a real click; it follows the window's width.
+      await p.click('.segments label:nth-child(3)');
+      assert.ok(await p.evaluate(() => document.querySelector('.segments label:nth-child(3) input').checked));
+      await p.setViewportSize({ width: 700, height: 900 });
+      await p.waitForTimeout(400);
+      const [stageWidth, canvasWidth] = await p.evaluate(() => ['#loadout', '#loadout canvas'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().width)));
+      assert.equal(canvasWidth, stageWidth);
+      assert.deepEqual(seen, []);
+    } finally { await context.close(); }
+  });
 
   await check(`${path}: the compositor draws the stage`, async () => {
     assert.equal(session.renderer, 'webgpu');
