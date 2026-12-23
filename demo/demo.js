@@ -433,6 +433,10 @@ strip.addEventListener('scroll', () => {
   spendTimer = setTimeout(spendLenses, 120);
 }, { passive: true });
 new ResizeObserver(spendLenses).observe(strip);
+for (const lens of lenses) {
+  lens.addEventListener('pointerdown', () => lens.toggleAttribute('data-pressed', true));
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) lens.addEventListener(type, () => lens.removeAttribute('data-pressed'));
+}
 for (const lens of lenses) lens.addEventListener('click', () => {
   const slide = strip.firstElementChild;
   const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;

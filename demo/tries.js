@@ -101,11 +101,16 @@ on('#breach', 'click', () => tried('alarm'));
 const strip = $('#ops-strip');
 strip.addEventListener('click', (e) => { if (e.target.closest('.replay')) tried('replay'); });
 for (const lens of document.querySelectorAll('.strip-lens')) lens.addEventListener('click', () => tried('arrows'));
-new MutationObserver(() => { if ('dragging' in strip.dataset) tried('swipe'); }).observe(strip, { attributeFilter: ['data-dragging'] });
-let from = null;
+let from = null; // where a finger took the strip
 strip.addEventListener('touchstart', () => { from = strip.scrollLeft; }, { passive: true });
 strip.addEventListener('scroll', () => { if (from !== null && Math.abs(strip.scrollLeft - from) > 40) tried('swipe'); }, { passive: true });
 strip.addEventListener('scrollend', () => { from = null; });
+let held = null; // where the mouse did: each step of its drag has a scrollend of its own
+strip.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') held = strip.scrollLeft; });
+addEventListener('pointerup', () => {
+  if (held !== null && Math.abs(strip.scrollLeft - held) > 40) tried('swipe');
+  held = null;
+}, { capture: true });
 const bar = $('#archive [split] > hr');
 new MutationObserver(() => {
   const at = Number(bar.getAttribute('aria-valuenow'));

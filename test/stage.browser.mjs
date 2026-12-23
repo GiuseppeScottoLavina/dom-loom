@@ -1310,21 +1310,40 @@ async function surfaceChecks(path, page) {
     const strip = await page.locator('#ops-strip').boundingBox();
     const y = strip.y + 40;
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#ops-strip')).cursor), 'grab');
+    await page.evaluate(() => {
+      window.stripRecords = [];
+      window.stripChanges = new MutationObserver((list) => window.stripRecords.push(...list));
+      window.stripChanges.observe(document.querySelector('#ops-strip'), { attributes: true });
+    });
     const before = await page.evaluate(() => document.querySelector('#ops-strip').scrollLeft);
     await page.mouse.move(strip.x + strip.width * 0.7, y);
     await page.mouse.down();
     for (let i = 1; i <= 8; i++) await page.mouse.move(strip.x + strip.width * (0.7 - i * 0.06), y);
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#ops-strip')).cursor), 'grabbing');
+    // Let go: it glides to a slide, then snaps again. The strip itself never changed: over
+    // the polyfill that would throw away the pictures it scrolls with.
+    await page.evaluate(() => {
+      const el = document.querySelector('#ops-strip');
+      window.path = [el.scrollLeft];
+      el.addEventListener('scroll', () => window.path.push(el.scrollLeft));
+    });
     await page.mouse.up();
     await page.waitForTimeout(900);
     const state = await page.evaluate(() => ({
       scroll: document.querySelector('#ops-strip').scrollLeft,
       selected: getSelection().toString(),
-      dragging: document.querySelector('#ops-strip').hasAttribute('data-dragging'),
+      cursor: getComputedStyle(document.querySelector('#ops-strip')).cursor,
+      snap: getComputedStyle(document.querySelector('#ops-strip')).scrollSnapType,
+      // (the polyfill's own marks aside)
+      changes: window.stripRecords.map((r) => r.attributeName).filter((name) => !name.startsWith('data-hic-')),
+      path: window.path,
     }));
     assert.ok(state.scroll > before + 50, `it scrolled (${before} -> ${state.scroll})`);
     assert.equal(state.selected, '', 'no text was selected');
-    assert.equal(state.dragging, false);
+    assert.equal(state.cursor, 'grab');
+    assert.equal(state.snap, 'x mandatory');
+    assert.deepEqual(state.changes, [], 'the strip has no attribute changed');
+    assert.ok(new Set(state.path.map(Math.round)).size > 3, `it glides to the slide: ${state.path}`);
     await page.evaluate(() => document.querySelector('#ops-strip').scrollTo({ left: 0 }));
     await page.waitForTimeout(300);
   });

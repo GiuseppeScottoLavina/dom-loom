@@ -459,7 +459,9 @@ loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
 .strip-lens { transition: opacity 0.18s ease-out, visibility 0.18s; }
 .strip-lens[data-spent] { opacity: 0; visibility: hidden; }
 .strip-lens:hover { border-color: var(--holo); color: var(--holo); }
-.strip-lens:active { background: radial-gradient(circle, #0a0e24d9 0 12px, #0a0e2400 16px),
+/* Not :active: over the polyfill, one :active rule in the page's CSS makes every press redraw
+   what is under it, and the strip lost the pictures it scrolls with at each touch. */
+.strip-lens[data-pressed] { background: radial-gradient(circle, #0a0e24d9 0 12px, #0a0e2400 16px),
   radial-gradient(circle at 35% 28%, #ffffff26, #7ff0ff26 50%, #0a0e2433); }
 .strip-lens:focus-visible { outline: 2px solid var(--holo); outline-offset: 3px; }
 /* Once moved, the strip leaves the end of the card before in view: the arrow stands on that,

@@ -1,5 +1,22 @@
 import { Spring } from '../core/spring.js';
 
+// A strip does not snap while the mouse drags it ('dragged', with a closed hand) or while it
+// glides to a slide after that ('gliding'): base.css. These are states of the stage, not
+// attributes or styles of the strip: over the polyfill, a change of the strip throws away the
+// pictures it scrolls with, and in Safari every drag began and ended with a stutter while
+// they were made again. Without :state(), attributes of the strip.
+const MODES = ['dragged', 'gliding'];
+const STATES = Boolean(globalThis.CSS?.supports?.('selector(:state(loom-strip-dragged))'));
+const internals = new WeakMap();
+function setMode(stage, el, mode) {
+  if (STATES && !internals.has(stage)) internals.set(stage, stage.attachInternals());
+  for (const name of MODES) {
+    if (!STATES) el.toggleAttribute(`data-${name}`, name === mode);
+    else if (name === mode) internals.get(stage).states.add(`loom-strip-${name}`);
+    else internals.get(stage).states.delete(`loom-strip-${name}`);
+  }
+}
+
 /**
  * A scroll container with the `carousel` attribute: the mouse can drag it, buttons
  * with aria-controls pointing at it and data-step="1" / "-1" move it a slide, and
@@ -10,6 +27,7 @@ export class Carousels {
     this.stage = stage;
     this.states = new Map();
     this.drag = null;
+    this.glide = null; // { el, timer }: a strip on its way to a slide after a drag
     const root = stage.source;
     const state = (el) => {
       let s = this.states.get(el);
@@ -23,6 +41,7 @@ export class Carousels {
     stage.listen('scroll', (e) => {
       const el = e.target;
       if (!el.matches?.('[carousel]') || !root.contains(el)) return;
+      if (this.glide?.el === el) this.#glide(el);
       const s = state(el);
       const now = performance.now();
       const dt = Math.max(now - s.at, 8);
@@ -44,10 +63,9 @@ export class Carousels {
       if (!d.moved && Math.abs(dx) < 5) return;
       if (!d.moved) {
         d.moved = true;
-        d.el.toggleAttribute('data-dragging', true);
         // Snapping would fight the hand; it comes back on release.
-        d.el.style.scrollSnapType = 'none';
-        d.el.style.scrollBehavior = 'auto';
+        this.#land();
+        setMode(stage, d.el, 'dragged');
       }
       d.el.scrollLeft = d.scroll - dx;
     });
@@ -56,14 +74,17 @@ export class Carousels {
       if (!d || (event.type !== 'blur' && d.pointerId !== event.pointerId)) return;
       this.drag = null;
       if (!d?.moved) return;
-      d.el.removeAttribute('data-dragging');
-      d.el.style.scrollBehavior = '';
       const left = d.el.scrollLeft;
-      d.el.style.scrollSnapType = '';
-      // Re-enabling snapping jumps; glide to the slide it would have snapped to.
+      setMode(stage, d.el, null);
+      // Re-enabling snapping jumps to a slide: go there gliding instead, and snap again once
+      // there (Safari would snap at the first step).
       const target = d.el.scrollLeft;
-      d.el.scrollLeft = left;
-      d.el.scrollTo({ left: target, behavior: stage.reduced ? 'auto' : 'smooth' });
+      if (!stage.reduced && Math.abs(target - left) >= 1) {
+        setMode(stage, d.el, 'gliding');
+        d.el.scrollLeft = left;
+        d.el.scrollTo({ left: target, behavior: 'smooth' });
+        this.#glide(d.el);
+      }
       // A drag is not a click on the slide under the pointer.
       const swallow = (e) => e.stopPropagation();
       stage.addEventListener('click', swallow, { capture: true, once: true });
@@ -83,6 +104,68 @@ export class Carousels {
       el.scrollBy({ left: by, behavior: stage.reduced ? 'auto' : 'smooth' });
       stage.play('swipe');
     });
+    // On a touch screen without native HTML-in-Canvas, a strip in view gets its pictures
+    // ready before the first drag (see #warm).
+    if (globalThis.matchMedia?.('(pointer: coarse)').matches && globalThis.IntersectionObserver) {
+      this.waiting = new Set(); // strips in view, until the page is still
+      this.view = new IntersectionObserver((entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          if (intersectionRatio >= 0.99) this.waiting.add(target);
+          else this.waiting.delete(target);
+        }
+        this.#settle();
+      }, { threshold: 0.99 });
+      stage.listenGlobal('scroll', () => this.#settle(), { capture: true, passive: true });
+      this.sync(); // the stage may have read its content before this component arrived
+    }
+  }
+  /** `el` glides until it has not scrolled for a moment. */
+  #glide(el) {
+    clearTimeout(this.glide?.timer);
+    this.glide = { el, timer: setTimeout(() => this.#land(), 150) };
+  }
+  #land() {
+    if (!this.glide) return;
+    clearTimeout(this.glide.timer);
+    setMode(this.stage, this.glide.el, null);
+    this.glide = null;
+  }
+  /** Warms the strips in view once nothing has scrolled for a moment. */
+  #settle() {
+    clearTimeout(this.timer);
+    this.timer = this.waiting.size ? setTimeout(() => this.#warm(), 200) : 0;
+  }
+  /**
+   * The polyfill draws a scrolling strip from pictures of its parts. For a mouse it makes
+   * them when the pointer comes over the strip. For a finger it makes them after a repaint
+   * of the canvas, and only if the strip is in view then: one that the page scrolled into
+   * view later had none, and its first drag stuttered while they were made. So the strip
+   * tells it that a pointer came and went. The events do not bubble: only listeners in the
+   * capture phase see them.
+   */
+  #warm() {
+    this.timer = 0;
+    const stage = this.stage;
+    // Not drawing yet: emit() asks again.
+    if (stage.dataset.renderer !== 'webgpu') return;
+    const strips = [...this.waiting];
+    this.waiting.clear();
+    if (String(stage.dataset.mode).startsWith('native')) return;
+    for (const el of strips) {
+      if (!stage.source.contains(el)) continue;
+      for (const type of ['pointerover', 'pointerout']) {
+        el.dispatchEvent(new PointerEvent(type, { composed: true, pointerType: 'mouse' }));
+      }
+    }
+  }
+  sync() {
+    if (!this.view) return;
+    for (const el of this.stage.source.querySelectorAll('[carousel]')) this.view.observe(el);
+  }
+  dispose() {
+    this.#land();
+    clearTimeout(this.timer);
+    this.view?.disconnect();
   }
   step(now, dt) {
     let active = false;
@@ -99,6 +182,7 @@ export class Carousels {
     return active;
   }
   emit(scene) {
+    if (this.waiting?.size && !this.timer) this.#settle();
     for (const [el, s] of this.states) {
       if (!this.stage.visible(el) || Math.abs(s.speed.x) < 0.002) continue;
       this.stage.draw('bend', scene, { el, rect: this.stage.rectOf(el), speed: s.speed.x });

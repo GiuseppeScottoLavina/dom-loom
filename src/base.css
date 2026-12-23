@@ -152,7 +152,13 @@ loom-stage :where([carousel]) {
 loom-stage :where([carousel])::-webkit-scrollbar { display: none; }
 /* It is dragged, not selected: a hand, and no text selection (fields keep theirs). */
 loom-stage :where([carousel]) { cursor: grab; user-select: none; -webkit-user-select: none; }
-loom-stage :where([carousel][data-dragging]) { cursor: grabbing; }
+/* While the mouse drags it, and while it glides to a slide after: no snapping, which would
+   fight the hand (behaviors/carousels.js). Rules apart: a browser without :state() drops
+   the ones that name it. */
+loom-stage:state(loom-strip-dragged) :where([carousel]) { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; }
+loom-stage:state(loom-strip-gliding) :where([carousel]) { scroll-snap-type: none !important; }
+loom-stage :where([carousel][data-dragged]) { cursor: grabbing; scroll-snap-type: none !important; scroll-behavior: auto !important; }
+loom-stage :where([carousel][data-gliding]) { scroll-snap-type: none !important; }
 loom-stage :where([carousel] :is(input, textarea, [contenteditable])) { cursor: auto; user-select: text; -webkit-user-select: text; }
 loom-stage :where([carousel] > *) { scroll-snap-align: start; }
 
