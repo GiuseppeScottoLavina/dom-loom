@@ -11,6 +11,8 @@ async function open(browser, reducedMotion = 'no-preference') {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
   await page.waitForSelector('#demo-loader', { state: 'detached' });
+  // The loader goes after 2.5 s in any case: on a busy machine the GPU may not draw the panel yet.
+  assert.equal(await page.evaluate(() => document.querySelector('#loadout').ready), 'webgpu');
   await page.evaluate(() => {
     const stage = document.querySelector('#loadout');
     const { draw, play } = stage;
