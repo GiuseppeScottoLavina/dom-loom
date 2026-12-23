@@ -21,7 +21,7 @@ Start with a working HTML interaction. Put the controls that belong together ins
 
 ## Run a complete interaction
 
-This guide targets DomLoom 0.7.7. Check the installed package version before relying on the touch select focus fix. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
+This guide targets DomLoom 0.8.0. Check the installed package version before relying on the touch select focus fix. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
 
 Create these two files side by side. In a blank app run `npx vite` from that directory and open the URL it prints.
 
@@ -124,7 +124,7 @@ Use native `input`, `change`, `click`, `submit` and `reset` events for applicati
 
 ### Experimental effects
 
-These effects come after 0.7.7 and may still change. The full `dom-loom` entry leaves them out: check that the installed package exports the entry, then import it by name. They are visual only. The application state changes at once and never waits for them; with reduced motion or on the DOM renderer nothing is drawn. Use one for one moment that means something, not as decoration on every control.
+These effects came with 0.8.0 and may still change. The full `dom-loom` entry leaves them out: check that the installed package exports the entry, then import it by name. They are visual only. The application state changes at once and never waits for them; with reduced motion or on the DOM renderer nothing is drawn. Use one for one moment that means something, not as decoration on every control.
 
 | Moment | Markup and application contract | Entry |
 | --- | --- | --- |
