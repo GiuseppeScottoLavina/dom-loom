@@ -9,7 +9,7 @@
   box-sizing: border-box;
   border-radius: 11px;
   background: var(--loom-signal);
-  color: var(--loom-void);
+  color: var(--loom-on-signal);
   font: 700 11px/1 var(--loom-mono);
   font-variant-numeric: tabular-nums;
   vertical-align: 2px;

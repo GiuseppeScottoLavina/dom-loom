@@ -216,7 +216,7 @@ export interface LoomStrings {
  */
 export declare function defineStrings(lang: string, strings: Partial<LoomStrings>): void;
 
-/** Blends of paint primitives: PILL takes all five; TONE takes BEHIND, OVER, INK and INVERT; FOCUS takes OVER and INK. */
+/** Blends of paint primitives: PILL takes all six; TONE takes BEHIND, OVER, INK and INVERT; FOCUS takes OVER and INK. */
 export declare const ADD: 0;
 export declare const BEHIND: 1;
 export declare const OVER: 2;
@@ -224,6 +224,8 @@ export declare const OVER: 2;
 export declare const INK: 3;
 /** Reverses the picture: ink turns paper-white and paper turns ink (the colour is unused). */
 export declare const INVERT: 4;
+/** Paints the whole box and cuts text and bright lines out of it, dark. */
+export declare const STENCIL: 5;
 
 
 export declare function audio(): AudioContext | null;

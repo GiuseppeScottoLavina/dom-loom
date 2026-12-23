@@ -59,12 +59,94 @@ async function check(browser, url, path, [width, height, hasTouch]) {
   } finally { await page.close(); }
 }
 
+// Every suggestion can be done as it says, and ticks itself: only the one just done.
+async function tries(browser, url, path) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const centre = async (selector) => {
+    const box = await page.locator(selector).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const drag = async (selector, dx) => {
+    const [x, y] = await centre(selector);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  const hold = async (selector) => {
+    await page.mouse.move(...await centre(selector));
+    await page.mouse.down();
+    await page.waitForTimeout(1200);
+    await page.mouse.up();
+  };
+  const at = (id) => page.locator(id).evaluate((el) => { el.scrollIntoView({ block: 'center' }); return el.ready; });
+  const steps = {
+    empty: () => hold('#loadout button[type=submit]'),
+    type: () => page.locator('[name=callsign]').pressSequentially('Nightjar'),
+    role: () => page.click('.segments label:nth-child(3)'),
+    tab: () => page.keyboard.press('Tab'),
+    altitude: async () => {
+      const box = await page.locator('#altitude').boundingBox();
+      await page.mouse.click(box.x + box.width * 0.7, box.y + box.height / 2);
+    },
+    hold: async () => { await page.click('.consent'); await hold('#loadout button[type=submit]'); },
+    hit: async () => { await at('#ops'); await page.click('#hit'); },
+    heat: async () => { for (let i = 0; i < 3; i++) await page.click('#hit'); },
+    uplink: () => page.click('#link'),
+    tabs: async () => { await page.click('#tab-vitals'); await page.keyboard.press('ArrowRight'); },
+    intel: () => page.click('#tab-intel'),
+    abort: async () => {
+      await page.click('#tab-vitals');
+      await page.waitForTimeout(600);
+      await page.click('#abort');
+      await page.waitForTimeout(900);
+      await hold('#abort-dialog button[value=abort]');
+    },
+    page: async () => { await at('#roster'); await page.click('[data-page="2"]'); },
+    sort: async () => { for (let i = 0; i < 2; i++) { await page.click('#roster-table th:nth-child(5) button'); await page.waitForTimeout(900); } },
+    header: async () => { await page.focus('#roster-table th:nth-child(3) button'); await page.keyboard.press('Enter'); },
+    crates: async () => { await at('#req'); await page.click('[aria-controls=crates][data-step="1"]'); },
+    exfil: async () => { await page.locator('[name=exfil]').pressSequentially('ra'); await page.keyboard.press('Escape'); },
+    add: async () => { await page.locator('#tag-input').pressSequentially('Thermite'); await page.keyboard.press('Enter'); },
+    remove: async () => { await page.waitForTimeout(1200); await page.click('#tags li:first-child button'); },
+    file: () => page.setInputFiles('[name=intel]', { name: 'map.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }),
+    ping: async () => { await at('#comms'); await page.click('#ping'); },
+    alarm: () => page.click('#breach'),
+    decrypt: () => page.click('#decrypt'),
+    replay: async () => { await at('#archive'); await page.click('#ops-strip article:first-child .replay'); },
+    arrows: () => page.click('#strip-next'),
+    swipe: async () => { await page.waitForTimeout(700); await drag('#ops-strip', -160); },
+    split: () => drag('#archive [split] > hr', -400),
+  };
+  try {
+    await page.goto(url);
+    await page.waitForSelector('#demo-loader', { state: 'detached' });
+    await page.waitForTimeout(800);
+    const done = () => page.evaluate(() => [...document.querySelectorAll('[data-try][data-done]')].map((li) => li.dataset.try));
+    const all = await page.evaluate(() => [...document.querySelectorAll('[data-try]')].map((li) => li.dataset.try));
+    assert.deepEqual([...all].sort(), Object.keys(steps).sort());
+    const expected = [];
+    for (const [name, act] of Object.entries(steps)) {
+      await act();
+      await page.waitForSelector(`[data-try="${name}"][data-done]`, { state: 'attached', timeout: 8000 }).catch(() => assert.fail(`${name} did not tick`));
+      expected.push(name);
+      assert.deepEqual((await done()).sort(), [...expected].sort(), `after ${name}`);
+    }
+    assert.match(await page.textContent('#tried'), new RegExp(`^All ${all.length} tried`));
+    assert.deepEqual(errors, []);
+    console.log('ok', path, 'every suggestion ticks');
+  } finally { await page.close(); }
+}
+
 const { server, url } = await startServer();
 try {
   await Promise.all((process.argv.includes('--native') ? ['native'] : ['native', 'polyfill']).map(async (path) => {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
       for (const size of [[1440, 900, false], [820, 1180, true], [390, 844, true], [320, 640, true]]) await check(browser, url, path, size);
+      await tries(browser, url, path);
     } finally { await browser.close(); }
   }));
 } finally { await server.close(); }

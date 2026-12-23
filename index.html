@@ -222,13 +222,14 @@
         <code>npm install dom-loom</code>
         <button type="button" data-copy="npm install dom-loom" aria-label="Copy the install command">Copy</button>
       </div>
-      <ul class="try">
-        <li><strong>Type a Callsign.</strong> Each letter glitches in and settles.</li>
-        <li><strong>Pick another role.</strong> The insignia flows from one shape into the next.</li>
-        <li><strong>Hold Deploy</strong> until it fires. A tap is not enough.</li>
-        <li><strong>Leave Callsign empty</strong> and deploy. The whole field breaks up.</li>
-        <li><strong>Drag Drop altitude</strong> fast and let go.</li>
-        <li class="with-keys"><strong>Press Tab</strong> to move through the form. The brackets follow focus.</li>
+      <p class="try-head" id="try-loadout">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-loadout">
+        <li data-try="type"><strong>Type a Callsign.</strong> Each letter glitches in and settles.</li>
+        <li data-try="role"><strong>Pick another role.</strong> The insignia flows from one shape into the next.</li>
+        <li data-try="hold"><strong>Hold Deploy</strong> until it fires. A tap is not enough.</li>
+        <li data-try="empty"><strong>Leave Callsign empty</strong> and deploy. The whole field breaks up.</li>
+        <li data-try="altitude"><strong>Drag Drop altitude</strong> fast and let go.</li>
+        <li class="with-keys" data-try="tab"><strong>Press Tab</strong> to move through the form. The brackets follow focus.</li>
       </ul>
       <figure class="code">
         <figcaption>The markup of the panel, minus labels</figcaption>
@@ -435,13 +436,14 @@ await stage.<b>transition</b>(() =&gt; showReceipt());</code></pre>
     </loom-stage>
 
     <div class="more">
-      <ul class="try">
-        <li><strong>Take a hit.</strong> The hull drops at once, a shock bends the whole panel, and the white trail drains after a beat.</li>
-        <li><strong>Hit again, quickly.</strong> The hull heats up with the pace of the hits, then cools when you stop.</li>
-        <li><strong>Open the uplink.</strong> The bar sweeps until there is a value, then fills to a flash.</li>
-        <li><strong>Switch tabs<span class="with-keys"> with the arrow keys</span>.</strong> The cut runs the way you move and the old panel crumbles ahead of it.</li>
-        <li><strong>Open Intel.</strong> The roof plan lands as a hologram, and the glass reads what is too small to see. Choose a mark for its brief.</li>
-        <li><strong>Abort the mission.</strong> <span class="with-keys">The panel leans toward the pointer near the button. </span>Confirm, and the controls break apart.</li>
+      <p class="try-head" id="try-ops">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-ops">
+        <li data-try="hit"><strong>Take a hit.</strong> The hull drops at once, a shock bends the whole panel, and the white trail drains after a beat.</li>
+        <li data-try="heat"><strong>Hit again, quickly.</strong> The hull heats up with the pace of the hits, then cools when you stop.</li>
+        <li data-try="uplink"><strong>Open the uplink.</strong> The bar sweeps until there is a value, then fills to a flash.</li>
+        <li data-try="tabs"><strong>Switch tabs<span class="with-keys"> with the arrow keys</span>.</strong> The cut runs the way you move and the old panel crumbles ahead of it.</li>
+        <li data-try="intel"><strong>Open Intel.</strong> The roof plan lands as a hologram, and the glass reads what is too small to see. Choose a mark for its brief.</li>
+        <li data-try="abort"><strong>Abort the mission.</strong> <span class="with-keys">The panel leans toward the pointer near the button. </span>Confirm, and the controls break apart.</li>
       </ul>
       <figure class="code">
         <figcaption>The hull bar and the code that hits it</figcaption>
@@ -542,10 +544,11 @@ hull.value -= 18;</code></pre>
     </loom-stage>
 
     <div class="more">
-      <ul class="try">
-        <li><strong>Sort by Health twice.</strong> The bars travel with their rows.</li>
-        <li><strong>Go to page 2.</strong> The marker stretches over and the rows are cut in.</li>
-        <li class="with-keys"><strong>Tab to a column header and press Enter.</strong> Sorting is a real button.</li>
+      <p class="try-head" id="try-roster">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-roster">
+        <li data-try="sort"><strong>Sort by Health twice.</strong> The bars travel with their rows.</li>
+        <li data-try="page"><strong>Go to page 2.</strong> The marker stretches over and the rows are cut in.</li>
+        <li class="with-keys" data-try="header"><strong>Tab to a column header and press Enter.</strong> Sorting is a real button.</li>
       </ul>
       <figure class="code">
         <figcaption>The whole API of the table</figcaption>
@@ -646,12 +649,13 @@ table.addEventListener('<b>loom-sorted</b>', (e) =&gt; …);</code></pre>
     </loom-stage>
 
     <div class="more">
-      <ul class="try">
-        <li><strong>Add a tag.</strong> The letters you typed leave the field and become the chip.</li>
-        <li><strong>Remove a tag.</strong> It crumbles and the others close the gap.</li>
-        <li><strong>Press + on Ammo crates.</strong> The digits roll over.</li>
-        <li><strong>Type in Extraction point.</strong> The list unfolds inside the stage.</li>
-        <li class="with-keys"><strong>Drag a file from your desktop onto the drop zone.</strong> The panel twists toward it.</li>
+      <p class="try-head" id="try-req">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-req">
+        <li data-try="add"><strong>Add a tag.</strong> The letters you typed leave the field and become the chip.</li>
+        <li data-try="remove"><strong>Remove a tag.</strong> It crumbles and the others close the gap.</li>
+        <li data-try="crates"><strong>Press + on Ammo crates.</strong> The digits roll over.</li>
+        <li data-try="exfil"><strong>Type in Extraction point.</strong> The list unfolds inside the stage.</li>
+        <li class="with-keys" data-try="file"><strong>Drag a file from your desktop onto the drop zone.</strong> The panel twists toward it.</li>
       </ul>
       <figure class="code">
         <figcaption>What DomLoom adds to plain HTML here</figcaption>
@@ -724,10 +728,11 @@ table.addEventListener('<b>loom-sorted</b>', (e) =&gt; …);</code></pre>
     </loom-stage>
 
     <div class="more">
-      <ul class="try">
-        <li><strong>Ping the squad.</strong> The button lights up like a lamp and its light rakes across the panel. A toast counts down<span class="with-keys">; point at it to hold it</span>. The reply bumps the badge.</li>
-        <li><strong>Trigger the alarm.</strong> It lands with a shock and the signal ring takes the hit.</li>
-        <li><strong>Decrypt the intercept.</strong> The placeholder scans until the text assembles.</li>
+      <p class="try-head" id="try-comms">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-comms">
+        <li data-try="ping"><strong>Ping the squad.</strong> The button lights up like a lamp and its light rakes across the panel. A toast counts down<span class="with-keys">; point at it to hold it</span>. The reply bumps the badge.</li>
+        <li data-try="alarm"><strong>Trigger the alarm.</strong> It lands with a shock and the signal ring takes the hit.</li>
+        <li data-try="decrypt"><strong>Decrypt the intercept.</strong> The placeholder scans until the text assembles.</li>
       </ul>
       <figure class="code">
         <figcaption>A toast is any child of a toasts region</figcaption>
@@ -825,11 +830,12 @@ toasts.append(Object.assign(document.createElement('li'),
     </div>
 
     <div class="more">
-      <ul class="try">
-        <li class="with-keys"><strong>Move over a card, then press Replay on it.</strong> The click lands on the turned card.</li>
-        <li><strong>Move the strip</strong> with the arrows. The cards bend under their glass.</li>
-        <li><strong><span class="with-keys">Drag</span><span class="with-touch">Swipe</span> the strip fast.</strong> It curves like film.</li>
-        <li><strong>Pull the splitter all the way to one side</strong> and let go.</li>
+      <p class="try-head" id="try-archive">Try it <span class="try-count" role="status"></span></p>
+      <ul class="try" aria-labelledby="try-archive">
+        <li class="with-keys" data-try="replay"><strong>Move over a card, then press Replay on it.</strong> The click lands on the turned card.</li>
+        <li data-try="arrows"><strong>Move the strip</strong> with the arrows. The cards bend under their glass.</li>
+        <li data-try="swipe"><strong><span class="with-keys">Drag</span><span class="with-touch">Swipe</span> the strip fast.</strong> It curves like film.</li>
+        <li data-try="split"><strong>Pull the splitter all the way to one side</strong> and let go.</li>
       </ul>
       <figure class="code">
         <figcaption>Three attributes</figcaption>
@@ -857,6 +863,7 @@ toasts.append(Object.assign(document.createElement('li'),
         <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/CHANGELOG.md">Changelog</a>
       </nav>
     </div>
+    <p class="foot-tried" id="tried"></p>
     <p class="foot-legal">MIT licence · Giuseppe Scotto Lavina</p>
   </footer>
 

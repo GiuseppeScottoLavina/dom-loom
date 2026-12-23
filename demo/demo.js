@@ -14,6 +14,7 @@ import '../src/components/magnetic.js';
 import { scorch } from '../src/components/material.js';
 import '../src/components/portal.js';
 import { audio } from '../src/core/audio.js';
+import { tried } from './tries.js';
 
 const stage = document.querySelector('#loadout');
 const form = document.querySelector('#loadout-form');
@@ -164,6 +165,7 @@ linkButton.addEventListener('click', () => {
       done = Math.min(100, done + Math.round(between(5, 14)));
       uplink.value = done;
       uplinkOut.value = done < 100 ? `${done} %` : 'Linked · 2.4 MB';
+      if (done === 100) tried('uplink');
       if (done < 100) setTimeout(step, between(110, 260));
       else linkButton.disabled = false;
     };
@@ -317,6 +319,7 @@ decryptButton.addEventListener('click', () => {
     decryptOut.value = 'Done';
     decryptButton.disabled = false;
     toast('Intercept 0412 decrypted', 'good');
+    tried('decrypt');
   }, 1600);
 });
 
@@ -350,6 +353,7 @@ abortDialog.addEventListener('close', async () => {
     missionLive.hidden = true;
   }, { morph: [missionLive], cut: false, exit: 'shatter', sound: 'remove' });
   aborted.hidden = false;
+  tried('abort');
   opsStage.reveal(aborted);
   document.querySelector('#redeploy').focus({ preventScroll: true });
 });

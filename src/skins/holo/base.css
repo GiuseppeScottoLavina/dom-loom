@@ -18,6 +18,7 @@
   --loom-dim: #8d99c7;
   --loom-holo: #7ff0ff;
   --loom-signal: #ff3d6e;
+  --loom-on-signal: var(--loom-void); /* text on the signal colour */
   --loom-warn: #ffc857;
   --loom-cut: 18px;
   --loom-font: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
@@ -542,6 +543,10 @@
   pointer-events: none;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]:checked))::after { opacity: 1; }
+/* Its text is the colour for text on the signal. On the GPU path it stays ink, from
+   the first picture made for it (loading): the pill cuts it out, and would cover a dark one. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu], [data-renderer=loading]) :where(label:has(> input[type=radio]:checked):not([rating] *)) { color: var(--loom-on-signal); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu], [data-renderer=loading]) :where(input[type=radio]:checked) { background: var(--loom-on-signal); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox]:not([role=switch]):checked) {
   border-color: var(--loom-holo);
   background: color-mix(in srgb, var(--loom-holo) 45%, transparent);

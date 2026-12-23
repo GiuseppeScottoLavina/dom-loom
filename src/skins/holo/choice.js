@@ -3,16 +3,20 @@ import { extendSkin } from '../../core/skin.js';
 import { tone } from '../../core/audio.js';
 import { PILL } from '../../primitives/pill.js';
 import { RING } from '../../primitives/ring.js';
-import { BEHIND, OVER } from '../../core/scene.js';
+import { BEHIND, OVER, STENCIL } from '../../core/scene.js';
 import { clamp01, easeOutCubic } from '../../core/spring.js';
 import { center } from './util.js';
 import { glass } from './glass.js';
+
+const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 extendSkin('holo', {
   choice(scene, { rect, alpha, motion }, { colors, reduced }) {
     const pill = [rect[0] + 3, rect[1], rect[2] - 6, rect[3]];
     if (!reduced) glass(scene, pill, motion, -0.2);
-    scene.push(PILL, pill, [1, -0.2, 10, alpha], colors.signal, BEHIND);
+    // Dark text on the signal: the pill cuts each letter out as it passes over it.
+    const dark = luma(colors.onSignal) < luma(colors.signal);
+    scene.push(PILL, pill, [1, -0.2, 10, alpha], colors.signal, dark ? STENCIL : BEHIND);
   },
 
   switch(scene, { rect: r, position, velocity, on }, { colors }) {

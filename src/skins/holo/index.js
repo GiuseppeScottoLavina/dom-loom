@@ -73,6 +73,7 @@ export const holo = defineSkin({
   tokens: {
     holo: ['--loom-holo', '#7ff0ff'],
     signal: ['--loom-signal', '#ff3d6e'],
+    onSignal: ['--loom-on-signal', '#0a0e24'],
     warn: ['--loom-warn', '#ffc857'],
     ink: ['--loom-ink', '#e8f4ff'],
     line: ['--loom-line', '#2b3766'],

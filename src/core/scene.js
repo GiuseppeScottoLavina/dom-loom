@@ -11,12 +11,13 @@ export const UNIFORM_FLOATS = 64; // 16 x vec4f
 export const FIELD_COLS = 64;
 export const FIELD_ROWS = 40;
 
-// Blends of the paint primitives (PILL takes all five; TONE BEHIND, OVER, INK, INVERT; FOCUS OVER, INK).
+// Blends of the paint primitives (PILL takes these and STENCIL; TONE BEHIND, OVER, INK, INVERT; FOCUS OVER, INK).
 export const ADD = 0; // light added on top
 export const BEHIND = 1; // paints the dark parts only: text and bright lines stay on top
 export const OVER = 2; // ordinary alpha blend
 export const INK = 3; // ink on paper: multiplies, so black stays black and white paper takes the colour
 export const INVERT = 4; // reverses the picture (the colour is unused): ink turns paper-white, paper turns ink
+export const STENCIL = 5; // paints all of the box and cuts text and bright lines out of it, dark; its glow is light
 
 // Uniform slots (floats).
 export const U = {
