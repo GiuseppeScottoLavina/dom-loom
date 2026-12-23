@@ -1,5 +1,5 @@
 import { isListMutation } from './list-elements.js';
-import { scheduleLazyStage } from './lazy-stage.js';
+import { noteStart, scheduleLazyStage } from './lazy-stage.js';
 import { behaviorList } from './behaviors.js';
 import { createCompositor, warmCompositor } from './compositor.js';
 import { wordFor } from './strings.js';
@@ -486,9 +486,11 @@ export class LoomStage extends ElementBase {
       this.#startEnhancement = scheduleLazyStage(this, () => {
         this.#startEnhancement = null;
         this.#ready = this.#enhance(generation);
+        noteStart(this, this.#ready);
       }, connection);
     } else {
       this.#ready = this.#enhance(generation);
+      noteStart(this, this.#ready);
     }
   }
 

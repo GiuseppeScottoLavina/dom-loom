@@ -6,14 +6,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   plugins: [{
-    name: 'demo-woff2-fonts',
-    enforce: 'pre',
-    transform(css, id) {
-      if (!id.includes('/@fontsource/chakra-petch/') || !id.endsWith('.css')) return;
-      // The snapshotter embeds every listed source. Keep one format per Unicode range.
-      return css.replace(/,\s*url\([^)]+\.woff\)\s*format\(['"]woff['"]\)/g, '');
-    },
-  }, {
     name: 'demo-loader-styles',
     apply: 'build',
     transformIndexHtml: {

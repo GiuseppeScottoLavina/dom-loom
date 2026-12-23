@@ -13,6 +13,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 - Holo skin: on a touch screen (`pointer: coarse`) buttons, fields, tabs, radio segments, sortable headers, page links, menu items, sliders, stars and remove buttons are about 44 px. The size comes from the skin's zero-specificity padding and sizes, so a page's own still win; with a mouse nothing grows. A chip's remove button is now as tall as the chip (32 px instead of 22, the chip keeps its height), the other remove buttons are 24 px, and breadcrumb links have a taller hit area.
 - Holo skin: placeholders and the number in a badge now reach a contrast of 4.5:1. The number is dark on the signal colour, and so is the text of the selected radio segment, cut out of the fill as it slides over the letters. `--loom-on-signal` sets that colour (the page's `--loom-void` by default): with a dark signal colour, set a light one.
+- A lazy stage out of sight waits while a stage on screen is starting (3 s at most). In Safari the two shared the main thread: on an iPad Pro, this and fewer font files in the demo take its first panel from HTML to the GPU in about 280 ms instead of 405.
 
 ## 0.8.0 - 2026-12-23
 

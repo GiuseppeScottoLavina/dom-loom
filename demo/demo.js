@@ -1,9 +1,4 @@
-import '@fontsource/chakra-petch/400.css';
-import '@fontsource/chakra-petch/500.css';
-import '@fontsource/chakra-petch/600.css';
-import '@fontsource/chakra-petch/700.css';
-import '@fontsource-variable/big-shoulders-display';
-import '@fontsource-variable/jetbrains-mono';
+import './fonts.css';
 import '../src/loom.css';
 import './demo.css';
 import '../src/index.js';

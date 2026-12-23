@@ -2,6 +2,25 @@
 const documents = new WeakMap();
 const QUIET_MS = 120;
 const START_GAP_MS = 120;
+// How long a start on screen may keep those out of sight waiting.
+const FIRST_MS = 3000;
+
+// The stages that are starting, by document, each with the time it began.
+const starting = new WeakMap();
+
+/** A stage is starting until `done` settles: while it is on screen, the lazy ones out of sight wait for it. */
+export function noteStart(stage, done) {
+  const doc = stage.ownerDocument;
+  if (!doc) return;
+  const running = starting.get(doc) ?? new Map();
+  starting.set(doc, running);
+  running.set(stage, doc.defaultView?.performance.now() ?? 0);
+  const over = () => {
+    running.delete(stage);
+    documents.get(doc)?.look();
+  };
+  done.then(over, over);
+}
 
 function queueFor(doc) {
   let queue = documents.get(doc);
@@ -57,6 +76,16 @@ function queueFor(doc) {
     return ranked.shift();
   }
 
+  // The stage on screen comes first: started next to it, one out of sight took the main thread from
+  // it (Safari on an iPad Pro: 150 ms more before its first picture).
+  function firstWait(stage, now) {
+    const running = [...starting.get(doc) ?? []].filter(([other, at]) => other !== stage && now < at + FIRST_MS);
+    if (!running.length) return 0;
+    const [next, ...others] = measure([stage, ...running.map(([other]) => other)]);
+    if (next.visible) return 0;
+    return Math.max(0, ...others.map((other, i) => (other.visible ? running[i][1] + FIRST_MS - now : 0)));
+  }
+
   function arm(delay) {
     if (timer !== null) return;
     timer = win.setTimeout(() => {
@@ -80,6 +109,12 @@ function queueFor(doc) {
     }
     const quiet = now >= lastScroll + QUIET_MS;
     const stage = nextStage(quiet);
+    const wait = stage ? firstWait(stage, now) : 0;
+    if (wait) {
+      ranked = [];
+      arm(wait);
+      return;
+    }
     if (stage) starts.get(stage)();
     else if (!quiet) {
       arm(lastScroll + QUIET_MS - now);
@@ -105,6 +140,12 @@ function queueFor(doc) {
     add(stage, start) {
       starts.set(stage, start);
       observer.observe(stage);
+    },
+    // A start is over: whoever waited for it need not wait for the timer.
+    look() {
+      win.clearTimeout(timer);
+      timer = null;
+      flush();
     },
     started() { lastStart = win.performance.now(); },
     remove(stage) {

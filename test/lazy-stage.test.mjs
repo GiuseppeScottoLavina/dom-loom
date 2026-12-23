@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scheduleLazyStage } from '../src/core/lazy-stage.js';
+import { noteStart, scheduleLazyStage } from '../src/core/lazy-stage.js';
 
 function fixture() {
   let observers = 0;
@@ -187,4 +187,46 @@ test('a stage held by a page stage around it waits, does not stop the others, an
   assert.deepEqual(started, [free, held]);
   assert.equal(env.timers, 0);
   assert.ok(env.observer.disconnected);
+});
+
+test('stages out of sight wait for a start on screen to end, for 3 s at most', async () => {
+  const env = fixture();
+  const started = [];
+  const connection = new AbortController();
+  const [onScreen, below, seen] = [env.stage(), env.stage(2000), env.stage(500)];
+  env.advance(1000);
+  const { promise, resolve } = Promise.withResolvers();
+  noteStart(onScreen, promise);
+  for (const stage of [below, seen]) scheduleLazyStage(stage, () => started.push(stage), connection.signal);
+  env.observer.deliver({ target: below, isIntersecting: true }, { target: seen, isIntersecting: true });
+  assert.deepEqual(started, [seen], 'one that is on screen does not wait');
+  env.advance(1000);
+  assert.deepEqual(started, [seen]);
+  resolve();
+  await promise;
+  await null;
+  assert.deepEqual(started, [seen, below], 'it starts as soon as the other is ready');
+
+  const later = env.stage(2000);
+  noteStart(onScreen, new Promise(() => {}));
+  scheduleLazyStage(later, () => started.push(later), connection.signal);
+  env.advance(200);
+  env.observer.deliver({ target: later, isIntersecting: true });
+  assert.equal(started.length, 2);
+  env.advance(2800);
+  assert.deepEqual(started, [seen, below, later], 'a start that never ends holds nobody for longer');
+  connection.abort();
+});
+
+test('a start out of sight holds nobody', () => {
+  const env = fixture();
+  const started = [];
+  const connection = new AbortController();
+  noteStart(env.stage(1500), new Promise(() => {}));
+  const below = env.stage(2000);
+  env.advance(1000);
+  scheduleLazyStage(below, () => started.push(below), connection.signal);
+  env.observer.deliver({ target: below, isIntersecting: true });
+  assert.deepEqual(started, [below]);
+  connection.abort();
 });
