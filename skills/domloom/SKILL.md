@@ -95,7 +95,7 @@ Try submitting an empty field. The browser should keep the form open and identif
 
 ## Pick the markup that activates the effect
 
-The full `dom-loom` entry registers every row. For a smaller bundle, keep `import 'dom-loom/style.css'` and replace `import 'dom-loom'` with imports for the features you use, e.g. `import 'dom-loom/forms'` and `import 'dom-loom/tabs'`. Each feature imports core. `dom-loom/forms` groups exactly `choice`, `field`, `number` and `range`. The entries below are relative to `dom-loom/`.
+The full `dom-loom` entry registers every row of this table. For a smaller bundle, keep `import 'dom-loom/style.css'` and replace `import 'dom-loom'` with imports for the features you use, e.g. `import 'dom-loom/forms'` and `import 'dom-loom/tabs'`. Each feature imports core. `dom-loom/forms` groups exactly `choice`, `field`, `number` and `range`. The entries below are relative to `dom-loom/`.
 
 | Interaction | Markup and application contract | Entry |
 | --- | --- | --- |
@@ -121,6 +121,22 @@ The full `dom-loom` entry registers every row. For a smaller bundle, keep `impor
 | Modal dialog, popover or menu | Put the native `dialog` or `[popover]` outside the ordinary stage. Place a separate `<loom-stage overlay>` directly inside it (`overlay="zoom"` to open at scale, `"right"` for a drawer); one dialog whose content changes on every opening works too. Use `showModal()`, a form with `method="dialog"`, or a native `popovertarget` trigger. For a menu put a named `[role=menu]` and buttons with `role="menuitem"` inside the overlay stage. | `dialog`, `popover`, `menu` |
 
 Use native `input`, `change`, `click`, `submit` and `reset` events for application logic. Keep labels, field names, button types and keyboard operation. DomLoom boolean HTML attributes use **presence**. To turn off `static`, `sound` or `haptics`, remove the attribute. Enable sound and haptics when the experience calls for them.
+
+### Experimental effects
+
+These effects come after 0.7.7 and may still change. The full `dom-loom` entry leaves them out: check that the installed package exports the entry, then import it by name. They are visual only. The application state changes at once and never waits for them; with reduced motion or on the DOM renderer nothing is drawn. Use one for one moment that means something, not as decoration on every control.
+
+| Moment | Markup and application contract | Entry |
+| --- | --- | --- |
+| A value goes where it will live (a tag from its field to the list) | Call `transfer(from, to, { duration: 950 })` **before** the DOM change, then append `to` and clear `from` in the same task. Both belong to the same stage. The promise gives `false` when the flight is cancelled or unavailable: no logic depends on it. | `transport` |
+| An icon becomes another | Put `data-morph="name"` on the `svg` and change its shape in `stage.transition(update, { scope: box, style: 'organic' })`. Solid silhouettes on a plain background; thin strokes vanish on the way. | `organic` |
+| Round controls over moving content (carousel arrows) | Place ordinary buttons over the stage, outside it, with a pixel `border-radius` and `glass-thickness="22"`, and name their ids on the stage: `glass-for="prev next"`. Give them `background: transparent` (the browser's own button background hides the lens) and a small dark core behind the icon. | `glass` |
+| The one action that weighs most in a panel | Put `magnetic` on that button (`magnetic="0.6"`, from 0 to 0.8, default 0.42). The panel around it is drawn in on hover and focus, and the button stays put. One in a panel, as wide as its label with room around it: a button as wide as the panel pinches the panel's edges. | `magnetic` |
+| Damage or load that builds with its pace | Call `scorch(meter, { at: meter.value / meter.max, amount: 0.8 })` after each hit, `amount` 1 for a hard one. Hits close together heat the filled part up to white; it cools by itself. | `material` |
+| A signal sent, or a plan shown | Put `emissive` (or `emissive="#ff8a3d"`) on a button: each click lights the panel around it. Put `hologram` on a line drawing: its planes float and land each time a tab or panel shows it. | `material` |
+| A detail of a larger picture | Put `portal="map" portal-zoom="2.4" portal-focus="[aria-pressed=true]"` and `aria-hidden="true"` on an empty box in the stage of `#map`. It shows that part live and follows the match. Hide the box unless the stage has `data-renderer="webgpu"`. | `portal` |
+
+`dom-loom/physics` and `dom-loom/history` are earlier prototypes: do not reach for them. The limits of each effect are in [the effects guide](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/docs/material-engines.md).
 
 ## Build reliable mobile forms
 

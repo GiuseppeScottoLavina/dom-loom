@@ -125,8 +125,8 @@ In the demo's Archive panel, the strip's arrows are two round glass lenses, one 
 ```html
 <script type="module">import 'dom-loom/glass';</script>
 <loom-stage glass-for="strip-prev strip-next">…the strip…</loom-stage>
-<button id="strip-prev" glass-thickness="22" style="border-radius: 32px">‹</button>
-<button id="strip-next" glass-thickness="22" style="border-radius: 32px">›</button>
+<button id="strip-prev" glass-thickness="22" style="border-radius: 32px; background: transparent">‹</button>
+<button id="strip-next" glass-thickness="22" style="border-radius: 32px; background: transparent">›</button>
 ```
 
 - **Outside the stage.** `glass-for` takes one or more ids, separated by spaces. Each named element is ordinary DOM above the stage, so its text, focus ring and clicks stay native. The stage bends only its own picture under each element's box, and each element has its own press. The first version put a `[glass]` capsule inside the stage. That capsule bent its own arrows and the focus reticle.
