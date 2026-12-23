@@ -155,6 +155,21 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `<select>` | A pointer opens the stage's own list (the browser's popup cannot be drawn into a canvas): inside the stage when it fits under the select, otherwise over the page, in a popover in the top layer with an overlay stage of its own, anchored to the select (above it when the viewport has no room below). The page never moves, and the list unfolds and folds, or opens and shuts like an overlay. The popover is a child of the stage, next to its canvas: a style the page gives to the stage's descendants reaches it too. On touch browsers DomLoom 0.7.5 supplies a combobox trigger. See [Mobile forms](#mobile-forms-and-the-on-screen-keyboard) for version details. Desktop keyboard navigation uses the native select until the stage list opens |
 | `aria-current` in a list | The current page of a `<nav>` list, the place in a `nav[aria-label=breadcrumb]`, or the step of an `<ol>` with `aria-current="step"`: the marker stretches over when it moves, and a stepper's beam runs up to the current step. `current="line"` on a page's own navigation (on the `nav` or its list) keeps the links' look and marks the current one with a line on its bottom edge, which slides to the next |
 
+### Experimental effects
+
+Since 0.8.0, and they may still change. The full `dom-loom` entry leaves them out: import each one by name. They are visual only, and draw nothing with reduced motion or without WebGPU. The demo shows each at one moment.
+
+| Entry | What it does |
+|---|---|
+| `dom-loom/transport` | `transfer(from, to)`: the pixels of an element fly to where its value goes |
+| `dom-loom/organic` | `stage.transition(update, { scope, style: 'organic' })`: one solid shape flows into another |
+| `dom-loom/glass` | `<loom-stage glass-for="prev next">`: buttons above the stage become lenses over its content |
+| `dom-loom/magnetic` | `[magnetic]`: the panel is drawn in around a control on hover and focus |
+| `dom-loom/material` | `scorch(el)`: a bar heats with the pace of the hits. `[emissive]`: a click lights the panel around the button. `[hologram]`: a line drawing floats in planes and lands |
+| `dom-loom/portal` | `[portal="id"]`: a live inset of another element of the stage, with `portal-zoom` and `portal-focus` |
+
+Their markup, limits and tests are in [the effects guide](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/docs/material-engines.md).
+
 ### Transitions
 
 ```js
@@ -483,7 +498,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 - **The input mapper is the shader.** A fragment shader maps backwards, from the pixel shown to the source point it shows, and that is exactly the question the host's input mapper answers for a pointer. Each primitive's JavaScript twin sits next to its WGSL. Each presented frame freezes its own numbers for the mapper, and the browser test checks the twins against real GPU pixels.
 - **Why it needs the GPU.** CSS can move, scale and clip whole boxes. It cannot bend the lines of text a shock front crosses, refract a label under a moving piece of glass, break a picture of the old page into blocks, smear a flying element along its path, or keep the new page clickable while the old one is still on screen. Those are per-pixel operations on a picture of live HTML, which is what HTML-in-Canvas provides; the mapper keeps every one of them clickable where it is seen.
 - **Zero work at rest.** The plugin is `continuous` only while a spring moves. A page at rest renders no frame. `[water]`, which moves by itself, comes to rest when nobody is there to see it.
-- **Starting.** Until the compositor is compiled, a stage's content is the page's: shown and clickable as plain HTML. It moves into the canvas only when the first frame can follow at once, never under a press in progress, and until that frame a click goes to what is under it. The boot sweep is a line of light over that content, which stays visible. It runs once, as the stage comes into view (30 % of it). A stage that starts before it is seen (a lazy stage starts out of sight, up to three screens ahead) keeps the line for then and draws nothing meanwhile. A stage that was in view for more than half a second before it could start (a jump into view, then a scroll that never paused) starts without one: the line would come late. Seen only in passing, it keeps the line for the next time it comes in. The sweep is only seen: it takes no input.
+- **Starting.** Until the compositor is compiled, a stage's content is the page's: shown and clickable as plain HTML. It moves into the canvas only when the first frame can follow at once, never under a press in progress, and until that frame a click goes to what is under it. Without native HTML-in-Canvas that HTML stays on screen until the canvas has its first picture, drawn as it looked; the lights of the controls come with the next one. A loader that covers the page can wait for the first stage's `ready`, as the demo's does, so that the page appears already lit. The boot sweep is a line of light over that content, which stays visible. It runs once, as the stage comes into view (30 % of it). A stage that starts before it is seen (a lazy stage starts out of sight, up to three screens ahead) keeps the line for then and draws nothing meanwhile. A stage that was in view for more than half a second before it could start (a jump into view, then a scroll that never paused) starts without one: the line would come late. Seen only in passing, it keeps the line for the next time it comes in. The sweep is only seen: it takes no input.
 - **Fallbacks.** Without WebGPU, in forced colours, or after a GPU failure, the same markup is styled in plain CSS and the behaviours (hold, validation, transitions as an instant swap) keep working. With reduced motion, springs snap, transitions swap at once and nothing shakes.
 
 ## Limits

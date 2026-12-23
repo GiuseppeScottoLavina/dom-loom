@@ -38,7 +38,7 @@ Phases 1 and 2 can proceed independently after phase 0. Phase 3 uses a mixer to 
 
 Run `node test/effects-materials.browser.mjs` for the focused browser matrix. The existing effects runner discovers it automatically. The fixture disables the boot sweep, uses a red/blue boundary as a pixel oracle, and checks mouse and emulated touch activation before and after resize. It also checks that a transient wave reaches the presented input map and stops rendering at rest. The fixture opts out of displacement under reduced motion. Production behaviours must make that choice explicitly.
 
-## Status, 21 December 2026
+## Status, 23 December 2026
 
 The first integration put nine effects into four demo panels and three standalone pages. It was withdrawn. The panels combined unrelated effects, and the pages did not use the Holo look. Recorded frames showed the following defects:
 
