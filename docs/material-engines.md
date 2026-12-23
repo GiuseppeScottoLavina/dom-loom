@@ -177,7 +177,7 @@ import { scorch } from 'dom-loom/material';
 scorch(hull, { at: hull.value / hull.max, amount: damage / 20 });
 ```
 
-The heat is a field of 43 temperatures along the element, simulated on the CPU at 120 steps per second. It spreads along the element and goes into the air, faster the hotter it is. On a meter or a progress bar it stays on the filled part. Past the end it slides back to the end as the bar empties, and it cools twice as fast. The field reaches the GPU as six `material` items (mode 4) over the same area: the bar widened by 30 px on each side, 120 px above and 30 px below. Each item carries eight temperatures, and the shader draws:
+The heat is a field of 43 temperatures along the element, simulated on the CPU at 120 steps per second. It spreads along the element and goes into the air, faster the hotter it is, with a small constant loss so that it ends: white heat is gone in about 6 seconds. On a meter or a progress bar it stays on the filled part. Past the end it slides back to the end as the bar empties, and it cools twice as fast. The field reaches the GPU as six `material` items (mode 4) over the same area: the bar widened by 30 px on each side, 120 px above and 30 px below. Each item carries eight temperatures, and the shader draws:
 
 - incandescence on the bar, with a bloom that widens with the heat and a flicker;
 - bands of rising air above the bar, and a haze that bends the picture there (the input mapper follows it);

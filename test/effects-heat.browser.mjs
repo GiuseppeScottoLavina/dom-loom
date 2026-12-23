@@ -106,6 +106,25 @@ async function pace(browser, path) {
   } finally { await page.close(); }
 }
 
+async function ends(browser, path) {
+  const { page, errors } = await open(browser);
+  try {
+    // White heat over the whole bar, stepped without the clock: how many seconds it lasts.
+    const lasts = await page.evaluate(async () => {
+      const { scorch } = await import('/src/components/material.js');
+      const hull = document.querySelector('#hull');
+      const materials = document.querySelector('#ops').behavior('materials');
+      scorch(hull, { at: 0, amount: 9 });
+      let t = 0;
+      while (materials.fields.has(hull) && t < 30) { materials.stepHeat(1 / 60); t += 1 / 60; }
+      return t;
+    });
+    assert.ok(lasts > 3 && lasts < 6.5, `white heat ends soon after it is out of sight: ${lasts} s`);
+    assert.deepEqual(errors, []);
+    console.log('ok', path, 'ends', lasts.toFixed(1), 's');
+  } finally { await page.close(); }
+}
+
 async function reduced(browser, path) {
   const { page, errors } = await open(browser, { reducedMotion: 'reduce' });
   try {
@@ -123,6 +142,7 @@ try {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
       await pace(browser, path);
+      await ends(browser, path);
       await reduced(browser, path);
     } finally { await browser.close(); }
   }

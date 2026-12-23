@@ -36,6 +36,10 @@ function filledOf(el) {
   return el.max > min ? Math.min(Math.max((el.value - min) / (el.max - min), 0), 1) : 1;
 }
 
+// Lost each second whatever the temperature: without it the last heat, too faint to see, went on
+// for seconds and kept the stage drawing.
+const HEAT_LOSS = .02;
+
 class Materials {
   constructor(stage) {
     this.stage = stage;
@@ -134,7 +138,7 @@ class Materials {
         for (let i = 0; i < HEAT_N; i++) {
           const spread = T[Math.max(i - 1, 0)] + T[Math.min(i + 1, HEAT_N - 1)] - 2 * T[i];
           const held = i <= end;
-          const cool = (.6 + .2 * T[i]) * T[i] * (held ? 1 : 2);
+          const cool = ((.6 + .2 * T[i]) * T[i] + HEAT_LOSS) * (held ? 1 : 2);
           const moved = (i + 1 < HEAT_N && i + 1 > end ? slide * T[i + 1] : 0) - (held ? 0 : slide * T[i]);
           next[i] = Math.min(2, Math.max(0, T[i] + h * (.5 * spread - cool) + moved));
         }
