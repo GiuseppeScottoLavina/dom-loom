@@ -27,7 +27,7 @@ It is built on [HTML-in-Canvas](https://github.com/WICG/html-in-canvas) and on t
 - **For interfaces that should feel like a game:** web games and their menus, launch and event sites, dashboards meant to impress, portfolios, tools for players. Every interaction answers with motion, light and sound.
 - **What CSS cannot do.** CSS moves, scales and clips whole boxes. DomLoom works per pixel on a picture of the live page: a shock front bends the lines of text it crosses, the old page breaks into blocks ahead of a blade, a removed panel shatters into shards that carry its own pixels, a magnifying glass really magnifies, and the new page stays clickable while the old one is still on screen.
 - **Still HTML.** You write `<form>`, `<button>`, `<meter>`, `<details>`, ARIA tabs. No new component API to learn: DomLoom recognises the standard elements inside a `<loom-stage>`. Accessibility, form validation, autofill and frameworks keep working, and without WebGPU the same markup falls back to plain CSS.
-- **Light at rest.** One canvas per stage, a shader built from the effects the page imports, and no frame rendered while nothing moves. Every component together: about 71 KB of JavaScript, minified and gzipped.
+- **Light at rest.** One canvas per stage, a shader built from the effects the page imports, and no frame rendered while nothing moves. Every component together: about 81 KB of JavaScript, minified and gzipped.
 
 ## See it
 
@@ -102,10 +102,10 @@ import 'dom-loom/tabs';
 
 | Entry (JavaScript, minified, gzip) | |
 | --- | --- |
-| `dom-loom/core` | 29 KB |
-| `dom-loom/core` + `dom-loom/tabs` | 30 KB |
-| `dom-loom/forms` | 34 KB |
-| `dom-loom` (all) | 71 KB |
+| `dom-loom/core` | 36 KB |
+| `dom-loom/core` + `dom-loom/tabs` | 38 KB |
+| `dom-loom/forms` | 42 KB |
+| `dom-loom` (all) | 81 KB |
 
 Measured with esbuild (`--bundle --minify`) and `gzip -9`, without the polyfill, which the first stage loads in its own chunk.
 
@@ -339,7 +339,7 @@ They animate boxes: move, scale, fade, clip. DomLoom's effects work on the pixel
 The browser's form controls remain the source of values, form validation and submission. Some controls use DomLoom's custom listbox and focus management, so test keyboard and assistive activation on the target device. A hold-to-confirm button also confirms with a double activation, for assistive technology that can only send a click. Reduced motion and forced colours are honoured. The browser suite compares the accessibility tree with and without the GPU.
 
 **What does it cost?**
-About 71 KB of JavaScript (minified, gzip) for every component, 29 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
+About 81 KB of JavaScript (minified, gzip) for every component, 36 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
 
 **Does it work with React, Vue, Svelte?**
 Yes: `<loom-stage>` is a custom element. React and Vue have small helpers (`dom-loom/react`, `dom-loom/vue`) that flush your state updates inside a transition. See [Frameworks](#frameworks).
@@ -517,7 +517,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 - A page stage's transition covers the visible part of the page from the stage's top down, as a canvas fixed to the viewport: content over it (a sticky header with no `z-index`) is under it for the transition, a click there waits for the end, and an ancestor with a `transform` or a `filter` would move the canvas. On Chrome's own HTML-in-Canvas a view transition holds the page for the frames before the canvas's first picture: only the stages outside the page stage are live. On the polyfill nothing is held. The view's margins stay inside a page stage (`display: flow-root`). On the polyfill the stages of the new view start when the transition has ended, and its last picture stays over them until they have drawn, or until a press, a key or a scroll. A large photo in a stage belongs in an `<img decoding="sync">`: Safari leaves a large CSS background out of the first picture.
 - A press in the first moments of a flight (rows sorting) can reach nothing on Chrome's own HTML-in-Canvas: the press is mapped with the frame the browser captured for it, which may still show the row leaving. It never reaches another row.
 
-On Chrome's own HTML-in-Canvas the polyfill's core is not downloaded: the page loads DomLoom, the polyfill's loader and its effects host (about 270 KB of JavaScript for the whole demo, 95 KB gzip, measured on a production build).
+On Chrome's own HTML-in-Canvas the polyfill's core is not downloaded: the page loads DomLoom, the polyfill's loader and its effects host (about 390 KB of JavaScript for the whole demo, 136 KB gzip, measured on a production build).
 
 ## Develop
 
