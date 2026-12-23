@@ -65,6 +65,10 @@ const ARRIVE_MS = 520;
 const UNFOLD_MS = 240;
 // A stage in view this long before it could start gets no line of light: it would come late.
 const LATE_SWEEP_MS = 500;
+// Over the polyfill, how long a starting stage waits for its first picture, and then for the one
+// in the WebGPU look (see #enhance), before it goes on without it.
+const FIRST_PICTURE_MS = 3000;
+const SWITCH_PICTURE_MS = 3000;
 
 /** Where a keyed element is, `ms` into its flight from a to b: an arc, not a line. */
 function flight(a, b, index, ms) {
@@ -217,8 +221,10 @@ export class LoomStage extends ElementBase {
   #arrivals = []; // elements assembling block by block
   #arrivalHolds = new WeakSet(); // arrivals waiting for something to land on them
   #flights = [];
-  #boot = null; // { start, over, wait, parked }: over, the line of light passes over content that stays on screen;
-  // wait: it starts only once the stage is in view (parked meanwhile, drawing no frames)
+  #plain = null; // { after }: over the polyfill, a starting stage draws its picture alone until one newer than version `after` (see #enhance)
+  #boot = null; // { start, over, wait, parked, due }: over, the line of light passes over content that stays on screen;
+  // wait: it starts only once the stage is in view (parked meanwhile, drawing no frames);
+  // due: it was in time when the stage's first picture was asked for, and runs however long that takes
   #viewWait = null; // stops listening for the scroll that brings a parked line into view
   #seenAt = null; // since when the stage has been in view (#inView), before it started
   #seen = null; // the observer that notes it
@@ -506,6 +512,7 @@ export class LoomStage extends ElementBase {
 
   #teardown() {
     ++this.#generation;
+    this.#plain = null;
     this.#viewWait?.abort();
     this.#viewWait = null;
     this.#seen?.disconnect();
@@ -1510,9 +1517,16 @@ export class LoomStage extends ElementBase {
     u[U.alpha] = this.overlay || this.page || this.hasAttribute('bare') ? 1 : 0;
     const whole = [0, 0, sourceRect.width, sourceRect.height];
     this.#ctx = { colors, now, reduced: this.reduced, whole, durations: skin.durations, stage: this };
+    if (this.#plain && !((this.#compositor?.sourceVersion ?? -1) > this.#plain.after)) {
+      // The picture still has the CSS look of the controls' states: nothing is drawn over it.
+      // Checked here, the first picture in the WebGPU look gets its lights in its first frame.
+      this.#sourceRect = null;
+      this.#animating = false;
+      return { data: scene.data, count: 0, mask: scene.mask, maskHi: scene.maskHi, uniforms: u, opening: null, turning: false };
+    }
 
     if (this.#boot && Number.isNaN(this.#boot.start) && this.#boot.wait && !this.#inView()) this.#parkBoot();
-    else if (this.#boot && Number.isNaN(this.#boot.start) && this.#seenAt !== null && performance.now() - this.#seenAt > LATE_SWEEP_MS) {
+    else if (this.#boot && Number.isNaN(this.#boot.start) && !this.#boot.due && this.#late()) {
       // In view for a while before it could start (a scroll that never paused): a line now
       // would come late. The stage takes over without one.
       this.#boot = null;
@@ -1711,11 +1725,16 @@ export class LoomStage extends ElementBase {
     const win = this.ownerDocument?.defaultView;
     if (this.overlay || typeof win?.IntersectionObserver !== 'function') return;
     // Every tenth of the stage: #inView asks for 30 % of what can show. Held under the last
-    // picture of a page stage's transition (see _held), it is not seen.
+    // picture of a page stage's transition (see _held), or inert under a loader, it is not seen.
     this.#seen = new win.IntersectionObserver(() => {
-      this.#seenAt = this.#inView() && !this._held ? this.#seenAt ?? performance.now() : null;
+      this.#seenAt = this.#inView() && !this._held && !this.closest('[inert]') ? this.#seenAt ?? performance.now() : null;
     }, { threshold: [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1] });
     this.#seen.observe(this);
+  }
+
+  /** Whether the stage has been in view for so long before it started that a line of light would come late. */
+  #late() {
+    return this.#seenAt !== null && performance.now() - this.#seenAt > LATE_SWEEP_MS;
   }
 
   /** Keeps the line of light for when the stage comes into view, drawing nothing until then. */
@@ -2406,8 +2425,15 @@ export class LoomStage extends ElementBase {
       const canvas = document.createElement('canvas');
       canvas.className = 'loom-canvas';
       this.#capFrames(canvas);
-      // From here to the first frame the content is in the canvas, neither shown nor hit:
-      // a click on the canvas goes to the element under it.
+      // Over the polyfill the content stays on screen as the HTML it is (livefirst) until the
+      // canvas has its picture: the two change places in one frame. Without it, the frames
+      // before the first picture (the polyfill makes it again when data-renderer changes)
+      // showed the canvas cleared to the panel colour: a flat box with no cut corners, for
+      // a few hundred milliseconds in Safari. An overlay waits for its picture to open.
+      if (!String(runtime.mode).startsWith('native') && !this.overlay) canvas.setAttribute('livefirst', '');
+      // From here to the first frame the content is in the canvas, neither shown nor hit
+      // (over the polyfill, the HTML of livefirst is): a click on the canvas goes to the
+      // element under it.
       canvas.addEventListener('click', this.#forwardClick, true);
       // The canvas gets its width in pixels too: a percentage of a stage sized by its content
       // (a flex item, an inline block) would resolve from the canvas's own aspect ratio.
@@ -2460,8 +2486,35 @@ export class LoomStage extends ElementBase {
       this.#observers.push(resize);
 
       canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
-      this.dataset.renderer = 'webgpu';
-      this.dataset.mode = runtime.mode;
+      if (!String(runtime.mode).startsWith('native')) {
+        // Over the polyfill the HTML stays on screen (livefirst) until the first picture, and its
+        // controls keep the CSS look of their states until data-renderer says webgpu. Written
+        // now, the picture under way was thrown away and the HTML lost its lights (a selected
+        // option, a switch, a slider's fill) until the next one, which the GPU lit again. So the
+        // first picture is made in the CSS look and shown alone, as the HTML was; the switch
+        // comes once it is on screen, and the GPU lights the controls (with the line of light)
+        // in the picture made after it. The old one stays on screen meanwhile.
+        this.#plain = { after: Infinity };
+        if (this.#boot) this.#boot.due = !this.#late();
+        this.wake();
+        const deadline = performance.now() + FIRST_PICTURE_MS;
+        while (generation === this.#generation && !this.#compositor?.drawn && performance.now() < deadline) {
+          await (this.#compositor?.shown(100) ?? new Promise((resolve) => setTimeout(resolve, 100)));
+        }
+        if (generation !== this.#generation) return 'dom';
+        const version = this.#compositor?.sourceVersion ?? -1;
+        this.#plain.after = version;
+        this.dataset.renderer = 'webgpu';
+        this.dataset.mode = runtime.mode;
+        // A stage whose look does not change gets no new picture, and the GPU may light its old one:
+        // it waits no longer than this. A picture that is slow to come must not be lit twice.
+        if (this.#compositor?.drawn) await this.#compositor.waitForSource(version, SWITCH_PICTURE_MS);
+        if (generation !== this.#generation) return 'dom';
+        this.#plain = null;
+      } else {
+        this.dataset.renderer = 'webgpu';
+        this.dataset.mode = runtime.mode;
+      }
       this.play('scan');
       this.wake();
       return 'webgpu';
@@ -2491,6 +2544,7 @@ export class LoomStage extends ElementBase {
 
   #fallback(generation, error) {
     if (generation !== this.#generation) return;
+    this.#plain = null;
     this.#release();
     this.dataset.renderer = 'dom';
     delete this.dataset.mode;

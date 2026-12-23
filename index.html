@@ -38,7 +38,16 @@
         if (entry) import(entry.href).then(reveal, error => { console.error(error); reveal(); });
         else reveal(); // Vite's dev modules apply their styles before DOMContentLoaded.
       }
-      function reveal() {
+      // The first stage starts under the loader, which goes once the GPU draws it: as HTML it
+      // has no lights, and where the start is slow (Safari) they would come on in full view.
+      function firstStage() {
+        const stage = document.getElementById('loadout');
+        const { top, bottom } = stage.getBoundingClientRect();
+        if (!stage.ready || bottom <= 0 || top >= innerHeight) return null;
+        return Promise.race([stage.ready.catch(() => {}), new Promise(resolve => setTimeout(resolve, 2500))]);
+      }
+      async function reveal() {
+        await firstStage();
         const loader = document.getElementById('demo-loader');
         document.getElementById('demo-page').inert = false;
         loader.style.pointerEvents = 'none';

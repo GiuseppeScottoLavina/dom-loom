@@ -115,8 +115,9 @@ try {
           await split.mouse.up();
           await split.waitForTimeout(200);
           const r = await split.evaluate(() => ({ down: window.__down[0], n: Number(document.querySelector('#b1').dataset.n ?? 0) }));
-          // Chrome's own HTML-in-Canvas hits the content from the start: there, nothing is split.
-          if (path === 'polyfill') assert.equal(r.down, 'canvas', 'the press begins on the bare canvas');
+          // Chrome's own HTML-in-Canvas hits the content from the start, and over the polyfill the
+          // content is on screen as HTML until the first picture (livefirst): the press begins on it.
+          assert.equal(r.down, 'button', 'the press begins on the button');
           assert.equal(r.n, 1, 'the button gets one click');
           await split.close();
         });

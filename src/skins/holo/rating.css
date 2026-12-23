@@ -27,5 +27,5 @@
   rotate: none;
   cursor: pointer;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where([rating] label:has(~ label > :checked), [rating] label:has(> :checked)) { background: var(--loom-warn); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([rating] label:has(~ label > :checked), [rating] label:has(> :checked)) { background: var(--loom-warn); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([rating] label:has(> :focus-visible)) { outline: 2px solid var(--loom-holo); }

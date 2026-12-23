@@ -2,8 +2,9 @@
  *
  * The controls AT REST. On the WebGPU path the skin's draw hooks (index.js) paint
  * everything that moves, so nothing here transitions: a CSS transition inside the
- * canvas would rebuild its picture every frame. Without WebGPU, [data-renderer="dom"]
- * draws the same states in plain CSS.
+ * canvas would rebuild its picture every frame. Until the GPU draws them (data-renderer is
+ * "dom" or "loading"), :not([data-renderer=webgpu]) draws the same states in plain CSS: a stage
+ * that starts shows them as they were, and so does its first picture (see #enhance in stage.js).
  *
  * Every rule is scoped to stages with skin="holo" or no skin attribute (the default),
  * and wrapped in :where() so that a page's own CSS wins without a fight.
@@ -523,11 +524,25 @@
   outline: 2px solid var(--loom-holo);
   outline-offset: 3px;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(label:has(> input[type=radio]:checked)) {
-  border-color: var(--loom-signal);
-  background: var(--loom-signal);
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio])) {
+  position: relative;
+  isolation: isolate;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(input[type=checkbox]:not([role=switch]):checked) {
+/* The selected segment as the GPU draws it (choice.js: a pill 3px inside the label, slanted by
+   0.2 around its middle), so the picture a stage starts with has the same shape it ends with. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]))::after {
+  content: '';
+  position: absolute;
+  inset: -1px 2px;
+  z-index: -1;
+  border-radius: 1px;
+  background: var(--loom-signal);
+  transform: skewX(11.31deg);
+  opacity: 0;
+  pointer-events: none;
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]:checked))::after { opacity: 1; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox]:not([role=switch]):checked) {
   border-color: var(--loom-holo);
   background: color-mix(in srgb, var(--loom-holo) 45%, transparent);
 }
@@ -541,27 +556,27 @@
   border-radius: 50%;
   background: var(--loom-line);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(input[type=checkbox][role=switch]:checked) {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox][role=switch]:checked) {
   border-color: var(--loom-holo);
   background: var(--loom-holo);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(input[type=checkbox][role=switch]:checked)::before {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox][role=switch]:checked)::before {
   left: 25px;
   background: var(--loom-panel);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(button[hold]:not(.loom-plain)) {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(button[hold]:not(.loom-plain)) {
   background:
     linear-gradient(90deg, var(--loom-signal) calc(var(--loom-charge, 0) * 100%), transparent 0) no-repeat,
     linear-gradient(135deg, var(--loom-signal) 0 7px, transparent 7px) no-repeat,
     color-mix(in srgb, var(--loom-signal) 9%, transparent);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(:user-invalid) { border-bottom-color: var(--loom-signal); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(:user-invalid) { border-bottom-color: var(--loom-signal); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([role=tab][aria-selected=true]) {
   box-shadow: inset 0 -3px var(--loom-holo);
   background: color-mix(in srgb, var(--loom-holo) 10%, transparent);
 }
 
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(nav:not([aria-label="breadcrumb" i]) [aria-current]:not([aria-current=false], [current=line] *)) {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(nav:not([aria-label="breadcrumb" i]) [aria-current]:not([aria-current=false], [current=line] *)) {
   border-color: var(--loom-holo);
   box-shadow: inset 0 -3px var(--loom-holo);
 }
@@ -569,22 +584,25 @@
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([current=line] [aria-current]:not([aria-current=false])) {
   box-shadow: inset 0 -3px var(--loom-holo);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(ol > li[aria-current=step], ol > li:has(~ li[aria-current=step]))::before {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(ol > li[aria-current=step], ol > li:has(~ li[aria-current=step]))::before {
   border-color: var(--loom-holo);
   background: var(--loom-holo);
 }
 
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(progress[ring], meter[ring]) {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(progress[ring], meter[ring]) {
   background:
     radial-gradient(closest-side, var(--loom-panel) calc(100% - 15px), transparent calc(100% - 15px) calc(100% - 4px), var(--loom-panel) calc(100% - 4px)),
     conic-gradient(var(--loom-holo) calc(var(--loom-value, 0) * 360deg), var(--loom-line) 0);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(label:has(> input[type=radio]), input[type=checkbox], button:not(.loom-plain)) {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]), input[type=checkbox], button:not(.loom-plain)) {
     transition: background-color 160ms, border-color 160ms;
   }
-  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[data-renderer=dom] :where(input[type=checkbox][role=switch])::before {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]))::after {
+    transition: opacity 160ms;
+  }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox][role=switch])::before {
     transition: left 220ms cubic-bezier(0.3, 1.4, 0.5, 1), background-color 160ms;
   }
 }
