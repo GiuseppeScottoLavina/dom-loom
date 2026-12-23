@@ -29,3 +29,7 @@
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([rating] label:has(~ label > :checked), [rating] label:has(> :checked)) { background: var(--loom-warn); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where([rating] label:has(> :focus-visible)) { outline: 2px solid var(--loom-holo); }
+@media (pointer: coarse) {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([rating]) { gap: 4px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([rating] label) { width: 44px; height: 44px; }
+}

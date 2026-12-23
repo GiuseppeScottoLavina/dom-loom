@@ -94,6 +94,7 @@
     "test:startup": "node test/startup.browser.mjs",
     "test:opening": "node test/opening.browser.mjs",
     "test:effects": "node test/effects.browser.mjs",
+    "test:demo": "node test/demo-loader.browser.mjs && node test/demo.browser.mjs",
     "test:guide": "node test/guide.browser.mjs",
     "test:types": "tsc -p test/types",
     "test:visual": "node test/visual.mjs"

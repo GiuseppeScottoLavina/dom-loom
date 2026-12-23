@@ -122,7 +122,7 @@
   letter-spacing: 0.04em;
   outline: none;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input, textarea)::placeholder { color: color-mix(in srgb, var(--loom-dim) 60%, transparent); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input, textarea)::placeholder { color: color-mix(in srgb, var(--loom-dim) 88%, transparent); }
 
 /* Choices: radios are segments, the selected one is cut out in signal red. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(label:has(> input[type=radio])) {
@@ -395,7 +395,7 @@
   text-transform: uppercase;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] li:not(:last-child))::after { content: '/'; margin-left: 10px; color: var(--loom-line); }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { color: var(--loom-dim); text-decoration: none; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 8px; color: var(--loom-dim); text-decoration: none; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] [aria-current]:not([aria-current=false])) { color: var(--loom-ink); }
 
 /* Other nav lists: a row of pages. The current one is marked in light. A page's own
@@ -610,4 +610,17 @@
 @media (forced-colors: active) {
   :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input[type=checkbox], input[type=radio]) { appearance: auto; }
   :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) .loom-source::before, :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) .loom-source::after { display: none; }
+}
+
+/* A finger needs about 44 px: more padding, so a padding or size of the page's own still wins. */
+@media (pointer: coarse) {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=reset], [type=color], [type=file]), textarea, select) { padding-block: 11px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(label:has(> input[type=radio])) { padding-block: 15px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(label:has(> input[type=checkbox])) { min-height: 44px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input[type=range]) { height: 44px; margin-block: -10px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(button:not(.loom-plain, [role=tab], .loom-sort, .loom-remove), input:is([type=button], [type=submit], [type=reset]):not(.loom-plain)) { padding-block: 15px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([role=tab]) { padding-block: 16px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 16px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(th) { padding-block: 17px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav:not([aria-label="breadcrumb" i], [current=line]) > :is(ol, ul):not([current=line]) > li > :is(a, button)) { min-width: 44px; height: 44px; padding-block: 0; }
 }

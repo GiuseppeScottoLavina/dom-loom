@@ -209,6 +209,23 @@ document.querySelector('#advance').addEventListener('click', () => {
   steps[(i + 1) % steps.length].setAttribute('aria-current', 'step');
 });
 
+/* --------------------------------------------------- the install command */
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let back = 0;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      button.textContent = 'Copied';
+    } catch {
+      // No clipboard here (a page without HTTPS): select the command, ready to be copied.
+      getSelection().selectAllChildren(button.previousElementSibling);
+      button.textContent = 'Selected';
+    }
+    clearTimeout(back);
+    back = setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+  });
+}
+
 /* ----------------------------------------------------- requisition panel */
 const reqForm = document.querySelector('#req-form');
 const windowOut = document.querySelector('#window-out');
@@ -324,7 +341,7 @@ const missionLive = document.querySelector('#mission-live');
 const aborted = document.querySelector('#aborted');
 abortDialog.addEventListener('close', async () => {
   if (abortDialog.returnValue !== 'abort') {
-    abortOut.value = abortDialog.returnValue === 'stay' ? 'Holding position.' : '';
+    abortOut.value = abortDialog.returnValue === 'stay' ? 'Holding position.' : 'Relay held.';
     return;
   }
   // Keep the panel's height: the shards fall through the space the controls leave.
@@ -340,7 +357,7 @@ document.querySelector('#redeploy').addEventListener('click', async () => {
   await opsStage.transition(() => {
     aborted.hidden = true;
     missionLive.hidden = false;
-    abortOut.value = '';
+    abortOut.value = 'Relay held.';
     vitalsPanel.style.minHeight = '';
   }, { scope: vitalsPanel, direction: -1 });
   document.querySelector('#abort').focus({ preventScroll: true });
@@ -385,6 +402,21 @@ function placeLenses() {
 }
 new ResizeObserver(placeLenses).observe(strip);
 new ResizeObserver(placeLenses).observe(archiveWrap);
+// An arrow with nothing left on its side goes away; the keyboard's focus moves to the other.
+function spendLenses() {
+  const room = strip.scrollWidth - strip.clientWidth;
+  for (const lens of lenses) {
+    const spent = lens.dataset.step < 0 ? strip.scrollLeft < 8 : strip.scrollLeft > room - 8;
+    if (spent && lens === document.activeElement) {
+      const other = [...lenses].find((l) => l !== lens);
+      other.removeAttribute('data-spent');
+      other.focus({ preventScroll: true });
+    }
+    lens.toggleAttribute('data-spent', spent);
+  }
+}
+strip.addEventListener('scroll', spendLenses, { passive: true });
+new ResizeObserver(spendLenses).observe(strip);
 for (const lens of lenses) lens.addEventListener('click', () => {
   const slide = strip.firstElementChild;
   const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;

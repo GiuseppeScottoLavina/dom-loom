@@ -12,7 +12,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 5px 5px 12px;
+  padding: 0 0 0 12px;
   border: 1px solid var(--loom-line);
   background: color-mix(in srgb, var(--loom-holo) 6%, transparent);
   color: var(--loom-ink);
@@ -22,8 +22,8 @@
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(button.loom-remove) {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -33,4 +33,9 @@
   background:
     linear-gradient(45deg, transparent calc(50% - 1px), var(--loom-dim) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) center / 10px 10px no-repeat,
     linear-gradient(-45deg, transparent calc(50% - 1px), var(--loom-dim) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)) center / 10px 10px no-repeat;
+}
+/* In a chip the button is as tall as the chip. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([removable]:not([removable=row]) > button.loom-remove) { width: 32px; height: 32px; }
+@media (pointer: coarse) {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(button.loom-remove, [removable]:not([removable=row]) > button.loom-remove) { width: 44px; height: 44px; }
 }

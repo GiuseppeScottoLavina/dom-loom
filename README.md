@@ -124,6 +124,7 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 | `<input type="checkbox">` | The box fills from the centre |
 | `<input type="range">` | A liquid fill that sloshes with the thumb's speed, and a diamond thumb that brightens while dragged |
 | Text fields, `<textarea>`, `<select>` | A scan line on focus, an underline that pulses while typing, a glitch when the field is invalid |
+| `<input keystroke="glitch">` | Each character typed tears and settles into its letter, in the accent colour and without a sound: the signal colour stays for errors. For single-line fields; off with reduced motion |
 | Anything focusable | Lock-on brackets that fly to the hovered or keyboard-focused control. The last input wins: Tab takes the reticle from the mouse. The reticle stays inside the stage, pulled in where a control touches its edge (`bleed` on the stage gives it room). `reticle="focus"` (on the stage, or on any element in it) keeps it to keyboard focus: the pointer gets none there, for a page that marks the pointer its own way |
 | `<meter>`, `<progress>` | A game bar. A drop cuts the bar at once, sends a shock through the whole stage and leaves a white trail that drains after a beat; a gain shows where the bar is going and fills toward it. A `<progress>` without a value sweeps; reaching the end flashes. Meters are cut into chips (`segments="5"` sets how many, `segments="0"` none) and take the colour of their region: `low`, `high` and `optimum` as HTML defines them |
 | `<details>` | Opening slides what is below down and uncovers the body behind a scan line; closing shuts it upward and its last rows crumble. Clicks during the slide reach what is shown, including controls as they enter the picture. Exclusive accordions (`name`) switch with a cut |
@@ -459,6 +460,7 @@ Draw hooks receive `(scene, state, ctx)`; `ctx` holds `colors` (from `tokens`), 
 | `switch`, `checkbox`, `toggled` | `rect`, and `position`, `velocity`, `on`, or `amount`, or `t`, `on`, `select` |
 | `range` | `rect`, `value`, `drag`, `slosh` |
 | `field` | `rect`, `scan`, `focus`, `typing`, `invalid`, `glitch` |
+| `keystroke` | `rect`, `marks`: the characters typed last, each with `x`, `width`, `size` (its font size) and `t` |
 | `gauge` | `rect`, `kind`, `fill`, `trail`, `gaining`, `tone` (0 good, 1 caution, 2 bad), `segments`, `indeterminate`, `hit`, `complete` |
 | `current` | `rect`, `alpha`, `motion`, `value` (the `aria-current` value), `items`, `index`, `list` |
 | `sorted` | `rect`, `t`, `direction` |

@@ -17,6 +17,7 @@ const DURATIONS = {
   ring: 520, // a toggle or a selection
   scan: 460, // a field gaining focus
   glitch: 520, // an invalid field
+  keystroke: 340, // a character typed in a field with keystroke="glitch"
   hit: 950, // a drop in a gauge
   complete: 700, // a progress reaching its end
   reveal: 420, // a details opening

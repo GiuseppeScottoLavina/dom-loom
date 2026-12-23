@@ -112,12 +112,18 @@ description: Every form control in DomLoom with a live example: buttons that den
         field you changed), it glitches. Validation is the browser's own: <code>required</code>, <code>pattern</code>,
         <code>type="email"</code>, <code>minlength</code> and the rest.
       </p>
+      <p>
+        With <code>keystroke="glitch"</code> on a single-line field, each character typed tears and settles into its
+        letter, valid or not. It is quiet and in the accent colour, so an error still looks like one. To enable a
+        button while someone types, ask <code>form.matches(':valid')</code>: <code>checkValidity()</code> tells the
+        browser to report the invalid fields, and each one glitches as an error at every key.
+      </p>
       <section class="example" id="fields-example">
         <script type="text/html">
           <loom-stage loading="lazy">
             <form>
               <label>Gamertag
-                <input name="tag" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
+                <input name="tag" keystroke="glitch" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
               </label>
               <label>Email <input type="email" name="email" required></label>
               <label>Bio <textarea name="bio" rows="2"></textarea></label>
@@ -129,7 +135,7 @@ description: Every form control in DomLoom with a live example: buttons that den
           const form = document.querySelector('#fields-example form');
           form.addEventListener('submit', (event) => event.preventDefault());
         </script>
-        <p class="try">Press Create profile with the form empty. Then type a gamertag with a space in it and leave the field.</p>
+        <p class="try">Press Create profile with the form empty. Then type a gamertag and watch the letters settle. Type a gamertag with a space in it and leave the field.</p>
       </section>
 
       <h2 id="numbers">Numbers</h2>
