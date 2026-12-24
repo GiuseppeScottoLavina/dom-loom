@@ -2,12 +2,16 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.1 - 2026-12-24
 
 ### Changed
 
-- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.8. In Safari an `:active` rule elsewhere in the page no longer makes the drag of a `carousel` strip stutter; only one that matches the strip or its slides still does.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.9. In Safari an `:active` rule elsewhere in the page no longer makes the drag of a `carousel` strip stutter; only one that matches the strip or its slides still does.
 - A `carousel` strip bounces at its ends again where the system does (`overscroll-behavior-x: contain`, as before 0.9.0): with this polyfill the bounce is smooth in Safari. To make it stop at its ends, set `overscroll-behavior-x: none` on it in the page's CSS.
+
+### Fixed
+
+- A `carousel` strip no longer ends up past its last slide, with an empty space after it: Safari on an iPad lets a smooth scroll run past the end and leaves the strip there, so quick clicks on its arrows pushed it on. An arrow (`data-step`) now sends it to its ends at most, quick clicks add up slide by slide, and a strip that any script leaves past an end comes back.
 
 ## 0.9.0 - 2026-12-23
 

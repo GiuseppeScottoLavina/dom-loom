@@ -17,6 +17,12 @@ function setMode(stage, el, mode) {
   }
 }
 
+/** `left`, kept between the two ends of the strip `el`. */
+function within(el, left) {
+  const room = el.scrollWidth - el.clientWidth;
+  return getComputedStyle(el).direction === 'rtl' ? Math.max(-room, Math.min(0, left)) : Math.max(0, Math.min(room, left));
+}
+
 /**
  * A scroll container with the `carousel` attribute: the mouse can drag it, buttons
  * with aria-controls pointing at it and data-step="1" / "-1" move it a slide, and
@@ -49,8 +55,14 @@ export class Carousels {
       s.last = el.scrollLeft;
       s.at = now;
       s.speed.set(Math.max(-4, Math.min(4, v)));
+      clearTimeout(s.rest);
+      s.rest = setTimeout(() => this.#rest(el, s), 200);
       stage.wake();
     }, { capture: true });
+    // A finger may hold the strip past an end.
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+      stage.listen(type, (e) => { this.touched = e.touches.length > 0; }, { capture: true, passive: true });
+    }
     stage.listen('pointerdown', (e) => {
       const el = e.target.closest?.('[carousel]');
       if (!el || e.pointerType !== 'mouse' || e.button !== 0 || !root.contains(el)) return;
@@ -101,23 +113,24 @@ export class Carousels {
       const slide = el.firstElementChild;
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
       const by = (slide ? slide.getBoundingClientRect().width + gap : el.clientWidth) * (Number(button.dataset.step) || 1);
-      el.scrollBy({ left: by, behavior: stage.reduced ? 'auto' : 'smooth' });
+      // Quick clicks count from the slide it is going to. Never past an end: Safari on an iPad
+      // lets a smooth scroll go there, and leaves the strip there.
+      const s = state(el);
+      const to = within(el, (s.to ?? el.scrollLeft) + by);
+      if (Math.abs(to - (s.to ?? el.scrollLeft)) < 1) return;
+      s.to = to;
+      clearTimeout(s.rest);
+      s.rest = setTimeout(() => this.#rest(el, s), 200);
+      el.scrollTo({ left: to, behavior: stage.reduced ? 'auto' : 'smooth' });
       stage.play('swipe');
     });
-    // On a touch screen without native HTML-in-Canvas, a strip in view gets its pictures
-    // ready before the first drag (see #warm).
-    if (globalThis.matchMedia?.('(pointer: coarse)').matches && globalThis.IntersectionObserver) {
-      this.waiting = new Set(); // strips in view, until the page is still
-      this.view = new IntersectionObserver((entries) => {
-        for (const { target, intersectionRatio } of entries) {
-          if (intersectionRatio >= 0.99) this.waiting.add(target);
-          else this.waiting.delete(target);
-        }
-        this.#settle();
-      }, { threshold: 0.99 });
-      stage.listenGlobal('scroll', () => this.#settle(), { capture: true, passive: true });
-      this.sync(); // the stage may have read its content before this component arrived
-    }
+  }
+  /** `el` has stopped. Whatever moved it (a script's smooth scroll), it does not stay past an end. */
+  #rest(el, s) {
+    s.to = null;
+    if (this.touched || this.drag || !el.isConnected) return;
+    const to = within(el, el.scrollLeft);
+    if (Math.abs(to - el.scrollLeft) > 1) el.scrollTo({ left: to, behavior: this.stage.reduced ? 'auto' : 'smooth' });
   }
   /** `el` glides until it has not scrolled for a moment. */
   #glide(el) {
@@ -130,41 +143,9 @@ export class Carousels {
     setMode(this.stage, this.glide.el, null);
     this.glide = null;
   }
-  /** Warms the strips in view once nothing has scrolled for a moment. */
-  #settle() {
-    clearTimeout(this.timer);
-    this.timer = this.waiting.size ? setTimeout(() => this.#warm(), 200) : 0;
-  }
-  /**
-   * The polyfill draws a scrolling strip from pictures of its parts. For a mouse it makes
-   * them all when the pointer comes over the strip. For a finger (1.1.8) it makes the first
-   * two, 250 ms after the strip came into view, and the third once the strip moves: that one
-   * costs the first drag a frame. So the strip tells it, a little sooner, that a pointer came
-   * and went. The events do not bubble: only listeners in the capture phase see them.
-   */
-  #warm() {
-    this.timer = 0;
-    const stage = this.stage;
-    // Not drawing yet: emit() asks again.
-    if (stage.dataset.renderer !== 'webgpu') return;
-    const strips = [...this.waiting];
-    this.waiting.clear();
-    if (String(stage.dataset.mode).startsWith('native')) return;
-    for (const el of strips) {
-      if (!stage.source.contains(el)) continue;
-      for (const type of ['pointerover', 'pointerout']) {
-        el.dispatchEvent(new PointerEvent(type, { composed: true, pointerType: 'mouse' }));
-      }
-    }
-  }
-  sync() {
-    if (!this.view) return;
-    for (const el of this.stage.source.querySelectorAll('[carousel]')) this.view.observe(el);
-  }
   dispose() {
     this.#land();
-    clearTimeout(this.timer);
-    this.view?.disconnect();
+    for (const s of this.states.values()) clearTimeout(s.rest);
   }
   step(now, dt) {
     let active = false;
@@ -181,7 +162,6 @@ export class Carousels {
     return active;
   }
   emit(scene) {
-    if (this.waiting?.size && !this.timer) this.#settle();
     for (const [el, s] of this.states) {
       if (!this.stage.visible(el) || Math.abs(s.speed.x) < 0.002) continue;
       this.stage.draw('bend', scene, { el, rect: this.stage.rectOf(el), speed: s.speed.x });

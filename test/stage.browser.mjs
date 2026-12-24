@@ -1356,6 +1356,31 @@ async function surfaceChecks(path, page) {
     assert.ok(after > before + 100, `${before} -> ${after}`);
   });
 
+  await check(`${path}: quick clicks on a carousel's arrow add up, and never aim past its ends`, async () => {
+    // Chrome stops a smooth scroll at the end by itself, Safari on an iPad does not: what counts is where it is sent.
+    const [first, sent, room] = await page.evaluate(async () => {
+      const strip = document.querySelector('#ops-strip');
+      const room = strip.scrollWidth - strip.clientWidth;
+      strip.scrollTo({ left: 0, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 400));
+      const sent = [];
+      strip.scrollTo = function (o) { sent.push(o.left); Element.prototype.scrollTo.call(this, o); };
+      const arrow = (step) => document.querySelector(`button[aria-controls=ops-strip][data-step="${step}"]`);
+      for (let i = 0; i < 12; i++) arrow(1).click();
+      const first = sent.length;
+      for (let i = 0; i < 12; i++) arrow(-1).click();
+      delete strip.scrollTo;
+      return [first, sent, room];
+    });
+    const slide = sent[0];
+    assert.ok(slide > 100 && first > 1, `${sent}`);
+    assert.deepEqual(sent.slice(0, first).map(Math.round), Array.from({ length: first }, (_, i) => Math.round(Math.min(room, slide * (i + 1)))), 'a slide more each, up to the end');
+    assert.equal(sent[first - 1], room);
+    assert.equal(sent.at(-1), 0, 'and back to the start');
+    assert.ok(sent.every((x) => x >= 0 && x <= room), `${sent}`);
+    await page.waitForTimeout(900);
+  });
+
   await check(`${path}: the splitter is a keyboard splitter, and a drag past its limit springs back`, async () => {
     const hr = page.locator('[split] > hr');
     await hr.focus();

@@ -414,10 +414,10 @@ function placeLenses() {
 new ResizeObserver(placeLenses).observe(strip);
 new ResizeObserver(placeLenses).observe(archiveWrap);
 // An arrow with nothing left on its side goes away; the keyboard's focus moves to the other.
-function spendLenses() {
-  const room = strip.scrollWidth - strip.clientWidth;
+const stripRoom = () => strip.scrollWidth - strip.clientWidth;
+function spendLenses(left = strip.scrollLeft) {
   for (const lens of lenses) {
-    const spent = lens.dataset.step < 0 ? strip.scrollLeft < 8 : strip.scrollLeft > room - 8;
+    const spent = lens.dataset.step < 0 ? left < 8 : left > stripRoom() - 8;
     if (spent && lens === document.activeElement) {
       const other = [...lenses].find((l) => l !== lens);
       other.removeAttribute('data-spent');
@@ -427,16 +427,23 @@ function spendLenses() {
   }
 }
 // Once the strip has stopped: in Safari the change costs a frame, seen while it moves.
+// A click that goes to an end is the exception: its arrow goes at once.
 let spendTimer;
+let stripTo = null; // where the last click sends the strip, until it stops
 strip.addEventListener('scroll', () => {
   clearTimeout(spendTimer);
-  spendTimer = setTimeout(spendLenses, 120);
+  spendTimer = setTimeout(() => { stripTo = null; spendLenses(); }, 120);
 }, { passive: true });
-new ResizeObserver(spendLenses).observe(strip);
+new ResizeObserver(() => spendLenses()).observe(strip);
 for (const lens of lenses) lens.addEventListener('click', () => {
   const slide = strip.firstElementChild;
   const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  strip.scrollBy({ left: (slide.getBoundingClientRect().width + gap) * Number(lens.dataset.step), behavior: reduced ? 'auto' : 'smooth' });
+  const from = stripTo ?? strip.scrollLeft;
+  const to = Math.max(0, Math.min(stripRoom(), from + (slide.getBoundingClientRect().width + gap) * Number(lens.dataset.step)));
+  if (Math.abs(to - from) < 1) return;
+  stripTo = to;
+  strip.scrollTo({ left: to, behavior: reduced ? 'auto' : 'smooth' });
+  spendLenses(to);
   archive.play?.('swipe');
 });

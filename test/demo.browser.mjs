@@ -128,7 +128,20 @@ async function tries(browser, url, path) {
     alarm: () => page.click('#breach'),
     decrypt: () => page.click('#decrypt'),
     replay: async () => { await at('#archive'); await page.click('#ops-strip article:first-child .replay'); },
-    arrows: () => page.click('#strip-next'),
+    arrows: async () => {
+      await page.click('#strip-next');
+      const spent = await page.evaluate(() => {
+        const next = document.querySelector('#strip-next');
+        for (let i = 0; i < 12; i++) next.click();
+        const at = document.querySelector('#ops-strip');
+        return [next.hasAttribute('data-spent'), at.scrollLeft < at.scrollWidth - at.clientWidth - 8];
+      });
+      assert.deepEqual(spent, [true, true], 'the arrow goes with the click that leads to the end, before the strip gets there');
+      await page.waitForTimeout(900);
+      const end = await page.evaluate(() => { const s = document.querySelector('#ops-strip'); return s.scrollWidth - s.clientWidth - s.scrollLeft; });
+      assert.ok(Math.abs(end) <= 1, `it stops at its end: ${end}`);
+      await page.evaluate(() => document.querySelector('#ops-strip').scrollTo({ left: 0, behavior: 'instant' }));
+    },
     swipe: async () => { await page.waitForTimeout(700); await drag('#ops-strip', -160); },
     split: () => drag('#archive [split] > hr', -400),
   };
