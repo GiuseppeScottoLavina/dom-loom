@@ -81,6 +81,19 @@ async function run(path, browser, url) {
         assert.deepEqual(errors, []);
       });
 
+      if (path === 'native') {
+        await check(`${file}: the page is no wider than an upright tablet or a phone`, async () => {
+          const wide = [];
+          for (const width of [834, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(100);
+            wide.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+          }
+          await page.setViewportSize({ width: 1280, height: 900 });
+          assert.deepEqual(wide, [0, 0]);
+        });
+      }
+
       if (file === 'feedback.html') {
         await check(`${path}, ${file}: a click on the middle of a header sorts the table, and the page hears it`, async () => {
           await show(page, '#table-example .live > loom-stage');
