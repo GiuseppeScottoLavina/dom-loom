@@ -268,9 +268,14 @@ async function run(path, browser, url) {
       return stage._needsFrames();
     });
     const plain = await browser.newPage({ viewport: { width: 1000, height: 700 } });
-    await plain.goto(`${url}test/fixtures/app.html`);
-    // Read before the other page opens: the sweep lasts 750 ms, and a busy machine took longer.
-    assert.equal(await sweeping(plain), true, 'without it, the stage sweeps');
+    // A stage that starts half a second late skips the sweep on purpose, and a shader the browser
+    // has not compiled yet takes longer than that: load again until the start is quick.
+    let swept = false;
+    for (let i = 0; i < 6 && !swept; i++) {
+      await plain.goto(`${url}test/fixtures/app.html`);
+      swept = await sweeping(plain);
+    }
+    assert.equal(swept, true, 'without it, the stage sweeps');
     const still = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     // On <html>, as an app sets it while it starts (before the stages start).
     await still.addInitScript(() => {

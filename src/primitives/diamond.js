@@ -1,10 +1,15 @@
 import { definePrimitive } from '../core/primitives.js';
+import { FADE } from '../core/math.js';
 
 /** A diamond: outline, core, glow. r: cx, cy, size; p: glow, alpha, core; q: rgb. */
 export const DIAMOND = definePrimitive({
   kind: 14,
   name: 'diamond',
   light: {
+    reach: (d, b) => {
+      const r = d[b + 6] + 1.5 * (1 + FADE * d[b + 8]);
+      return [d[b + 4] - r, d[b + 5] - r, d[b + 4] + r, d[b + 5] + r];
+    },
     wgsl: /* wgsl */ `
       let lp = abs(p - it.r.xy);
       let d = (lp.x + lp.y) * 0.7071 - it.r.z * 0.7071;

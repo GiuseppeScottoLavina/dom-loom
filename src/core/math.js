@@ -60,3 +60,6 @@ export function fieldAt(x, y, uniforms, field, out = { x: 0, y: 0 }) {
   }
   return out;
 }
+
+/** A glow of exp(-x) is under a third of a thousandth past this x: nothing on a screen. */
+export const FADE = 8;

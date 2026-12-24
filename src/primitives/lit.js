@@ -35,6 +35,7 @@ fn litSlope(p: vec2f, e: f32) -> vec3f {
   return vec3f(gx / (8.0 * e), gy / (8.0 * e), low);
 }`,
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       let lopen = it.h.y;
       let toLight = it.p.xy - p;

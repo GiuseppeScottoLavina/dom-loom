@@ -1,4 +1,5 @@
 import { definePrimitive } from '../core/primitives.js';
+import { FADE } from '../core/math.js';
 
 /** A five-pointed star: filled, outlined, glowing. r: cx, cy, radius, inner ratio; p: glow, alpha, fill; q: rgb. */
 export const STAR = definePrimitive({
@@ -19,6 +20,10 @@ fn sdStar5(p0: vec2f, r: f32, rf: f32) -> f32 {
   return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }`,
   light: {
+    reach: (d, b) => {
+      const r = d[b + 6] + 2 + FADE * Math.max(d[b + 8], 0);
+      return [d[b + 4] - r, d[b + 5] - r, d[b + 4] + r, d[b + 5] + r];
+    },
     wgsl: /* wgsl */ `
       let lp = p - it.r.xy;
       let d = sdStar5(vec2f(lp.x, -lp.y), it.r.z, it.r.w);

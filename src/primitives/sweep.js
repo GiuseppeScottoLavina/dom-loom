@@ -9,6 +9,7 @@ export const SWEEP = definePrimitive({
   kind: 13,
   name: 'sweep',
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r)) { continue; }
       let x = (p.x - it.r.x) / it.r.z;

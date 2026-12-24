@@ -29,6 +29,10 @@ fn toneScreen(p: vec2f, period: f32, angle: f32, cover: f32) -> f32 {
   return smoothstep(threshold - w, threshold + w, spot);
 }`,
   light: {
+    reach: (d, b) => {
+      const lean = 1 + Math.abs(d[b + 9]) * (d[b + 7] / 2 + 1);
+      return [d[b + 4] - lean, d[b + 5] - 1, d[b + 4] + d[b + 6] + lean, d[b + 5] + d[b + 7] + 1];
+    },
     wgsl: /* wgsl */ `
       let tc = it.r.xy + it.r.zw * 0.5;
       let thb = it.r.zw * 0.5;

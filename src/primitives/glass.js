@@ -63,6 +63,7 @@ fn glassUV(p: vec2f, it: Item) -> vec2f {
     },
   },
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (insideR(p, it.r)) {
         let t = glassUV(p, it);

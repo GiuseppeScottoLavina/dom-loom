@@ -1,4 +1,5 @@
 import { definePrimitive } from '../core/primitives.js';
+import { FADE } from '../core/math.js';
 
 /**
  * A rounded, optionally slanted box of light or paint. h.y: blend (ADD, BEHIND, OVER, INK, INVERT, STENCIL);
@@ -8,6 +9,11 @@ export const PILL = definePrimitive({
   kind: 11,
   name: 'pill',
   light: {
+    reach: (d, b) => {
+      const m = 1 + FADE * Math.max(d[b + 10], 0);
+      const lean = Math.abs(d[b + 9]) * (d[b + 7] / 2 + m);
+      return [d[b + 4] - m - lean, d[b + 5] - m, d[b + 4] + d[b + 6] + m + lean, d[b + 5] + d[b + 7] + m];
+    },
     wgsl: /* wgsl */ `
       let c = it.r.xy + it.r.zw * 0.5;
       let hb = it.r.zw * 0.5;

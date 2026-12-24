@@ -86,6 +86,7 @@ ${WAVES.map((w) => `  c = sin(${angleAt(w)}) * ${f(w.weight * FOCUS)};
     },
   },
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r) || u.wipe.x > 0.5) { continue; }
       let wet = causticAt(p, it.p.y, it.p.w) * it.p.z;

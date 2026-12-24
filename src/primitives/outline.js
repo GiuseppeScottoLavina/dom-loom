@@ -9,6 +9,10 @@ export const OUTLINE = definePrimitive({
   kind: 34,
   name: 'outline',
   light: {
+    reach: (d, b) => {
+      const m = 1 + d[b + 9] / 2 + 3 * Math.max(d[b + 11], 0);
+      return [d[b + 4] - m, d[b + 5] - m, d[b + 4] + d[b + 6] + m, d[b + 5] + d[b + 7] + m];
+    },
     wgsl: /* wgsl */ `
       let oc = it.r.xy + it.r.zw * 0.5;
       let ohb = it.r.zw * 0.5;

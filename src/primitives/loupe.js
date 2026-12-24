@@ -102,6 +102,10 @@ fn loupeSrc(q: vec2f) -> vec3f {
     },
   },
   light: {
+    reach: (d, b) => {
+      const r = d[b + 10] + 30;
+      return [d[b + 8] - r, d[b + 9] - r, d[b + 8] + r, d[b + 9] + r];
+    },
     wgsl: /* wgsl */ `
       let gopen = it.h.y;
       let gd = p - it.p.xy;

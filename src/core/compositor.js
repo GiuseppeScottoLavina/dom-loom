@@ -1,6 +1,7 @@
 import { overlays } from './overlays.js';
 import { mapOpening, mapThrough } from './mapper.js';
 import { mapperTables, primitives } from './primitives.js';
+import { listReach, REACH_FLOATS } from './reach.js';
 import { FIELD_COLS, FIELD_ROWS, INITIAL_ITEM_CAPACITY, ITEM_FLOATS, U, UNIFORM_FLOATS } from './scene.js';
 import { BLIT_WGSL, buildShader } from './shader.js';
 // The core's own primitives: transitions, ghosts, rolls, slides, arrivals.
@@ -30,6 +31,7 @@ function resourcesFor(device) {
       { binding: 3, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
       { binding: 4, visibility: FRAGMENT, texture: { sampleType: 'float' } },
       { binding: 5, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
+      { binding: 6, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } },
     ],
   });
   const pipelineLayout = device.createPipelineLayout({ label: 'domloom', bindGroupLayouts: [bindLayout] });
@@ -157,6 +159,15 @@ export function createCompositor(runtime, stage) {
         return device.createBuffer({ size: count * ITEM_BYTES, usage: GPUUsage.STORAGE | GPUUsage.COPY_DST });
       }
       let itemBuffer = createItemBuffer(INITIAL_ITEM_CAPACITY);
+      // As large as the items: see listReach.
+      let reach;
+      let reachBuffer;
+      function createReach() {
+        reachBuffer?.destroy();
+        reach = new Float32Array(itemBuffer.size / Float32Array.BYTES_PER_ELEMENT);
+        reachBuffer = device.createBuffer({ label: 'domloom-reach', size: itemBuffer.size, usage: GPUUsage.STORAGE | GPUUsage.COPY_DST });
+      }
+      createReach();
       const fieldBuffer = device.createBuffer({ size: FIELD_COLS * FIELD_ROWS * 2 * 4, usage: GPUUsage.STORAGE | GPUUsage.COPY_DST });
       const blank = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: TexUsage.TEXTURE_BINDING | TexUsage.RENDER_ATTACHMENT });
       const blankView = blank.createView();
@@ -215,6 +226,7 @@ export function createCompositor(runtime, stage) {
               { binding: 3, resource: { buffer: itemBuffer } },
               { binding: 4, resource: ghost?.view ?? blankView },
               { binding: 5, resource: { buffer: fieldBuffer } },
+              { binding: 6, resource: { buffer: reachBuffer } },
             ],
           });
           groups.set(sourceView, group);
@@ -235,6 +247,7 @@ export function createCompositor(runtime, stage) {
               { binding: 3, resource: { buffer: itemBuffer } },
               { binding: 4, resource: blankView },
               { binding: 5, resource: { buffer: fieldBuffer } },
+              { binding: 6, resource: { buffer: reachBuffer } },
             ],
           });
           pictureGroups.set(sourceView, group);
@@ -455,6 +468,7 @@ export function createCompositor(runtime, stage) {
             }
             const previous = itemBuffer;
             itemBuffer = createItemBuffer(Math.min(Math.max(required, scene.data.length / ITEM_FLOATS), maxItems));
+            createReach();
             groups = new WeakMap();
             pictureGroups = new WeakMap();
             // Earlier frames have been submitted. WebGPU keeps their storage alive until completion.
@@ -496,6 +510,9 @@ export function createCompositor(runtime, stage) {
             uniforms[U.ghostCss + 2] = 1;
             uniforms[U.ghostCss + 3] = ghost.lit ? 1 : 0;
           }
+          listReach(scene, shader.tables, uniforms, reach);
+          const listed = uniforms[U.lights] + uniforms[U.offsets] + uniforms[U.flights];
+          if (listed) device.queue.writeBuffer(reachBuffer, 0, reach, 0, listed * REACH_FLOATS);
           device.queue.writeBuffer(uniformBuffer, 0, uniforms);
           if (scene.count) device.queue.writeBuffer(itemBuffer, 0, scene.data, 0, scene.count * ITEM_FLOATS);
           if (scene.tailCount) device.queue.writeBuffer(itemBuffer, tail * ITEM_BYTES, scene.tail, 0, scene.tailCount * ITEM_FLOATS);
@@ -579,6 +596,7 @@ export function createCompositor(runtime, stage) {
           uniformBuffer.destroy();
           itemBuffer.destroy();
           fieldBuffer.destroy();
+          reachBuffer.destroy();
         },
       };
     },

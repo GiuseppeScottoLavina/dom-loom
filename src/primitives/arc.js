@@ -1,4 +1,5 @@
 import { definePrimitive } from '../core/primitives.js';
+import { FADE } from '../core/math.js';
 
 /**
  * A ring gauge: an arc from twelve o'clock, clockwise, with the bar's trail. h.y:
@@ -9,6 +10,10 @@ export const ARC = definePrimitive({
   kind: 19,
   name: 'arc',
   light: {
+    reach: (d, b) => {
+      const r = d[b + 6] + 1 + Math.sqrt(FADE) * d[b + 7];
+      return [d[b + 4] - r, d[b + 5] - r, d[b + 4] + r, d[b + 5] + r];
+    },
     wgsl: /* wgsl */ `
       let d = p - it.r.xy;
       let ring = abs(length(d) - it.r.z) - it.r.w * 0.5;

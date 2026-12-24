@@ -15,11 +15,11 @@ struct Uniforms {
   holo: vec4f,  // rgb
   voidc: vec4f, // rgb
   scope: vec4f, // x, y, w, h of a scoped transition (w = 0: the whole stage)
-  wipe2: vec4f, // direction, the cut's style (a primitive kind; 0: the blade)
+  wipe2: vec4f, // direction, the cut's style (a primitive kind; 0: the blade), how many lights, how many flights
   style: vec4f, // the skin's look: scan lines, chroma, crumble, hatch
   present: vec4f, // the kinds in the scene, as a bit mask, 16 bits a slot: kinds 0..15 in x, .. 48..63 in w
   alpha: vec4f,   // 1: a transparent canvas; the output is premultiplied
-  field: vec4f,   // displacement field: cols, rows, active
+  field: vec4f,   // displacement field: cols, rows, active; how many items move the picture
   source: vec4f,  // css w, h of the live picture, and its top (see sampleSrc)
 }
 struct Item { h: vec4f, r: vec4f, p: vec4f, q: vec4f }
@@ -30,6 +30,9 @@ struct Item { h: vec4f, r: vec4f, p: vec4f, q: vec4f }
 @group(0) @binding(3) var<storage, read> items: array<Item>;
 @group(0) @binding(4) var ghostTex: texture_2d<f32>;
 @group(0) @binding(5) var<storage, read> fieldBuf: array<vec2f>;
+// The lights, what moves the picture, the flights (GHOST and MORPH items): each a box (x0, y0,
+// x1, y1) and an item (core/reach.js).
+@group(0) @binding(6) var<storage, read> reach: array<vec4f>;
 
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   var corners = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
@@ -59,6 +62,9 @@ fn hash01(v: u32) -> f32 { return f32(pcg(v)) / 4294967296.0; }
 fn edgeF(p: vec2f, r: vec4f, soft: f32) -> f32 {
   let d = min(min(p.x - r.x, r.x + r.z - p.x), min(p.y - r.y, r.y + r.w - p.y));
   return clamp(d / soft, 0.0, 1.0);
+}
+fn outside(p: vec2f, box: vec4f) -> bool {
+  return p.x < box.x || p.y < box.y || p.x >= box.z || p.y >= box.w;
 }
 fn insideR(p: vec2f, r: vec4f) -> bool {
   return p.x >= r.x && p.y >= r.y && p.x < r.x + r.z && p.y < r.y + r.w;
@@ -179,15 +185,28 @@ fn crumbleFrom(p: vec2f, t: f32, drift: vec2f, live: bool) -> vec4f {
   return vec4f(mix(c, u.holo.rgb, tt * 0.55), 1.0 - tt * tt);
 }
 
+// The flights whose box holds this pixel are in reach[flyFrom..flyTo): the functions below walk
+// those, up to five times a pixel, and a pixel far from all of them walks none.
+var<private> flyFrom: u32;
+var<private> flyTo: u32;
+fn findFlights(p: vec2f) {
+  let first = u32(u.wipe2.z) + u32(u.field.w);
+  let n = first + u32(u.wipe2.w);
+  for (var j = first; j < n; j++) {
+    if (outside(p, reach[2u * j])) { continue; }
+    if (flyTo == 0u) { flyFrom = j; }
+    flyTo = j + 1u;
+  }
+}
+
 // The picture from before a change where a GHOST item covers p: rgb and how much
 // of it is left (w), or w = -1 where no item covers p. A ghost crumbles near its
 // bottom edge (h.y: zone in px) and as a whole (h.z: 0..1). What shows through the
 // gaps is the panel (h.w = 0) or the live page (h.w = 1: the caller blends).
 fn ghostPicture(p: vec2f) -> vec4f {
   if (!present(1u << 6u, 0u)) { return vec4f(0.0, 0.0, 0.0, -1.0); }
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
-    let it = items[i];
+  for (var j = flyFrom; j < flyTo; j++) {
+    let it = items[u32(reach[2u * j + 1u].x)];
     if (u32(it.h.x + 0.5) != 6u || !insideR(p, it.r)) { continue; }
     let dist = it.r.y + it.r.w - p.y;
     var t = it.h.z;
@@ -204,9 +223,8 @@ fn ghostPicture(p: vec2f) -> vec4f {
 
 fn inMorphNow(p: vec2f) -> bool {
   if (!present(1u << 4u, 0u)) { return false; }
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
-    let it = items[i];
+  for (var j = flyFrom; j < flyTo; j++) {
+    let it = items[u32(reach[2u * j + 1u].x)];
     if (u32(it.h.x + 0.5) == 4u && insideR(p, it.r)) { return true; }
   }
   return false;
@@ -217,9 +235,8 @@ fn morphTrail(p: vec2f) -> vec4f {
   if (!present(1u << 4u, 0u)) { return vec4f(0.0); }
   var acc = vec3f(0.0);
   var weight = 0.0;
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
-    let it = items[i];
+  for (var j = flyFrom; j < flyTo; j++) {
+    let it = items[u32(reach[2u * j + 1u].x)];
     if (u32(it.h.x + 0.5) != 4u) { continue; }
     let v = it.h.zw;
     let speed = length(v);
@@ -234,7 +251,18 @@ fn morphTrail(p: vec2f) -> vec4f {
     if (any(p < lo) || any(p > hi)) { continue; }
     // Dithered samples along the motion: a smooth smear, not a stack of copies.
     let jitter = hash01(u32(p.x) * 1973u + u32(p.y) * 9277u);
-    for (var k = 0u; k < 12u; k++) {
+    // Only those that can fall on the element (the test below still decides).
+    var enters = 0.0;
+    var leaves = 1.0;
+    for (var axis = 0; axis < 2; axis++) {
+      if (abs(v[axis]) < 0.01) { continue; }
+      let f0 = (it.r[axis] - p[axis]) / v[axis];
+      let f1 = (it.r[axis] + it.r[axis + 2] - p[axis]) / v[axis];
+      enters = max(enters, min(f0, f1));
+      leaves = min(leaves, max(f0, f1));
+    }
+    let last = min(u32(max(leaves * 12.0 - jitter, 0.0)) + 2u, 12u);
+    for (var k = u32(max(enters * 12.0 - jitter - 1.0, 0.0)); k < last; k++) {
       let f = (f32(k) + jitter) / 12.0;
       let q = p + v * f;
       if (!insideR(q, it.r)) { continue; }
@@ -251,9 +279,8 @@ fn morphTrail(p: vec2f) -> vec4f {
 
 fn inMorphDest(p: vec2f, ghostSide: bool) -> bool {
   if (!present(1u << 4u, 0u)) { return false; }
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
-    let it = items[i];
+  for (var j = flyFrom; j < flyTo; j++) {
+    let it = items[u32(reach[2u * j + 1u].x)];
     if (u32(it.h.x + 0.5) != 4u) { continue; }
     if (it.h.y >= 0.999) { continue; }
     if (ghostSide && insideR(p, it.p)) { return true; }
@@ -296,8 +323,8 @@ fn composeCut(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
 
 fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
   if (pairs && present(1u << 4u, 0u)) {
-    let n = u32(u.misc.x);
-    for (var i = 0u; i < n; i++) {
+    for (var j = flyFrom; j < flyTo; j++) {
+      let i = u32(reach[2u * j + 1u].x);
       let it = items[i];
       if (u32(it.h.x + 0.5) != 4u) { continue; }
       if (!insideR(p, it.r)) { continue; }
@@ -423,11 +450,13 @@ export function buildShader(defs) {
 // The sum of what the primitives that move the picture do at p (twins in their JS).
 fn offsetAt(p: vec2f) -> vec2f {
   var o = vec2f(0.0);
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
+  let first = u32(u.wipe2.z);
+  let n = first + u32(u.field.w);
+  for (var j = first; j < n; j++) {
+    if (outside(p, reach[2u * j])) { continue; }
+    let i = u32(reach[2u * j + 1u].x);
     let it = items[i];
     let kind = u32(it.h.x + 0.5);
-    if (!insideR(p, it.r)) { continue; }
 ${chain(offsets, (d) => d.offset.wgsl)}
   }
   return o;
@@ -438,11 +467,13 @@ ${chain(offsets, (d) => d.offset.wgsl)}
 fn offsetsAt(p: vec2f) -> vec4f {
   var o = vec2f(0.0);
   var moved = vec2f(0.0);
-  let n = u32(u.misc.x);
-  for (var i = 0u; i < n; i++) {
+  let first = u32(u.wipe2.z);
+  let n = first + u32(u.field.w);
+  for (var j = first; j < n; j++) {
+    if (outside(p, reach[2u * j])) { continue; }
+    let i = u32(reach[2u * j + 1u].x);
     let it = items[i];
     let kind = u32(it.h.x + 0.5);
-    if (!insideR(p, it.r)) { continue; }
     let before = o;
 ${chain(offsets, (d) => d.offset.wgsl)}
     if (isKind(kind, ${maskOf(whole)})) { moved += o - before; }
@@ -474,7 +505,12 @@ ${chain(views, (d) => d.view.wgsl)}
   }` : ''}
   var light = vec3f(0.0);
   var base = vec3f(0.0);
-  if (u.wipe.x > 0.5) {
+  findFlights(p);
+  // Without a cut (u.wipe.x 2), once the new picture is in, all that a transition draws is its
+  // flights and the pictures over it: a pixel far from them shows the page and asks no more.
+  if (u.wipe.x > 1.5 && u.wipe.y > 1.0 && u.wipe2.y < 0.5 && flyTo == 0u${overCut.length ? ` && !present(${maskOf(overCut)})` : ''}) {
+    base = livePicture(p);
+  } else if (u.wipe.x > 0.5) {
     base = composeTransition(p, &light);
   } else {
     var done = false;${pictureCalls}
@@ -496,8 +532,10 @@ ${chain(views, (d) => d.view.wgsl)}
   if (present(${maskOf(lights)})) {
     let before = base;
     let lit = light;
-    let n = u32(u.misc.x);
-    for (var i = 0u; i < n; i++) {
+    let n = u32(u.wipe2.z);
+    for (var j = 0u; j < n; j++) {
+      if (outside(p, reach[2u * j])) { continue; }
+      let i = u32(reach[2u * j + 1u].x);
       let it = items[i];
       let kind = u32(it.h.x + 0.5);
 ${chain(lights, (d) => d.light.wgsl)}

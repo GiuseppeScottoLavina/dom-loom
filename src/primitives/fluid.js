@@ -31,6 +31,7 @@ fn fluidAt(p: vec2f, it: Item) -> vec2f {
     },
   },
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (it.p.y <= 0.0 || !insideR(p, it.r) || u.wipe.x > 0.5 || u.field.z < 0.5) { continue; }
       let cell = u.view.zw / u.field.xy;

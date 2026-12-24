@@ -11,6 +11,7 @@ export const VESSEL = definePrimitive({
   kind: 38,
   name: 'vessel',
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r) || u.wipe.x > 0.5) { continue; }
       let vhalf = it.r.zw * 0.5;

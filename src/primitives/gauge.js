@@ -9,6 +9,7 @@ export const GAUGE = definePrimitive({
   kind: 16,
   name: 'gauge',
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r)) { continue; }
       let lp = p - it.r.xy;

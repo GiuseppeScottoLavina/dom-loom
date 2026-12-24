@@ -18,7 +18,10 @@
 //             target), { x, y } (map on from there) or { x, y, final: true };
 //             transition: true draws it over a transition too (over the cut and
 //             the ghosts, mixed by w), and its js is asked first there
-//   light     paints over the picture: { wgsl } with p, it, `var base`, `var light`
+//   light     paints over the picture: { wgsl, reach } with p, it, `var base`, `var light`
+//             reach (optional) is where it can show: 'rect' (only in it.r), or (items, b) ->
+//             [x0, y0, x1, y1] in CSS px. A pixel outside does not run it. Without one every
+//             pixel does: a glow over a large panel then costs as much as all the rest
 //   view      moves the whole frame (an overlay's zoom): { wgsl, js(x, y, items, b) -> { x, y } }
 //             wgsl runs first, with p, it and `var p` in scope: it sets the point that pixel
 //             shows, for the picture, the lights and the posts alike; js is the same for input
@@ -81,7 +84,7 @@ export const primitives = {
   },
 };
 
-let cached = { version: -1, offsets: [], pictures: [], posts: [], cuts: [], views: [] };
+let cached = { version: -1, offsets: [], pictures: [], posts: [], cuts: [], views: [], lights: [], moves: [] };
 
 /** The mapper's view of the registry, rebuilt when a primitive is added. */
 export function mapperTables() {
@@ -93,7 +96,14 @@ export function mapperTables() {
     const views = [...table.values()].filter((d) => d.view?.js);
     const cuts = [];
     for (const def of table.values()) if (def.cut?.js) cuts[def.kind] = def.cut.js;
-    cached = { version, offsets, pictures, posts, cuts, views };
+    // For the lists of core/reach.js, by kind.
+    const lights = [];
+    const moves = [];
+    for (const def of table.values()) {
+      if (def.light) lights[def.kind] = def.light;
+      if (def.offset) moves[def.kind] = true;
+    }
+    cached = { version, offsets, pictures, posts, cuts, views, lights, moves };
   }
   return cached;
 }

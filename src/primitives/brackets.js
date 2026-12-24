@@ -1,10 +1,15 @@
 import { definePrimitive } from '../core/primitives.js';
+import { FADE } from '../core/math.js';
 
 /** Lock-on brackets: four corners of a box, a glow, a flash inside. r: rect; p: arm, thickness, glow, alpha; q: rgb, flash. */
 export const BRACKETS = definePrimitive({
   kind: 10,
   name: 'brackets',
   light: {
+    reach: (d, b) => {
+      const m = 1 + d[b + 9] / 2 + FADE * d[b + 10];
+      return [d[b + 4] - m, d[b + 5] - m, d[b + 4] + d[b + 6] + m, d[b + 5] + d[b + 7] + m];
+    },
     wgsl: /* wgsl */ `
       let c = it.r.xy + it.r.zw * 0.5;
       let hb = it.r.zw * 0.5;

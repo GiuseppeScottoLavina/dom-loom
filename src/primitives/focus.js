@@ -13,6 +13,7 @@ export const FOCUS = definePrimitive({
   kind: 33,
   name: 'focus',
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (insideR(p, it.r) && it.h.w > 0.0) {
         let fd = p - it.p.xy;

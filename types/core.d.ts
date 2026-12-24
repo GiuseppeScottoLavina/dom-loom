@@ -171,7 +171,11 @@ export interface PrimitiveDefinition {
   offset?: { wgsl: string; js(x: number, y: number, items: Float32Array, base: number, out: { x: number; y: number }, ctx: { uniforms: Float32Array | null; field: Float32Array | null }): void; whole?: boolean };
   /** transition: true draws it over a transition too (over the cut and the ghosts). */
   picture?: { name: string; order: number; transition?: boolean; wgsl: string; js(x: number, y: number, items: Float32Array, base: number): { x: number; y: number; final?: boolean } | null | undefined };
-  light?: { wgsl: string };
+  light?: {
+    wgsl: string;
+    /** Where it can show: 'rect' (only in the item's rect), or the box [x0, y0, x1, y1] in CSS px. Pixels outside skip it; without it every pixel runs it. */
+    reach?: 'rect' | ((items: Float32Array, base: number) => [number, number, number, number]);
+  };
   /** Works on the finished pixel; js returns false where the pixel shows nothing. */
   post?: { wgsl: string; js?(x: number, y: number, items: Float32Array, base: number): boolean };
   /** Moves the whole frame (an overlay's zoom): wgsl sets `p` first, for the picture, the lights and the posts; js is the same for input. */

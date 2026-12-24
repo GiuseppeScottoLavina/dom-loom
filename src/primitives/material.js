@@ -139,6 +139,7 @@ fn holoUnder(p: vec2f) -> vec3f {
     },
   },
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r)) { continue; }
       if (it.h.y == 4.0) {

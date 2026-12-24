@@ -33,12 +33,15 @@ export const U = {
   scope: 36, // x, y, w, h of a scoped transition (w = 0: the whole stage)
   wipeDir: 40, // 1: the blade runs left to right, -1: right to left
   wipeStyle: 41, // the kind of the primitive that styles the cut (0: the blade)
+  lights: 42, // how many items paint light: the first entries of the reach buffer (core/reach.js)
+  flights: 43, // how many items of a transition (GHOST, MORPH): the last entries of the reach buffer
   style: 44, // the skin's look: scan lines (0..1), chroma (0..1), crumble (0 | 1), hatch (0..1)
   present: 48, // the kinds in this frame's scene, as a bit mask: passes for absent kinds are skipped.
   // A float holds integers exactly only up to 2^24, so the mask takes the four slots 16 bits at a time:
   // kinds 0..15, 16..31, 32..47, 48..63.
   alpha: 52, // 1: the canvas is transparent (an overlay stage); the shader writes premultiplied alpha
   field: 56, // cols, rows, active (1: the displacement field is in use)
+  offsets: 59, // how many items move the picture: the entries of the reach buffer after the lights
   source: 60, // css w, h of the live picture (a canvas that just changed size may still show an older one)
 };
 

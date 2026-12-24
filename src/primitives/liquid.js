@@ -5,6 +5,7 @@ export const LIQUID = definePrimitive({
   kind: 15,
   name: 'liquid',
   light: {
+    reach: (d, b) => [d[b + 4], d[b + 5], d[b + 4] + d[b + 8] + Math.abs(d[b + 9]) + 5, d[b + 5] + d[b + 7]],
     wgsl: /* wgsl */ `
       if (p.y < it.r.y || p.y > it.r.y + it.r.w || p.x < it.r.x) { continue; }
       let yy = p.y - it.r.y;

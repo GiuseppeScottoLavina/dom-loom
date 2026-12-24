@@ -5,6 +5,7 @@ export const MATERIALIZE = definePrimitive({
   kind: 18,
   name: 'materialize',
   light: {
+    reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r)) { continue; }
       let c = crumbleFrom(p, it.p.x, vec2f(0.0, 22.0), true);
