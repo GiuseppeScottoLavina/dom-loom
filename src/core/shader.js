@@ -506,9 +506,11 @@ ${chain(views, (d) => d.view.wgsl)}
   var light = vec3f(0.0);
   var base = vec3f(0.0);
   findFlights(p);
-  // Without a cut (u.wipe.x 2), once the new picture is in, all that a transition draws is its
-  // flights and the pictures over it: a pixel far from them shows the page and asks no more.
-  if (u.wipe.x > 1.5 && u.wipe.y > 1.0 && u.wipe2.y < 0.5 && flyTo == 0u${overCut.length ? ` && !present(${maskOf(overCut)})` : ''}) {
+  // Most of the stage is often far from what a transition draws, and shows just the page: past the
+  // region of the cut, or all of it without a cut (u.wipe.x 2) once the new picture is in, where no
+  // flight reaches and no picture is drawn over the transition.
+  let calm = (u.scope.z > 0.0 && !insideR(p, u.scope)) || (u.wipe.x > 1.5 && u.wipe.y > 1.0 && u.wipe2.y < 0.5);
+  if (u.wipe.x > 0.5 && calm && flyTo == 0u${overCut.length ? ` && !present(${maskOf(overCut)})` : ''}) {
     base = livePicture(p);
   } else if (u.wipe.x > 0.5) {
     base = composeTransition(p, &light);

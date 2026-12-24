@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { definePlugin, NO_TARGET } from '@giuseppe-scotto-lavina/html-in-canvas-polyfill/effects';
-import { createCompositor } from '../src/core/compositor.js';
+import { createCompositor, createPace } from '../src/core/compositor.js';
 import { definePrimitive } from '../src/core/primitives.js';
 import { sharedDevice } from '../src/core/runtime.js';
 import { FIELD_COLS, FIELD_ROWS, ITEM_FLOATS, Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
@@ -444,4 +444,31 @@ test('frames wait for a GPU that is behind, and go on when it has caught up', as
   while (finish.length) finish.shift()();
   await settle();
   assert.equal(asked, 1, 'a stage that is gone asks for nothing');
+});
+
+test('a stage waits for the GPU with two frames of its own in work, whatever the others draw', async () => {
+  const works = [];
+  const device = { queue: { onSubmittedWorkDone: () => new Promise((resolve) => works.push(resolve)) } };
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const woken = [];
+  const a = createPace(device, () => woken.push('a'));
+  const b = createPace(device, () => woken.push('b'));
+  a.frame();
+  b.frame();
+  assert.ok(a.free() && b.free(), 'one frame each: both go on');
+  a.frame();
+  assert.equal(a.free(), false, 'two of its own: it waits');
+  assert.equal(b.free(), true, 'the other does not');
+  await settle();
+  works.shift()();
+  await settle();
+  assert.deepEqual(woken, ['a'], 'woken once, when one of its frames is done');
+  assert.equal(a.free(), true);
+  a.frame();
+  assert.equal(a.free(), false);
+  a.stop();
+  await settle();
+  for (const done of works) done();
+  await settle();
+  assert.deepEqual(woken, ['a'], 'a stage that is gone is not woken');
 });

@@ -95,42 +95,39 @@ export function warmCompositor(device, format) {
   ]);
 }
 
-/** Frames the GPU may have in work before the next one waits. */
+/** Frames of one stage the GPU may have in work before its next one waits. */
 const FRAMES_AHEAD = 2;
-const paces = new WeakMap();
 
 /**
- * Keeps the frames of a device to what its GPU can finish. Nothing else does: on a 120 Hz screen a
+ * Keeps the frames of a stage to what the GPU can finish. Nothing else does: on a 120 Hz screen a
  * heavy frame is submitted faster than it is drawn, the queue grows, and what shows is late by
- * more and more (a quarter of a second on an iPad). Shared by the stages of the device.
+ * more and more (a quarter of a second on an iPad). Each stage counts its own: with one count for
+ * the device, two stages in motion took turns, and each drew every other frame.
+ * `wake` is called when a stage that found the GPU busy may draw again.
  */
-export function paceOf(device) {
-  let pace = paces.get(device);
-  if (!pace) {
-    let ahead = 0;
-    const waiting = new Set();
-    const done = () => {
-      ahead--;
-      if (ahead >= FRAMES_AHEAD) return;
-      const wakes = [...waiting];
-      waiting.clear();
-      for (const wake of wakes) wake();
-    };
-    pace = {
-      /** A frame is being encoded; the host submits it in this task. */
-      frame() {
-        if (!device.queue.onSubmittedWorkDone) return;
-        ahead++;
-        queueMicrotask(() => device.queue.onSubmittedWorkDone().then(done, done));
-      },
-      get busy() { return ahead >= FRAMES_AHEAD; },
-      /** Calls `wake` once when the GPU has caught up. */
-      whenFree(wake) { waiting.add(wake); },
-      forget(wake) { waiting.delete(wake); },
-    };
-    paces.set(device, pace);
-  }
-  return pace;
+export function createPace(device, wake) {
+  let ahead = 0;
+  let waiting = false;
+  const done = () => {
+    ahead--;
+    if (!waiting) return;
+    waiting = false;
+    wake();
+  };
+  return {
+    /** A frame is being encoded; the host submits it in this task. */
+    frame() {
+      if (!device.queue.onSubmittedWorkDone) return;
+      ahead++;
+      queueMicrotask(() => device.queue.onSubmittedWorkDone().then(done, done));
+    },
+    /** Whether the next frame may be drawn now. If not, `wake` comes when it may. */
+    free() {
+      waiting = ahead >= FRAMES_AHEAD;
+      return !waiting;
+    },
+    stop() { waiting = false; },
+  };
 }
 
 /**
@@ -179,8 +176,7 @@ export function createCompositor(runtime, stage) {
       const frameWaiters = new Set();
       const stillRequests = new Set();
       let destroyed = false;
-      const pace = paceOf(device);
-      const wake = () => context.requestRender();
+      const pace = createPace(device, () => context.requestRender());
       let lastNow = NaN;
       let sourceVersion = -1;
       let sourceHeight = NaN; // css height of the live picture
@@ -430,10 +426,7 @@ export function createCompositor(runtime, stage) {
         spatial: true,
         get continuous() {
           // Asked after each frame. While the GPU is behind, the next one waits for it.
-          if (!stage._needsFrames()) return false;
-          if (!pace.busy) return true;
-          pace.whenFree(wake);
-          return false;
+          return stage._needsFrames() && pace.free();
         },
         render(frame) {
           pace.frame();
@@ -584,7 +577,7 @@ export function createCompositor(runtime, stage) {
         },
         destroy() {
           destroyed = true;
-          pace.forget(wake);
+          pace.stop();
           overlays.get(stage)?.reset(device);
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);

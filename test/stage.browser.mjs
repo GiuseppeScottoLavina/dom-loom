@@ -1551,6 +1551,15 @@ async function menuChecks(path, page) {
   await page.waitForTimeout(900);
 
   await check(`${path}: a menu opens under its button, and the keyboard drives it`, async () => {
+    // What a failure prints: this check once lost the focus on a busy machine, and nobody saw where.
+    await page.evaluate(() => {
+      const name = (el) => `${el.localName}${el.id ? `#${el.id}` : ''} "${el.textContent.trim().slice(0, 16)}"`;
+      window.__focus = [];
+      for (const type of ['focusin', 'focusout', 'toggle', 'keydown']) {
+        document.addEventListener(type, (e) => window.__focus.push(`${Math.round(performance.now())} ${type} ${e.key ?? e.newState ?? ''} ${name(e.target)}`), true);
+      }
+    });
+    const trail = () => page.evaluate(() => `on ${document.activeElement.localName}; ${window.__focus.slice(-14).join(' | ')}`);
     await page.click('#ops-actions');
     await page.waitForTimeout(700);
     const place = await page.evaluate(() => {
@@ -1574,13 +1583,13 @@ async function menuChecks(path, page) {
     await page.waitForTimeout(500);
     assert.equal(await menuOpen(), false, 'choosing closes the menu');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[aria-labelledby=formation-label] [role=menuitemradio]')].map((r) => r.getAttribute('aria-checked'))), ['false', 'true', 'false']);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'ops-actions', 'the focus goes back to the button');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'ops-actions', `the focus goes back to the button (${await trail()})`);
     await page.click('#ops-actions');
     await page.waitForTimeout(600);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     assert.equal(await menuOpen(), false);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'ops-actions');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'ops-actions', `after Escape too (${await trail()})`);
   });
 
   await check(`${path}: a select opens its list in the stage for the pointer`, async () => {
