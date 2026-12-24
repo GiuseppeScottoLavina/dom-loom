@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.11. In Safari, pressing and releasing a button that the page styles no longer rebuilds the stage's picture: five quick taps on a button that moves two meters cost 5 builds instead of 15 on an iPad Pro (M1), and fewer frames come late.
+
 ## 0.9.3 - 2026-12-24
 
 ### Changed
