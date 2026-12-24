@@ -1,11 +1,23 @@
 import { Spring, clamp01 } from '../core/spring.js';
 import { center, parseMs, pressable } from './util.js';
 
+/** A finger may be about to scroll: its press shows after this (ms), or as it lifts if sooner. */
+const TOUCH_WAIT = 60;
+/** What a finger may move meanwhile and still be pressing, px. */
+const TOUCH_SLOP = 6;
+/** A finger's press shows at least this long (ms), so that a quick tap dents too. */
+const TOUCH_SHOWN = 80;
 
+/**
+ * Presses on buttons, links and labels: they dent while held, and ring when released. A press
+ * that the browser takes back (a finger that scrolls the page, a window that loses the focus)
+ * comes back up in silence: it was not a click.
+ */
 export class Presses {
   constructor(stage) {
     this.stage = stage;
     this.list = [];
+    this.waiting = new Map(); // pointerId -> a finger's press that does not show yet
     this.hold = null;
     this.drain = null;
     this.bursts = [];
@@ -17,12 +29,29 @@ export class Presses {
       if (e.button !== 0) return;
       const el = pressable(e.target, root);
       if (!el) return;
-      this.start(el, stage.pointOn(e, el), performance.now(), e.pointerId);
+      const point = stage.pointOn(e, el);
+      // A hold counts from the first touch.
+      if ((e.pointerType !== 'touch' && e.pointerType !== 'pen') || el.matches('button[hold]')) {
+        this.start(el, point, performance.now(), e.pointerId);
+        return;
+      }
+      this.drop(e.pointerId);
+      this.waiting.set(e.pointerId, {
+        el, point, x: e.clientX, y: e.clientY,
+        timer: setTimeout(() => this.show(e.pointerId), TOUCH_WAIT),
+      });
     });
-    const release = (e) => this.release(performance.now(), e.pointerId);
+    // It moves: a scroll, most likely. It shows as it lifts, if the browser has not taken it back.
+    stage.listenGlobal('pointermove', (e) => {
+      const w = this.waiting.get(e.pointerId);
+      if (w && Math.hypot(e.clientX - w.x, e.clientY - w.y) > TOUCH_SLOP) clearTimeout(w.timer);
+    });
     // A press can end anywhere, also outside the stage.
-    stage.listenGlobal('pointerup', release);
-    stage.listenGlobal('pointercancel', release);
+    stage.listenGlobal('pointerup', (e) => {
+      this.show(e.pointerId);
+      this.release(performance.now(), e.pointerId);
+    });
+    stage.listenGlobal('pointercancel', (e) => this.cancel(performance.now(), e.pointerId));
     stage.listen('keydown', (e) => {
       if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
       const el = e.target.closest?.('button, summary');
@@ -32,7 +61,24 @@ export class Presses {
     stage.listenGlobal('keyup', (e) => {
       if (e.key === ' ' || e.key === 'Enter') this.release(performance.now(), e.key);
     });
-    stage.listenGlobal('blur', () => this.release(performance.now()));
+    stage.listenGlobal('blur', () => this.cancel(performance.now()));
+  }
+  /** The finger's press that waited shows now. */
+  show(id) {
+    const w = this.waiting.get(id);
+    if (!w) return;
+    this.drop(id);
+    if (!this.stage.source.contains(w.el)) return;
+    const now = performance.now();
+    this.start(w.el, w.point, now, id);
+    this.list.at(-1).until = now + TOUCH_SHOWN;
+  }
+  drop(id) {
+    clearTimeout(this.waiting.get(id)?.timer);
+    this.waiting.delete(id);
+  }
+  dispose() {
+    for (const id of [...this.waiting.keys()]) this.drop(id);
   }
   start(el, point, now, owner) {
     const press = {
@@ -41,6 +87,9 @@ export class Presses {
       point,
       depth: new Spring(0, { stiffness: 900, damping: 21, epsilon: 0.002 }),
       releasedAt: NaN,
+      until: 0, // released before this, it waits
+      lifted: false,
+      cancelled: false,
       strength: el.matches('label') ? 0.55 : 1,
     };
     press.depth.set(1);
@@ -50,18 +99,43 @@ export class Presses {
     if (el.matches('button[hold]') && !this.hold) this.startHold(el, now, owner);
     this.stage.wake();
   }
+  /** The presses of `owner` (all of them without one) that are still down. */
+  down(owner) {
+    return this.list.filter((p) => !p.lifted && Number.isNaN(p.releasedAt) && (owner === undefined || p.owner === owner));
+  }
   release(now, owner) {
-    let changed = false;
-    for (const press of this.list) {
-      if (!Number.isNaN(press.releasedAt) || (owner !== undefined && press.owner !== owner)) continue;
-      changed = true;
+    const presses = this.down(owner);
+    for (const press of presses) {
+      press.lifted = true;
+      if (now >= press.until) this.lift(press, now);
+    }
+    this.endHold(owner);
+    if (presses.length) this.stage.wake();
+  }
+  /** The press comes back up with its ring. */
+  lift(press, now) {
+    press.releasedAt = now;
+    press.depth.set(0);
+    if (this.stage.reduced) press.depth.snap();
+    this.stage.play('release');
+  }
+  /** The browser took the press back: it comes up without a ring, a crest or a sound. */
+  cancel(now, owner) {
+    for (const id of owner === undefined ? [...this.waiting.keys()] : [owner]) this.drop(id);
+    const presses = this.down(owner);
+    for (const press of presses) {
+      press.cancelled = true;
       press.releasedAt = now;
+      // No bounce either.
+      press.depth.damping = 2 * Math.sqrt(press.depth.stiffness);
       press.depth.set(0);
       if (this.stage.reduced) press.depth.snap();
-      this.stage.play('release');
     }
+    this.endHold(owner);
+    if (presses.length) this.stage.wake();
+  }
+  endHold(owner) {
     if (this.hold && (owner === undefined || this.hold.owner === owner)) this.cancelHold();
-    if (changed) this.stage.wake();
   }
   holding(el) {
     return this.hold?.el === el && !this.hold.done;
@@ -98,12 +172,13 @@ export class Presses {
     let active = false;
     for (const press of this.list) {
       press.depth.step(dt);
+      if (press.lifted && Number.isNaN(press.releasedAt) && now >= press.until) this.lift(press, now);
       const k = Number.isNaN(press.releasedAt) ? 0 : (now - press.releasedAt) / this.stage.skin.durations.press;
       press.k = clamp01(k);
-      press.done = !Number.isNaN(press.releasedAt) && k >= 1 && press.depth.settled;
+      press.done = !Number.isNaN(press.releasedAt) && (press.cancelled || k >= 1) && press.depth.settled;
     }
     this.list = this.list.filter((p) => !p.done && this.stage.source.contains(p.el));
-    active = this.list.some((p) => !p.depth.settled || !Number.isNaN(p.releasedAt));
+    active = this.list.some((p) => !p.depth.settled || p.lifted || !Number.isNaN(p.releasedAt));
     if (this.hold && !this.stage.source.contains(this.hold.el)) this.cancelHold();
     if (this.hold) {
       this.hold.progress = clamp01((now - this.hold.start) / this.hold.ms);
@@ -129,7 +204,7 @@ export class Presses {
     const stage = this.stage;
     for (const press of this.list) {
       if (!stage.visible(press.el)) continue;
-      const released = !Number.isNaN(press.releasedAt);
+      const released = !Number.isNaN(press.releasedAt) && !press.cancelled;
       stage.draw('press', scene, {
         el: press.el, rect: stage.rectOf(press.el), point: press.point, depth: press.depth.x,
         released, t: released ? now - press.releasedAt : 0, strength: press.strength,

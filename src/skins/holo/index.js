@@ -27,7 +27,11 @@ const draw = {
     const k = released ? clamp01(t / durations.press) : 0;
     const ringR = easeOutCubic(k) * size * 0.95;
     const ringAmp = released ? (1 - k) ** 2 * 3.2 * strength : 0;
-    scene.push(DENT, pad(rect, 12), [cx, cy, size * 0.55, depth * strength], [ringR, ringAmp, 9]);
+    // A small button sinks evenly, around its centre: leaning toward the finger, its icon would
+    // look out of place. It leans from 48 px on, in full from 96.
+    const lean = clamp01(size / 48 - 1);
+    const [mx, my] = center(rect);
+    scene.push(DENT, pad(rect, 12), [mx + (cx - mx) * lean, my + (cy - my) * lean, size * 0.55, depth * strength], [ringR, ringAmp, 9]);
     if (released && k < 1) scene.push(RING, [cx, cy, ringR, 1.4 + 5 * k], [(1 - k) ** 1.5 * 0.85 * strength], colors.holo);
     const lit = clamp01(depth) * 0.1 * strength;
     if (lit > 0.002) scene.push(PILL, rect, [2, 0, 0, lit], colors.holo, ADD);

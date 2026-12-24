@@ -93,6 +93,44 @@ export function warmCompositor(device, format) {
   ]);
 }
 
+/** Frames the GPU may have in work before the next one waits. */
+const FRAMES_AHEAD = 2;
+const paces = new WeakMap();
+
+/**
+ * Keeps the frames of a device to what its GPU can finish. Nothing else does: on a 120 Hz screen a
+ * heavy frame is submitted faster than it is drawn, the queue grows, and what shows is late by
+ * more and more (a quarter of a second on an iPad). Shared by the stages of the device.
+ */
+export function paceOf(device) {
+  let pace = paces.get(device);
+  if (!pace) {
+    let ahead = 0;
+    const waiting = new Set();
+    const done = () => {
+      ahead--;
+      if (ahead >= FRAMES_AHEAD) return;
+      const wakes = [...waiting];
+      waiting.clear();
+      for (const wake of wakes) wake();
+    };
+    pace = {
+      /** A frame is being encoded; the host submits it in this task. */
+      frame() {
+        if (!device.queue.onSubmittedWorkDone) return;
+        ahead++;
+        queueMicrotask(() => device.queue.onSubmittedWorkDone().then(done, done));
+      },
+      get busy() { return ahead >= FRAMES_AHEAD; },
+      /** Calls `wake` once when the GPU has caught up. */
+      whenFree(wake) { waiting.add(wake); },
+      forget(wake) { waiting.delete(wake); },
+    };
+    paces.set(device, pace);
+  }
+  return pace;
+}
+
 /**
  * One effect plugin per stage: the whole stage is drawn in one pass. The stage owns
  * the scene (what moves and lights up); the plugin uploads it, draws it, and hands the
@@ -130,6 +168,8 @@ export function createCompositor(runtime, stage) {
       const frameWaiters = new Set();
       const stillRequests = new Set();
       let destroyed = false;
+      const pace = paceOf(device);
+      const wake = () => context.requestRender();
       let lastNow = NaN;
       let sourceVersion = -1;
       let sourceHeight = NaN; // css height of the live picture
@@ -376,9 +416,14 @@ export function createCompositor(runtime, stage) {
       return {
         spatial: true,
         get continuous() {
-          return stage._needsFrames();
+          // Asked after each frame. While the GPU is behind, the next one waits for it.
+          if (!stage._needsFrames()) return false;
+          if (!pace.busy) return true;
+          pace.whenFree(wake);
+          return false;
         },
         render(frame) {
+          pace.frame();
           // Idle intervals precede the next motion. During a running motion use
           // elapsed time even at low refresh rates; springs limit their own substeps.
           const dt = Number.isNaN(lastNow) ? 0 : Math.max((frame.now - lastNow) / 1000, 0);
@@ -518,6 +563,7 @@ export function createCompositor(runtime, stage) {
         },
         destroy() {
           destroyed = true;
+          pace.forget(wake);
           overlays.get(stage)?.reset(device);
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);

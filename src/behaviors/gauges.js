@@ -2,6 +2,8 @@ import { Spring, clamp01 } from '../core/spring.js';
 
 const DAMAGE = 0;
 const GAIN = 1;
+/** Hits this close together (ms) are one blow. */
+const SAME_BLOW = 50;
 
 /**
  * Where a <meter>'s value is against its optimum: 0 good, 1 caution, 2 bad. As the browsers
@@ -113,10 +115,20 @@ export class Gauges {
   emit(scene, now) {
     const stage = this.stage;
     const { hit, complete } = stage.skin.durations;
+    const shown = [];
+    // One hit at a time shakes the whole stage: the last one, and of the same blow the hardest.
+    // Two waves would shake it twice as hard, and each bends every pixel.
+    let wave = null;
     for (const [el, s] of this.states) {
       if (!stage.visible(el)) continue;
       const rect = stage.rectOf(el);
       if (rect[2] < 6 || rect[3] < 4) continue;
+      shown.push([el, s, rect]);
+      if (now - s.hitAt >= hit) continue;
+      const later = wave ? s.hitAt - wave.hitAt : Infinity;
+      if (later > SAME_BLOW || (later >= -SAME_BLOW && s.hit > wave.hit)) wave = s;
+    }
+    for (const [el, s, rect] of shown) {
       const attr = el.getAttribute('segments');
       const fill = clamp01(s.fill.x);
       stage.draw('gauge', scene, {
@@ -130,7 +142,7 @@ export class Gauges {
         segments: attr === null ? null : Math.max(0, parseInt(attr, 10) || 0),
         ring: el.hasAttribute('ring'),
         indeterminate: s.f === null,
-        hit: now - s.hitAt < hit ? { amount: s.hit, t: now - s.hitAt, from: s.hitSpan?.[0] ?? 0, to: s.hitSpan?.[1] ?? 0 } : null,
+        hit: now - s.hitAt < hit ? { amount: s.hit, t: now - s.hitAt, from: s.hitSpan?.[0] ?? 0, to: s.hitSpan?.[1] ?? 0, wave: s === wave } : null,
         complete: now - s.completeAt < complete ? now - s.completeAt : null,
       });
     }

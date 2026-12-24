@@ -410,3 +410,38 @@ test('organic profiles share scene storage, skip endpoints and never enter the m
     assert.equal(buffer.destroyed, true);
   } finally { if (stage.compositor) instance.destroy(); }
 });
+
+test('frames wait for a GPU that is behind, and go on when it has caught up', async () => {
+  const device = gpu();
+  const finish = [];
+  device.queue.onSubmittedWorkDone = () => new Promise((resolve) => finish.push(resolve));
+  const stage = stageFixture();
+  stage._needsFrames = () => true;
+  const def = createCompositor({ definePlugin, NO_TARGET }, stage);
+  let asked = 0;
+  const instance = await def.create({ device, format: 'bgra8unorm', requestRender() { asked++; } });
+  const sourceView = {};
+  const frame = () => instance.render({
+    now: performance.now(), encoder: { beginRenderPass() { return { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }; } },
+    sourceView, sourceTexture: { width: 100, height: 100 }, destinationView: {}, sourceReady: true, sourceVersion: 1,
+    width: 100, height: 100, cssWidth: 100, cssHeight: 100, dpr: 1,
+  });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  frame();
+  assert.equal(instance.continuous, true, 'one frame in work: the next one may follow');
+  frame();
+  assert.equal(instance.continuous, false, 'two in work: it waits');
+  await settle();
+  assert.equal(asked, 0);
+  finish.shift()();
+  await settle();
+  assert.equal(asked, 1, 'the GPU caught up: a frame is asked for, once');
+  assert.equal(instance.continuous, true);
+  frame();
+  assert.equal(instance.continuous, false);
+  instance.destroy();
+  await settle();
+  while (finish.length) finish.shift()();
+  await settle();
+  assert.equal(asked, 1, 'a stage that is gone asks for nothing');
+});

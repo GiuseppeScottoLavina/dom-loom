@@ -28,16 +28,16 @@ extendSkin('holo', {
         s.indeterminate ? 1 : 0, s.gaining ? 1 : 0);
     }
     if (s.hit && !reduced) {
-      const { amount, t, from, to } = s.hit;
+      const { amount, t, from, to, wave: carries } = s.hit;
       const jolt = t / 360;
       if (jolt < 1) {
         scene.push(JITTER, pad(r, 4), [amount * 3.2 * (1 - jolt) ** 2, now * 0.09, now * 0.05]);
         scene.push(PILL, r, [1, 0, 12, (1 - jolt) ** 2 * 0.4 * amount], colors.signal, ADD);
       }
       // The hit travels through the whole panel: a shock front that bends every
-      // line it crosses, and a short shake of the stage.
+      // line it crosses, and a short shake of the stage. Of several hits, one carries it.
       const wave = t / durations.hit;
-      if (wave < 1) {
+      if (carries && wave < 1) {
         const cx = inner[0] + inner[2] * (from + to) / 2;
         const cy = inner[1] + inner[3] / 2;
         const front = wave ** 0.75 * Math.hypot(whole[2], whole[3]) * 0.95;

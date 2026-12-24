@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Press</title>
+  <!-- test/press.browser.mjs: presses that end, presses the browser takes back, a small button. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    import { extendSkin, getSkin } from '/src/core/skin.js';
+    window.__log = [];
+    const draw = getSkin('holo').draw.press;
+    extendSkin('holo', {
+      press(scene, state, ctx) {
+        window.__log.push({ id: state.el.id, released: state.released, depth: state.depth, at: performance.now() });
+        return draw(scene, state, ctx);
+      },
+    });
+    const stage = document.querySelector('loom-stage');
+    window.__sounds = [];
+    const play = stage.play;
+    stage.play = function (name, ...args) { window.__sounds.push(name); return play.call(this, name, ...args); };
+    window.__clicks = [];
+    document.addEventListener('click', (e) => window.__clicks.push(e.target.closest('button')?.id));
+  </script>
+  <style>
+    body { margin: 0; padding: 20px; background: #0a0e24; color: #e8f4ff; height: 3000px; }
+    .row { display: flex; gap: 40px; align-items: center; padding: 40px; }
+    #small { width: 40px; height: 41px; padding: 0; min-width: 0; min-height: 0; display: grid; place-items: center; }
+    #small i { width: 13px; height: 13px; background: #0f0; }
+  </style>
+</head>
+<body>
+  <loom-stage reticle="focus"><div class="row">
+    <button type="button" id="wide">Deploy the squad</button>
+    <button type="button" id="hold" hold="900ms">Abort</button>
+    <button type="button" id="small" aria-label="Close"><i></i></button>
+  </div></loom-stage>
+</body>
+</html>

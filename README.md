@@ -125,7 +125,7 @@ Components: `choice`, `range`, `field`, `number`, `forms` (the four), `dialog`, 
 
 | You write | What happens |
 | --- | --- |
-| `<button>`, `<summary>`, a link, a label of a radio or checkbox | Pressing dents it around the contact point; releasing sends a ring through it. A button with class `loom-plain` keeps the page's look (the skin does not style it) and still dents |
+| `<button>`, `<summary>`, a link, a label of a radio or checkbox | Pressing dents it around the contact point (a small one, under about 48 px, around its centre); releasing sends a ring through it. A finger dents it after 60 ms, or as it lifts if sooner, and one that scrolls the page instead leaves no ring and no sound. A button with class `loom-plain` keeps the page's look (the skin does not style it) and still dents |
 | `<button hold="900ms">` | The button only fires after a hold (pointer, or Space / Enter on it). It charges, shakes, and bursts when it fires; a tap is refused with a shake. An activation that nobody pressed (a screen reader's, Enter in a field) arms it instead, says "activate again to confirm", and a second one within 4 seconds confirms, so the button works for assistive technology that can only send a click. Screen readers hear "Press and hold, or activate twice, to confirm", in the page's language (see [Languages](#languages)) |
 | Radios with the same name | The selection is a slanted fill that slides to the new choice, front edge first |
 | `<input type="checkbox" role="switch">` | A knob that stretches as it travels; the track lights up |
@@ -461,7 +461,7 @@ Draw hooks receive `(scene, state, ctx)`; `ctx` holds `colors` (from `tokens`), 
 | Hook | State |
 | --- | --- |
 | `reticle` | `rect`, `alpha`, `flash` |
-| `press` | `rect`, `point`, `depth`, `released`, `t` (ms since release), `strength` |
+| `press` | `rect`, `point`, `depth`, `released`, `t` (ms since release), `strength`. A press that the browser cancels is never `released`: its `depth` goes back to 0 |
 | `charge`, `burst`, `nudge` | `rect`, and `progress` and `holding`, or `t` |
 | `choice` (radio group) | `rect`, `alpha`, `motion` (the rect's springs, for speed) |
 | `indicator` (tabs) | `rect`, `alpha`, `motion`, `list` (the tablist) |
@@ -469,7 +469,7 @@ Draw hooks receive `(scene, state, ctx)`; `ctx` holds `colors` (from `tokens`), 
 | `range` | `rect`, `value`, `drag`, `slosh` |
 | `field` | `rect`, `scan`, `focus`, `typing`, `invalid`, `glitch` |
 | `keystroke` | `rect`, `marks`: the characters typed last, each with `x`, `width`, `size` (its font size) and `t` |
-| `gauge` | `rect`, `kind`, `fill`, `trail`, `gaining`, `tone` (0 good, 1 caution, 2 bad), `segments`, `indeterminate`, `hit`, `complete` |
+| `gauge` | `rect`, `kind`, `fill`, `trail`, `gaining`, `tone` (0 good, 1 caution, 2 bad), `segments`, `indeterminate`, `hit` (`amount`, `t`, `from`, `to`; `wave`: of the hits under way, the one that may move the whole stage), `complete` |
 | `current` | `rect`, `alpha`, `motion`, `value` (the `aria-current` value), `items`, `index`, `list` |
 | `sorted` | `rect`, `t`, `direction` |
 | `reveal` (details) | `column`, `line`, `shown`, `k`, `opening` |

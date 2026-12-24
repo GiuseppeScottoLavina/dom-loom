@@ -44,6 +44,11 @@ fn present(lo: u32, hi: u32) -> bool {
   return ((a & lo) | (b & hi)) != 0u;
 }
 
+// Is this kind one of the kinds of a mask (lo: 0..31, hi: 32..63)?
+fn isKind(kind: u32, lo: u32, hi: u32) -> bool {
+  return ((select(lo, hi, kind > 31u) >> (kind & 31u)) & 1u) != 0u;
+}
+
 fn pcg(v: u32) -> u32 {
   let state = v * 747796405u + 2891336453u;
   let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
@@ -131,12 +136,12 @@ const CORE = /* wgsl */ `
 // The live picture at p, displaced, with a chromatic split along the deformation.
 fn livePicture(p: vec2f) -> vec3f {
   if (!present(SPATIAL, SPATIAL_HI)) { return sampleSrc(p); }
-  let o = offsetAt(p);
-  let raw = p + o;
+  let both = offsetsAt(p);
+  let raw = p + both.xy;
   // Content moved in from beyond the edges is empty space (twin of mapThrough).
   if (raw.x < -0.5 || raw.y < -0.5 || raw.x > u.view.z + 0.5 || raw.y > u.view.w + 0.5) { return u.voidc.rgb; }
   let sp = clamp(raw, vec2f(0.0), u.view.zw);
-  let warp = o - shiftAt(p);
+  let warp = both.zw;
   let mag = length(warp);
   if (mag < 0.05) { return sampleSrc(sp); }
   let dir = warp / mag;
@@ -428,18 +433,21 @@ ${chain(offsets, (d) => d.offset.wgsl)}
   return o;
 }
 
-// The part of it that moves content whole, without tearing it (no chromatic split).
-fn shiftAt(p: vec2f) -> vec2f {
+// The same in xy; in zw the part of it that tears the content and does not only move it whole:
+// the light splits along that. One walk over the items for both.
+fn offsetsAt(p: vec2f) -> vec4f {
   var o = vec2f(0.0);
-  if (!present(${maskOf(whole)})) { return o; }
+  var moved = vec2f(0.0);
   let n = u32(u.misc.x);
   for (var i = 0u; i < n; i++) {
     let it = items[i];
     let kind = u32(it.h.x + 0.5);
     if (!insideR(p, it.r)) { continue; }
-${chain(whole, (d) => d.offset.wgsl)}
+    let before = o;
+${chain(offsets, (d) => d.offset.wgsl)}
+    if (isKind(kind, ${maskOf(whole)})) { moved += o - before; }
   }
-  return o;
+  return vec4f(o, o - moved);
 }
 `;
 

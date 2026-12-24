@@ -73,7 +73,7 @@ test('unrelated pointer and keyboard releases do no work and each press follows 
   assert.deepEqual(presses.list.map((p) => Number.isFinite(p.releasedAt)), [false, true, true]);
   global('blur');
   assert.equal(presses.holding(button), false);
-  assert.equal(stage.sounds.filter((sound) => sound === 'release').length, 3);
+  assert.equal(stage.sounds.filter((sound) => sound === 'release').length, 2, 'a window that loses the focus is no release');
   assert.equal(stage.wakes, before + 3);
   global('pointerup', { pointerId: 1 });
   assert.equal(stage.wakes, before + 3);

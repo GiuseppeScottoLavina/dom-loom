@@ -2,6 +2,20 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.3 - 2026-12-24
+
+### Changed
+
+- A finger dents a button 60 ms after it lands, or as it lifts if sooner, so that a scroll that starts on a button does not dent it or play its sound. A quick tap still shows the whole effect. Holds, the mouse and the keyboard answer at once, as before.
+
+### Fixed
+
+- A heavy effect no longer makes the whole stage fall behind on a 120 Hz screen. Frames were sent to the GPU faster than it could draw them, and they queued: with quick hits on an iPad Pro (M1), what showed was a quarter of a second late, and stayed late for seconds. Now a frame waits while two are still being drawn, so the frame rate drops for a moment and the delay stays under about 40 ms.
+- An effect that bends the whole panel (the shock wave of a hit) costs the GPU much less: for each pixel the shader walked the scene's items twice to displace the picture, now once. The picture is the same.
+- When several meters drop together, or one soon after another, one shock wave crosses the panel instead of one per meter: the hardest hit's, or the latest one's. Two of them shook the panel twice as hard. Each bar still jolts and flashes. A skin's `gauge` hook tells it by `hit.wave`.
+- A press that the browser cancels (the finger scrolls the page) or that ends because the window loses the focus comes back up without the ring, the crest and the `release` sound: it was not a click. A skin's `press` hook never gets `released` for it.
+- Holo skin: a small button (up to 48 px) dents around its centre. Pressed off centre, its icon moved about 1 px to the side. From 48 to 96 px it leans more and more toward the finger, and wider ones as before.
+
 ## 0.9.2 - 2026-12-24
 
 ### Changed

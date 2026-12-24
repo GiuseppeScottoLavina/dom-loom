@@ -341,3 +341,11 @@ test('a primitive twin receives the frame uniforms and the frozen field', () => 
   assert.equal(seen.uniforms, u);
   assert.deepEqual(mapThrough(100, 100, u, scene.data, scene.count), { x: 100, y: 100 }, 'no field: no displacement');
 });
+
+test('the shader walks the items once to displace a pixel', () => {
+  // A second walk (for the part that does not tear) made an iPad fall 240 ms behind on a full-panel wave.
+  const wgsl = buildShader(primitives.all());
+  const body = wgsl.slice(wgsl.indexOf('fn livePicture('), wgsl.indexOf('// How opaque the live picture is'));
+  assert.equal(body.match(/offsets?At\(p\)|shiftAt\(p\)/g).length, 1);
+  assert.doesNotMatch(body, /for \(/);
+});
