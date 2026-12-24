@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A press rings, throws its crest and plays the `release` sound only when its click lands. A finger that started on a button and lifted elsewhere, on a page or in a dialog that does not scroll, had them all without a click; so did a mouse let go off the button, or one that dragged a `carousel` by a button. A finger that moves before its press shows leaves no dent and plays no `press` sound, unless it clicks after all; one that already shows comes back up in silence as the finger leaves the button. The keyboard and the buttons with `hold` are as before. A skin's `press` hook gets `released` from the click.
+
 ## 0.9.4 - 2026-12-24
 
 ### Changed

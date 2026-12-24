@@ -9,6 +9,7 @@
   <script type="module">
     import '/src/index.js';
     import { extendSkin, getSkin } from '/src/core/skin.js';
+    if (new URLSearchParams(location.search).has('still')) document.body.classList.add('still');
     window.__log = [];
     const draw = getSkin('holo').draw.press;
     extendSkin('holo', {
@@ -22,12 +23,21 @@
     const play = stage.play;
     stage.play = function (name, ...args) { window.__sounds.push(name); return play.call(this, name, ...args); };
     window.__clicks = [];
-    document.addEventListener('click', (e) => window.__clicks.push(e.target.closest('button')?.id));
+    document.addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (button) window.__clicks.push(button.id);
+    }, true);
+    window.__errors = [];
+    addEventListener('error', (e) => window.__errors.push(e.message));
   </script>
   <style>
     body { margin: 0; padding: 20px; background: #0a0e24; color: #e8f4ff; height: 3000px; }
     .row { display: flex; gap: 40px; align-items: center; padding: 40px; }
+    /* ?still: a page that does not scroll, where a finger that moves away ends in a pointerup. */
+    .still { height: auto; overflow: hidden; touch-action: none; }
+    .still * { touch-action: none; }
     #small { width: 40px; height: 41px; padding: 0; min-width: 0; min-height: 0; display: grid; place-items: center; }
+    [carousel] button { flex: 0 0 300px; height: 80px; }
     #small i { width: 13px; height: 13px; background: #0f0; }
   </style>
 </head>
@@ -36,6 +46,10 @@
     <button type="button" id="wide">Deploy the squad</button>
     <button type="button" id="hold" hold="900ms">Abort</button>
     <button type="button" id="small" aria-label="Close"><i></i></button>
+    <button type="button" id="gone" onclick="event.stopPropagation(); this.remove()">Dismiss</button>
+  </div>
+  <div carousel aria-label="Slides" style="width: 400px">
+    <button type="button" id="slide">One</button><button type="button">Two</button><button type="button">Three</button>
   </div></loom-stage>
 </body>
 </html>

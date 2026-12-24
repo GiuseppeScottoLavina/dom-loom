@@ -7,17 +7,26 @@ const TOUCH_WAIT = 60;
 const TOUCH_SLOP = 6;
 /** A finger's press shows at least this long (ms), so that a quick tap dents too. */
 const TOUCH_SHOWN = 80;
+/**
+ * How long after the pointer has left its click may land (ms). Safari on an iPad sends a tap's
+ * 100 to 160 ms later; a mouse's comes in the same task.
+ */
+const CLICK_MS = 300;
+const MOUSE_CLICK_MS = 50;
 
 /**
- * Presses on buttons, links and labels: they dent while held, and ring when released. A press
- * that the browser takes back (a finger that scrolls the page, a window that loses the focus)
- * comes back up in silence: it was not a click.
+ * Presses on buttons, links and labels: they dent while held, and ring when they click. Only the
+ * click tells a press from the start of a scroll, a drag or a change of mind: a pointer can also
+ * lift elsewhere. Without one the press comes back up in silence. The keyboard and the buttons
+ * with `hold` ring as they are let go.
  */
 export class Presses {
   constructor(stage) {
     this.stage = stage;
     this.list = [];
-    this.waiting = new Map(); // pointerId -> a finger's press that does not show yet
+    // pointerId -> { el, point, x, y, touch, timer, moved, shown, sounded }: the pointers whose
+    // click has not landed yet
+    this.pointers = new Map();
     this.hold = null;
     this.drain = null;
     this.bursts = [];
@@ -30,27 +39,44 @@ export class Presses {
       const el = pressable(e.target, root);
       if (!el) return;
       const point = stage.pointOn(e, el);
-      // A hold counts from the first touch.
-      if ((e.pointerType !== 'touch' && e.pointerType !== 'pen') || el.matches('button[hold]')) {
-        this.start(el, point, performance.now(), e.pointerId);
+      const now = performance.now();
+      const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      this.cancel(now, e.pointerId);
+      // A hold counts from the first touch, and does not wait for a click.
+      if (el.matches('button[hold]')) {
+        this.start(el, point, now, e.pointerId);
         return;
       }
-      this.drop(e.pointerId);
-      this.waiting.set(e.pointerId, {
-        el, point, x: e.clientX, y: e.clientY,
-        timer: setTimeout(() => this.show(e.pointerId), TOUCH_WAIT),
-      });
+      const p = { el, point, x: e.clientX, y: e.clientY, touch, timer: 0, moved: false, shown: false, sounded: false };
+      this.pointers.set(e.pointerId, p);
+      if (touch) p.timer = setTimeout(() => this.show(e.pointerId), TOUCH_WAIT);
+      else this.show(e.pointerId);
     });
-    // It moves: a scroll, most likely. It shows as it lifts, if the browser has not taken it back.
-    stage.listenGlobal('pointermove', (e) => {
-      const w = this.waiting.get(e.pointerId);
-      if (w && Math.hypot(e.clientX - w.x, e.clientY - w.y) > TOUCH_SLOP) clearTimeout(w.timer);
-    });
+    stage.listenGlobal('pointermove', (e) => this.move(e));
     // A press can end anywhere, also outside the stage.
     stage.listenGlobal('pointerup', (e) => {
-      this.show(e.pointerId);
-      this.release(performance.now(), e.pointerId);
+      const p = this.pointers.get(e.pointerId);
+      if (!p) {
+        this.release(performance.now(), e.pointerId);
+        return;
+      }
+      this.move(e);
+      clearTimeout(p.timer);
+      if (!p.moved) this.show(e.pointerId);
+      p.timer = setTimeout(() => this.cancel(performance.now(), e.pointerId), p.touch ? CLICK_MS : MOUSE_CLICK_MS);
     });
+    // Before the page's own handlers, which may stop the click or remove the button. The
+    // renderer can send it while the pointerup is handled, so also before the one above.
+    stage.listenGlobal('click', (e) => {
+      const path = e.composedPath();
+      for (const [id, p] of this.pointers) {
+        if (!path.includes(p.el)) continue;
+        this.show(id);
+        this.drop(id);
+        this.release(performance.now(), id);
+        return;
+      }
+    }, { capture: true });
     stage.listenGlobal('pointercancel', (e) => this.cancel(performance.now(), e.pointerId));
     stage.listen('keydown', (e) => {
       if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
@@ -63,24 +89,37 @@ export class Presses {
     });
     stage.listenGlobal('blur', () => this.cancel(performance.now()));
   }
-  /** The finger's press that waited shows now. */
+  /** The press of a pointer shows, unless it does already. */
   show(id) {
-    const w = this.waiting.get(id);
-    if (!w) return;
-    this.drop(id);
-    if (!this.stage.source.contains(w.el)) return;
+    const p = this.pointers.get(id);
+    if (!p || p.shown || !this.stage.source.contains(p.el)) return;
     const now = performance.now();
-    this.start(w.el, w.point, now, id);
-    this.list.at(-1).until = now + TOUCH_SHOWN;
+    this.start(p.el, p.point, now, id, p.sounded);
+    p.shown = p.sounded = true;
+    if (p.touch) this.list.at(-1).until = now + TOUCH_SHOWN;
+  }
+  /**
+   * A finger that moves is scrolling or leaving, most likely: a press that does not show yet
+   * waits for its click, one that shows comes back up as the finger leaves the button.
+   */
+  move(e) {
+    const p = this.pointers.get(e.pointerId);
+    if (!p?.touch || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= TOUCH_SLOP) return;
+    p.moved = true;
+    if (!p.shown) clearTimeout(p.timer);
+    else if (!this.stage.shows(p.el, this.stage.pointOn(e, p.el))) {
+      p.shown = false;
+      this.takeBack(performance.now(), e.pointerId);
+    }
   }
   drop(id) {
-    clearTimeout(this.waiting.get(id)?.timer);
-    this.waiting.delete(id);
+    clearTimeout(this.pointers.get(id)?.timer);
+    this.pointers.delete(id);
   }
   dispose() {
-    for (const id of [...this.waiting.keys()]) this.drop(id);
+    for (const id of [...this.pointers.keys()]) this.drop(id);
   }
-  start(el, point, now, owner) {
+  start(el, point, now, owner, quiet = false) {
     const press = {
       el,
       owner,
@@ -95,7 +134,7 @@ export class Presses {
     press.depth.set(1);
     if (this.stage.reduced) press.depth.snap();
     this.list.push(press);
-    this.stage.play('press');
+    if (!quiet) this.stage.play('press');
     if (el.matches('button[hold]') && !this.hold) this.startHold(el, now, owner);
     this.stage.wake();
   }
@@ -119,9 +158,13 @@ export class Presses {
     if (this.stage.reduced) press.depth.snap();
     this.stage.play('release');
   }
-  /** The browser took the press back: it comes up without a ring, a crest or a sound. */
+  /** It was not a click: nothing more comes of the pointer's press (of all of them without `owner`). */
   cancel(now, owner) {
-    for (const id of owner === undefined ? [...this.waiting.keys()] : [owner]) this.drop(id);
+    for (const id of owner === undefined ? [...this.pointers.keys()] : [owner]) this.drop(id);
+    this.takeBack(now, owner);
+  }
+  /** A press comes back up without a ring, a crest or a sound. */
+  takeBack(now, owner) {
     const presses = this.down(owner);
     for (const press of presses) {
       press.cancelled = true;
@@ -172,7 +215,8 @@ export class Presses {
     let active = false;
     for (const press of this.list) {
       press.depth.step(dt);
-      if (press.lifted && Number.isNaN(press.releasedAt) && now >= press.until) this.lift(press, now);
+      // Its click may have removed the button: what is left is the sound.
+      if (press.lifted && Number.isNaN(press.releasedAt) && (now >= press.until || !this.stage.source.contains(press.el))) this.lift(press, now);
       const k = Number.isNaN(press.releasedAt) ? 0 : (now - press.releasedAt) / this.stage.skin.durations.press;
       press.k = clamp01(k);
       press.done = !Number.isNaN(press.releasedAt) && (press.cancelled || k >= 1) && press.depth.settled;

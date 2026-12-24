@@ -75,6 +75,8 @@ export class Carousels {
       if (!d.moved && Math.abs(dx) < 5) return;
       if (!d.moved) {
         d.moved = true;
+        // Nor is it a press on the button it started from.
+        stage.behavior('presses')?.cancel(performance.now(), e.pointerId);
         // Snapping would fight the hand; it comes back on release.
         this.#land();
         setMode(stage, d.el, 'dragged');

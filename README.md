@@ -461,7 +461,7 @@ Draw hooks receive `(scene, state, ctx)`; `ctx` holds `colors` (from `tokens`), 
 | Hook | State |
 | --- | --- |
 | `reticle` | `rect`, `alpha`, `flash` |
-| `press` | `rect`, `point`, `depth`, `released`, `t` (ms since release), `strength`. A press that the browser cancels is never `released`: its `depth` goes back to 0 |
+| `press` | `rect`, `point`, `depth`, `released`, `t` (ms since release), `strength`. A press is `released` when its click lands. One that ends without a click (the pointer lifts elsewhere, the finger scrolls) never is: its `depth` goes back to 0. The keyboard's and a `hold` button's are as they are let go |
 | `charge`, `burst`, `nudge` | `rect`, and `progress` and `holding`, or `t` |
 | `choice` (radio group) | `rect`, `alpha`, `motion` (the rect's springs, for speed) |
 | `indicator` (tabs) | `rect`, `alpha`, `motion`, `list` (the tablist) |
