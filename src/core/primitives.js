@@ -44,7 +44,10 @@
 //   exit      a way out for the elements a transition removes, in place of the
 //             crumble: { name, ms, item(rect, elapsed, { seed, origin, whole }) ->
 //             { rect, p, q, h } | null }, chosen by transition/discard({ exit: name });
-//             elapsed is the ms since the element left
+//             elapsed is the ms since the element left. With parts: [{ rect, p, q, h }] in
+//             what item returns (63 at most), the numbers of the pieces it is made of come
+//             ready worked out: they are uploaded past the items, and q.w says where
+//             (Scene.extend in core/scene.js)
 
 const table = new Map();
 let version = 0;

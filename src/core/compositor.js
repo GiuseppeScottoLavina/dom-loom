@@ -442,7 +442,9 @@ export function createCompositor(runtime, stage) {
           const scene = stage._step(frame.now, dt);
           const prepare = ghost && frame.sourceReady && scene.uniforms[U.wipeActive]
             ? primitives.get(scene.uniforms[U.wipeStyle])?.cut?.prepare?.(scene) : null;
-          const required = scene.count + (prepare?.extra ?? 0);
+          // The items, the slots of the cut's compute pass, the parts of the items.
+          const tail = scene.count + (prepare?.extra ?? 0);
+          const required = tail + scene.tailCount;
           if (required * ITEM_BYTES > itemBuffer.size) {
             const { maxBufferSize, maxStorageBufferBindingSize } = device.limits;
             // The count uniform is an f32; every integer up to 2^24 is exactly representable.
@@ -468,6 +470,7 @@ export function createCompositor(runtime, stage) {
           uniforms[U.count] = scene.count;
           uniforms[U.time] = frame.now / 1000;
           uniforms[U.dpr] = frame.dpr;
+          uniforms[U.tail] = tail;
           uniforms.set(scene.uniforms.subarray(8), 8);
           uniforms[U.source] = frame.cssWidth;
           uniforms[U.source + 1] = heightOf(frame);
@@ -495,6 +498,7 @@ export function createCompositor(runtime, stage) {
           }
           device.queue.writeBuffer(uniformBuffer, 0, uniforms);
           if (scene.count) device.queue.writeBuffer(itemBuffer, 0, scene.data, 0, scene.count * ITEM_FLOATS);
+          if (scene.tailCount) device.queue.writeBuffer(itemBuffer, tail * ITEM_BYTES, scene.tail, 0, scene.tailCount * ITEM_FLOATS);
 
           prepare?.encode(device, frame.encoder, uniformBuffer, sampler, frame.sourceView, itemBuffer, ghost.view);
           presented = frame.sourceReady ? {

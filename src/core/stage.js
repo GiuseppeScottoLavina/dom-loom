@@ -1554,7 +1554,7 @@ export class LoomStage extends ElementBase {
       // Checked here, the first picture in the WebGPU look gets its lights in its first frame.
       this.#sourceRect = null;
       this.#animating = false;
-      return { data: scene.data, count: 0, mask: scene.mask, maskHi: scene.maskHi, uniforms: u, opening: null, turning: false };
+      return { data: scene.data, count: 0, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: 0, uniforms: u, opening: null, turning: false };
     }
 
     if (this.#boot && Number.isNaN(this.#boot.start) && this.#boot.wait && !this.#inView()) this.#parkBoot();
@@ -1603,7 +1603,7 @@ export class LoomStage extends ElementBase {
           if (t.exit) {
             // An exit of its own (core/primitives.js: `exit`): the shards of the old picture.
             const it = t.exit.exit.item(rect, e, { ...t.exitFx[i], whole });
-            if (it) scene.push(t.exit.kind, it.rect, it.p, it.q, ...it.h);
+            if (it) scene.push(t.exit.kind, it.rect, it.p, it.parts ? [it.q[0], it.q[1], it.q[2], scene.extend(it.parts)] : it.q, ...it.h);
             end = Math.max(end, t.exit.exit.ms);
             return;
           }
@@ -1713,7 +1713,7 @@ export class LoomStage extends ElementBase {
     for (const behavior of this.#behaviors) behavior.emit(scene, now);
     this.#sourceRect = null;
     this.#animating = active;
-    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, uniforms: u, opening: this.#opening(), turning: Boolean(this.#transition) };
+    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: scene.tailCount, uniforms: u, opening: this.#opening(), turning: Boolean(this.#transition) };
   }
 
   /** What is opening in the frame being made, for the presses on it (see mapOpening); null at rest. */

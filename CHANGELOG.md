@@ -7,6 +7,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Fixed
 
 - A press rings, throws its crest and plays the `release` sound only when its click lands. A finger that started on a button and lifted elsewhere, on a page or in a dialog that does not scroll, had them all without a click; so did a mouse let go off the button, or one that dragged a `carousel` by a button. A finger that moves before its press shows leaves no dent and plays no `press` sound, unless it clicks after all; one that already shows comes back up in silence as the finger leaves the button. The keyboard and the buttons with `hold` are as before. A skin's `press` hook gets `released` from the click.
+- `exit: 'shatter'` runs smoothly on an iPad. The motion of the shards was worked out again for every pixel; now it is worked out once a frame. Breaking the controls of a panel on an iPad Pro (M1) went from 46 to about 110 frames a second, and each frame reaches the screen in 11 ms instead of 37. The picture is the same. A primitive's `exit.item` can return `parts` for this.
 
 ## 0.9.4 - 2026-12-24
 

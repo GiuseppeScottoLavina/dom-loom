@@ -6,7 +6,7 @@
 const HEAD = /* wgsl */ `
 struct Uniforms {
   view: vec4f,  // backing w, h, css w, h
-  misc: vec4f,  // count, time (s), dpr, _
+  misc: vec4f,  // count, time (s), dpr, where the parts of the items begin
   wipe: vec4f,  // active, front, band, slant
   bg: vec4f,    // rgb
   ghost: vec4f, // css w, h, ready, lit (it has the lights of the frame it was)

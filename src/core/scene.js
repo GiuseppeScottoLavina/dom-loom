@@ -22,7 +22,7 @@ export const STENCIL = 5; // paints all of the box and cuts text and bright line
 // Uniform slots (floats).
 export const U = {
   viewport: 0, // backing w, h, css w, h
-  count: 4, time: 5, dpr: 6,
+  count: 4, time: 5, dpr: 6, tail: 7, // tail: where the parts begin in the item buffer (Scene.extend)
   wipeActive: 8, wipeFront: 9, wipeBand: 10, wipeSlant: 11, // wipeActive: 1 with a cut, 2 without
   bg: 12, // rgb
   ghostCss: 16, // w, h, ready, lit (1: drawn as shown, with its lights; 0: the bare page)
@@ -52,11 +52,37 @@ export class Scene {
     this.count = 0;
     this.mask = 0; // kinds 0..31
     this.maskHi = 0; // kinds 32..63
+    this.tail = new Float32Array(0); // the parts, uploaded after the items
+    this.tailCount = 0;
   }
   reset() {
     this.count = 0;
     this.mask = 0;
     this.maskHi = 0;
+    this.tailCount = 0;
+  }
+  /**
+   * Adds the parts of one item (63 at most, { rect, p, q, h } each): numbers of its own, past the
+   * items, so that only the shader of its kind walks them and not every pass of every pixel.
+   * Returns where they are, for a slot of the item: first * 64 + how many, from u.misc.w.
+   */
+  extend(parts) {
+    const first = this.tailCount;
+    const count = first + parts.length;
+    if (count * ITEM_FLOATS > this.tail.length) {
+      const grown = new Float32Array(Math.max(count, first * 2) * ITEM_FLOATS);
+      grown.set(this.tail);
+      this.tail = grown;
+    }
+    parts.forEach(({ rect, p, q, h }, i) => {
+      const b = (first + i) * ITEM_FLOATS;
+      this.tail.set(h, b);
+      this.tail.set(rect, b + 4);
+      this.tail.set(p, b + 8);
+      this.tail.set(q, b + 12);
+    });
+    this.tailCount = count;
+    return first * 64 + parts.length;
   }
   push(kind, rect, p = ZERO, q = ZERO, h1 = 0, h2 = 0, h3 = 0) {
     if (!kind) return;

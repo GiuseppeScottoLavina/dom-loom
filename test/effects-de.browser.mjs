@@ -107,6 +107,28 @@ async function pure() {
     assert.ok(differ > 20, `the origin moves the shards (${differ})`);
   });
 
+  await check('shards: their motion is worked out once a frame, apart from the items that every pass walks', () => {
+    const rect = [40, 100, 420, 150];
+    const [gx, gy] = grid(rect[2], rect[3]);
+    const item = (ms) => primitives.get(27).exit.item(rect, ms, { origin: [60, 120], seed: 7, whole: [0, 0, 640, 460] });
+    for (const ms of [0, 300, 600, 900]) {
+      const { rect: [x, y, w, h], parts } = item(ms);
+      assert.ok(parts.length > 0 && parts.length <= gx * gy);
+      if (ms === 0) assert.equal(parts.length, gx * gy);
+      for (const { rect: r } of parts) assert.ok(r[0] >= x && r[1] >= y && r[0] + r[2] <= x + w + 1e-6 && r[1] + r[3] <= y + h + 1e-6, 'inside the item');
+      assert.ok(parts.every((p, i) => !i || p.q[3] >= parts[i - 1].q[3]), 'nearest first');
+    }
+    const scene = new Scene();
+    const a = item(0).parts;
+    const b = item(600).parts;
+    assert.equal(scene.extend(a), a.length);
+    assert.equal(scene.extend(b), a.length * 64 + b.length);
+    assert.deepEqual([scene.count, scene.tailCount], [0, a.length + b.length], 'no pass walks them');
+    assert.equal(scene.tail[a.length * 16 + 8], Math.fround(b[0].p[0]));
+    scene.reset();
+    assert.equal(scene.tailCount, 0);
+  });
+
   await check('melt: the old page everywhere while the cut waits, then the front of each column only goes down', () => {
     const js = primitives.get(28).cut.js;
     const u = uniforms({ wipeBand: 0.1 });

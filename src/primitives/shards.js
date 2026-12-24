@@ -6,13 +6,20 @@ import { pcg } from '../core/math.js';
 // composeTransition, core/mapper.js). The shards are drawn from the ghost texture
 // through the inverse of each shard's own motion; no shard is ever an input target.
 //
-//   r  where shards can be (the element's rect grown by how far they can travel)
+//   r  where the shards are now
 //   p  the element's rect (x, y, w, h): the picture that breaks
-//   q  burst origin (x, y), seed, total time (s)
+//   q  burst origin (x, y), seed, where its parts are (Scene.extend)
 //   h  [1] seconds since the break, [2] grid columns, [3] grid rows
 //
-// The cells are a jittered grid (one seed per cell), so the shard of a pixel is found
-// among the seeds around it; each shard moves as a pure function of (id, seed, time).
+// The cells are a jittered grid (one seed per cell); each shard moves as a pure function of
+// (id, seed, time). That motion is the same for every pixel, so it is worked out once a frame
+// (partsOf), and a pixel only looks into the shards whose box holds it. Worked out per pixel it
+// took an iPad (M1) 20 ms a frame. The part of a shard:
+//
+//   r  the box of the shard where it is now
+//   p  where its seed is now (x, y), first row of the inverse of its turn and scale
+//   q  second row of it, the glint on its edge, its depth (0 near, 1 far)
+//   h  [0] its id, [1] opacity, [2] how far on its way (0..1)
 
 const MAX_SHARDS = 48;
 const TOTAL = 1.35; // seconds: a beat cracked, then the fall
@@ -61,42 +68,22 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     let gx = u32(it.h.z + 0.5);
     let gy = u32(it.h.w + 0.5);
     let sd = u32(it.q.z + 0.5);
-    let tau = it.h.y;
-    let org = it.q.xy;
-    let diag = length(it.p.zw);
-    let burst = 260.0 + 0.9 * min(diag, 400.0);
-    let cell = it.p.zw / vec2f(f32(gx), f32(gy));
-    let reach = 1.6 * length(cell);
-    let total = min(gx * gy, 48u);
-    for (var k = 0u; k < total; k++) {
+    let reach = 1.6 * length(it.p.zw / vec2f(f32(gx), f32(gy)));
+    let span = u32(it.q.w + 0.5);
+    let first = u32(u.misc.w + 0.5) + span / 64u;
+    // Nearest first: the first one that covers p hides the others.
+    for (var j = first; j < first + span % 64u; j++) {
+      if (!insideR(p, items[j].r)) { continue; }
+      let part = items[j];
+      let z = part.q.w;
+      let nearness = 1.0 - z;
+      if (nearness <= bestNear) { break; }
+      let k = u32(part.h.x + 0.5);
       let s = shSeed(it, k, gx, gy);
-      let away = s - org;
-      let l = length(away);
-      let ha = shHash(k, 1u, sd);
-      var dir = vec2f(cos(ha * 6.2832), sin(ha * 6.2832));
-      if (l > 1.0) { dir = away / l; }
-      let sway = (ha - 0.5) * 0.8;
-      dir = vec2f(dir.x * cos(sway) - dir.y * sin(sway), dir.x * sin(sway) + dir.y * cos(sway));
-      let speed = burst * (0.22 + 0.42 * shHash(k, 2u, sd));
-      // The element cracks and holds for a beat, then the crack runs outward from the
-      // origin: nearer shards break loose first, and gravity takes them down.
-      let tk = max(tau - (0.24 + min(l, 600.0) / 2600.0), 0.0);
-      let pos = s + dir * speed * (1.0 - exp(-3.0 * tk)) / 3.0
-        + vec2f(0.0, 0.5 * 1400.0 * tk * tk - (30.0 + 110.0 * shHash(k, 3u, sd)) * tk);
-      let theta = (shHash(k, 4u, sd) - 0.5) * 7.0 * tk;
-      let he = shHash(k, 5u, sd);
-      var flip = 0.0;
-      if (he > 0.5) { flip = (2.0 + he * 4.0) * tk; }
-      let size = 1.0 - 0.32 * smoothstep(0.0, 1.0, tk);
-      let sx = cos(flip);
-      if (abs(sx) < 0.06) { continue; }
-      let sc = vec2f(sx * size, size);
-      let r0 = p - pos;
-      let cs = cos(theta);
-      let sn = sin(theta);
-      let q = s + vec2f(cs * r0.x + sn * r0.y, -sn * r0.x + cs * r0.y) / sc;
-      let dq = q - s;
+      let r0 = p - part.p.xy;
+      let dq = vec2f(dot(part.p.zw, r0), dot(part.q.xy, r0));
       if (dot(dq, dq) > reach * reach) { continue; }
+      let q = s + dq;
       // The distance to the nearest crack (the bisector with a neighbouring seed) or edge.
       var de = min(min(q.x - it.p.x, it.p.x + it.p.z - q.x), min(q.y - it.p.y, it.p.y + it.p.w - q.y));
       let ci = i32(k % gx);
@@ -111,29 +98,25 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
         }
       }
       if (de <= 0.0) { continue; }
-      let fade = 1.0 - smoothstep(0.72 + 0.3 * shHash(k, 6u, sd), 1.02 + 0.3 * shHash(k, 6u, sd), tau);
-      if (fade <= 0.003) { continue; }
-      let z = shHash(k, 7u, sd);
-      let nearness = 1.0 - z;
-      if (nearness <= bestNear) { continue; }
-      let dpx = de * min(abs(sc.x), sc.y);
-      let moving = smoothstep(0.0, 0.6, tk);
+      let fade = part.h.y;
+      let moving = part.h.z;
+      let glint = part.q.z;
+      let dpx = de / length(part.p.zw);
       var col = sampleGhost(q);
       col = mix(col, col * (0.55 + 0.9 * u.holo.rgb), 0.4 * moving);
       col *= 1.0 - 0.42 * z * moving;
-      let he2 = shHash(k, 8u, sd);
       // Seen from behind: dark glass, tinted.
-      if (sx < 0.0) { col = mix(col * 0.22, u.holo.rgb * 0.34, 0.55); }
+      if (part.p.z * part.q.y - part.p.w * part.q.x < 0.0) { col = mix(col * 0.22, u.holo.rgb * 0.34, 0.55); }
       // The edge catches light as the shard turns.
-      let glint = pow(0.5 + 0.5 * sin(theta * 2.2 + tau * 8.0 + he2 * 6.2832), 10.0);
       var tint = u.holo.rgb;
-      if (he2 > 0.84) { tint = mix(u.holo.rgb, u.hot.rgb, 0.8); }
-      let crack = 0.4 + 0.9 * smoothstep(0.0, 0.16, tau);
+      if (shHash(k, 8u, sd) > 0.84) { tint = mix(u.holo.rgb, u.hot.rgb, 0.8); }
+      let crack = 0.4 + 0.9 * smoothstep(0.0, 0.16, it.h.y);
       let edgeLight = exp(-dpx / 1.3) * crack * fade;
       bestLight = (tint * (0.5 + 1.1 * glint) + vec3f(1.0, 0.95, 0.97) * glint * 0.7) * edgeLight
         + tint * exp(-dpx / 5.0) * 0.12 * fade * moving;
       best = vec4f(col, smoothstep(0.0, 1.1, dpx) * fade);
       bestNear = nearness;
+      break;
     }
   }
   if (best.w >= 0.0) { *light += bestLight; }
@@ -141,7 +124,92 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
 }
 `;
 
-// The shard of p, in JavaScript: true where a shard covers it (the twin of shardsPicture).
+const seedIn = ([rx, ry, rw, rh], gx, gy, sd) => (id) => [
+  rx + (((id % gx) + 0.2 + 0.6 * G.hash(id, 100, sd)) * rw) / gx,
+  ry + ((Math.floor(id / gx) + 0.2 + 0.6 * G.hash(id, 101, sd)) * rh) / gy,
+];
+
+/** The outline of shard k at rest: the element's rect, cut by the bisector with each seed around. */
+function outline(k, [rx, ry, rw, rh], gx, gy, seedOf) {
+  let shape = [[rx, ry], [rx + rw, ry], [rx + rw, ry + rh], [rx, ry + rh]];
+  const [sx, sy] = seedOf(k);
+  const ci = k % gx, cj = Math.floor(k / gx);
+  for (let nj = Math.max(cj - 1, 0); nj <= Math.min(cj + 1, gy - 1); nj++) {
+    for (let ni = Math.max(ci - 1, 0); ni <= Math.min(ci + 1, gx - 1); ni++) {
+      if (ni === ci && nj === cj) continue;
+      const [mx, my] = seedOf(nj * gx + ni);
+      // Positive on the shard's side.
+      const side = ([x, y]) => (x - mx) ** 2 + (y - my) ** 2 - (x - sx) ** 2 - (y - sy) ** 2;
+      const cut = [];
+      shape.forEach((a, i) => {
+        const b = shape[(i + 1) % shape.length];
+        const da = side(a), db = side(b);
+        if (da >= 0) cut.push(a);
+        if (da >= 0 !== db >= 0) {
+          const f = da / (da - db);
+          cut.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+        }
+      });
+      shape = cut;
+    }
+  }
+  return shape;
+}
+
+/** The shards of an element at its time, inside `rect`, nearest first (the twin of covers, below). */
+function partsOf(rect, p, q, [tau, gx, gy]) {
+  const [ox, oy, seed] = q;
+  const sd = Math.round(seed) >>> 0;
+  const seedOf = seedIn(p, gx, gy, sd);
+  const burst = 260 + 0.9 * Math.min(Math.hypot(p[2], p[3]), 400);
+  const list = [];
+  for (let k = 0; k < Math.min(gx * gy, MAX_SHARDS); k++) {
+    const f0 = 0.72 + 0.3 * G.hash(k, 6, sd);
+    const fade = 1 - smooth((tau - f0) / 0.3);
+    if (fade <= 0.003) continue;
+    const [sx0, sy0] = seedOf(k);
+    const ax = sx0 - ox, ay = sy0 - oy;
+    const l = Math.hypot(ax, ay);
+    const ha = G.hash(k, 1, sd);
+    const angle = (l > 1 ? Math.atan2(ay, ax) : ha * 6.2832) + (ha - 0.5) * 0.8;
+    const speed = burst * (0.22 + 0.42 * G.hash(k, 2, sd));
+    // The element cracks and holds for a beat, then the crack runs outward from the
+    // origin: nearer shards break loose first, and gravity takes them down.
+    const tk = Math.max(tau - (0.24 + Math.min(l, 600) / 2600), 0);
+    const along = (speed * (1 - Math.exp(-3 * tk))) / 3;
+    const x = sx0 + Math.cos(angle) * along;
+    const y = sy0 + Math.sin(angle) * along + 0.5 * GRAVITY * tk * tk - (30 + 110 * G.hash(k, 3, sd)) * tk;
+    const theta = (G.hash(k, 4, sd) - 0.5) * 7 * tk;
+    const he = G.hash(k, 5, sd);
+    const facing = Math.cos(he > 0.5 ? (2 + he * 4) * tk : 0);
+    if (Math.abs(facing) < 0.06) continue; // edge on
+    const size = 1 - 0.32 * smooth(tk);
+    const wide = facing * size;
+    const cs = Math.cos(theta), sn = Math.sin(theta);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [vx, vy] of outline(k, p, gx, gy, seedOf)) {
+      const dx = (vx - sx0) * wide, dy = (vy - sy0) * size;
+      const px = x + cs * dx - sn * dy, py = y + sn * dx + cs * dy;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px);
+      y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    // A pixel of slack for the rounding of the shader's numbers.
+    x0 = Math.max(x0 - 1, rect[0]); x1 = Math.min(x1 + 1, rect[0] + rect[2]);
+    y0 = Math.max(y0 - 1, rect[1]); y1 = Math.min(y1 + 1, rect[1] + rect[3]);
+    if (!(x1 > x0 && y1 > y0)) continue;
+    const glint = (0.5 + 0.5 * Math.sin(theta * 2.2 + tau * 8 + G.hash(k, 8, sd) * 6.2832)) ** 10;
+    list.push({
+      rect: [x0, y0, x1 - x0, y1 - y0],
+      p: [x, y, cs / wide, sn / wide],
+      q: [-sn / size, cs / size, glint, G.hash(k, 7, sd)],
+      h: [k, fade, smooth(tk / 0.6)],
+    });
+  }
+  return list.sort((a, b) => a.q[3] - b.q[3]);
+}
+
+// The shard of p, in JavaScript: true where a shard covers it (the twin of shardsPicture), from
+// the item alone, without its parts.
 function covers(x, y, d, b) {
   const rx = d[b + 8], ry = d[b + 9], rw = d[b + 10], rh = d[b + 11];
   const ox = d[b + 12], oy = d[b + 13], sd = Math.round(d[b + 14]) >>> 0;
@@ -246,7 +314,16 @@ export const SHARDS = definePrimitive({
         if (bw <= 0 || bh <= 0) return null;
       }
       const o = origin ?? [x + w / 2, y + h / 2];
-      return { rect: [bx, by, bw, bh], p: [x, y, w, h], q: [o[0], o[1], seed, TOTAL], h: [tau, gx, gy] };
+      const p = [x, y, w, h];
+      const q = [o[0], o[1], seed, 0];
+      const parts = partsOf([bx, by, bw, bh], p, q, [tau, gx, gy]);
+      if (parts.length) {
+        bx = Math.min(...parts.map((s) => s.rect[0]));
+        by = Math.min(...parts.map((s) => s.rect[1]));
+        bw = Math.max(...parts.map((s) => s.rect[0] + s.rect[2])) - bx;
+        bh = Math.max(...parts.map((s) => s.rect[1] + s.rect[3])) - by;
+      }
+      return { rect: [bx, by, bw, bh], p, q, h: [tau, gx, gy], parts };
     },
   },
 });

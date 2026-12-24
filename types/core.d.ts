@@ -188,8 +188,8 @@ export interface PrimitiveDefinition {
   exit?: {
     name: string;
     ms: number;
-    /** The item that shows a removed element of `rect`, `elapsed` ms after it left; null once it is gone. h holds up to three header values. */
-    item(rect: Rect, elapsed: number, options: { seed: number; origin: [number, number] | null; whole: Rect }): { rect: ArrayLike<number>; p: ArrayLike<number>; q: ArrayLike<number>; h: [number?, number?, number?] } | null;
+    /** The item that shows a removed element of `rect`, `elapsed` ms after it left; null once it is gone. h holds up to three header values. With `parts` (63 at most, h up to four values) the numbers of its pieces are uploaded apart, and q[3] is where: first * 64 + how many, from u.misc.w in the shader's items. */
+    item(rect: Rect, elapsed: number, options: { seed: number; origin: [number, number] | null; whole: Rect }): { rect: ArrayLike<number>; p: ArrayLike<number>; q: ArrayLike<number>; h: [number?, number?, number?]; parts?: { rect: ArrayLike<number>; p: ArrayLike<number>; q: ArrayLike<number>; h: ArrayLike<number> }[] } | null;
   };
 }
 export declare function definePrimitive(def: PrimitiveDefinition): number;
