@@ -137,11 +137,10 @@ export class Carousels {
   }
   /**
    * The polyfill draws a scrolling strip from pictures of its parts. For a mouse it makes
-   * them when the pointer comes over the strip. For a finger it makes them after a repaint
-   * of the canvas, and only if the strip is in view then: one that the page scrolled into
-   * view later had none, and its first drag stuttered while they were made. So the strip
-   * tells it that a pointer came and went. The events do not bubble: only listeners in the
-   * capture phase see them.
+   * them all when the pointer comes over the strip. For a finger (1.1.8) it makes the first
+   * two, 250 ms after the strip came into view, and the third once the strip moves: that one
+   * costs the first drag a frame. So the strip tells it, a little sooner, that a pointer came
+   * and went. The events do not bubble: only listeners in the capture phase see them.
    */
   #warm() {
     this.timer = 0;
