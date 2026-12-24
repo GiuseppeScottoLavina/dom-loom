@@ -28,9 +28,11 @@ export class Combos {
       const c = comboOf(e.target);
       if (c && !c.picking) this.filter(c, true);
     });
-    stage.listen('focusin', (e) => {
+    // A click, not the focus: that also comes from a press that turns into a scroll, from a
+    // dialog that opens, from Tab. Typing and the arrow keys open the list too.
+    stage.listen('click', (e) => {
       const c = comboOf(e.target);
-      if (c && !c.open && e.target.value === '') this.filter(c, true);
+      if (c && !c.open) this.filter(c, true);
     });
     stage.listen('focusout', (e) => {
       const c = comboOf(e.target);

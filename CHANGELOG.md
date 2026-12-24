@@ -2,6 +2,16 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.2 - 2026-12-24
+
+### Changed
+
+- An `<input list>` opens its suggestions on a click, on typing and on an arrow key, not when it only gets the focus (from Tab, from a dialog that opens, from a script). A click also opens them again on a field that already has the focus.
+
+### Fixed
+
+- On a touch screen, scrolling the page with a finger that starts on a `<select>` no longer opens its list: it opens when the finger lifts in place. A mouse still opens it as it presses.
+
 ## 0.9.1 - 2026-12-24
 
 ### Changed

@@ -133,6 +133,69 @@ async function checkTouch(path, browser, url, noGpu) {
   });
 }
 
+/** Trusted touches: Chrome cancels the press by itself once the page scrolls. */
+async function checkScroll(path, browser, url, noGpu) {
+  await check(`${path}: a finger that scrolls from a select or a suggestions field opens no list, a tap does`, async () => {
+    const page = await open(browser, url, { hasTouch: true, isMobile: true, noGpu });
+    try {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+      const lists = () => page.evaluate(() => [...document.querySelectorAll('.loom-listbox')].filter((l) => l.checkVisibility()).length);
+      for (const [selector, opener] of [['#sort', '#sort + [data-loom-select-trigger]'], ['#map', '#map']]) {
+        await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.activeElement?.blur(); });
+        await page.waitForTimeout(200);
+        const [x, y] = center(await box(page, selector));
+        await touch('touchStart', [{ x, y }]);
+        await page.waitForTimeout(150);
+        assert.equal(await lists(), 0, `${selector}: the finger is down, nothing opens`);
+        for (let d = 8; d <= 160; d += 8) await touch('touchMove', [{ x, y: y - d }]);
+        await touch('touchEnd', []);
+        await page.waitForTimeout(400);
+        assert.ok(await page.evaluate(() => scrollY) > 40, `${selector}: the page scrolled`);
+        assert.equal(await lists(), 0, `${selector}: still closed after the scroll`);
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+        await page.waitForTimeout(400);
+        await page.touchscreen.tap(x, y);
+        await page.waitForFunction((s) => document.querySelector(s).getAttribute('aria-expanded') === 'true', opener, { timeout: 4000 });
+        await page.waitForTimeout(500);
+        assert.equal(await lists(), 1);
+        // A second tap shuts a select's list; a field keeps its own while the caret moves.
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(600);
+        assert.equal(await page.getAttribute(opener, 'aria-expanded'), String(selector === '#map'));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(600);
+        assert.equal(await lists(), 0);
+      }
+    } finally { await page.close(); }
+  });
+  await check(`${path}: a select opens as the mouse presses, a suggestions field on a click, typing or an arrow, not on focus alone`, async () => {
+    const page = await open(browser, url, { noGpu });
+    try {
+      const expanded = () => page.getAttribute('#map', 'aria-expanded');
+      await page.focus('#map');
+      await page.waitForTimeout(200);
+      assert.equal(await expanded(), 'false', 'focus alone');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await expanded(), 'true', 'an arrow');
+      await page.keyboard.press('Escape');
+      assert.equal(await expanded(), 'false');
+      await page.click('#map');
+      assert.equal(await expanded(), 'true', 'a click on the field that already has the focus');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(600);
+      const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-for-select]')].filter((l) => l.checkVisibility()).length);
+      await page.mouse.move(...center(await box(page, '#sort')));
+      await page.mouse.down();
+      assert.equal(await shown(), 1, 'the press opens it');
+      await page.mouse.up();
+      await page.waitForTimeout(500);
+      assert.equal(await shown(), 1, 'its release leaves it open');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'sort');
+    } finally { await page.close(); }
+  });
+}
+
 async function run(path, browser, url) {
   console.log(`\n${path}`);
   const page = await open(browser, url);
@@ -346,6 +409,7 @@ async function run(path, browser, url) {
   await page.close();
 
   await checkTouch(path, browser, url, false);
+  await checkScroll(path, browser, url, false);
 
   await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
     const plain = await open(browser, url, { noGpu: true });
@@ -368,7 +432,10 @@ try {
   for (const path of touchOnly ? ['dom'] : only) {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
-      if (touchOnly) await checkTouch(path, browser, url, true);
+      if (touchOnly) {
+        await checkTouch(path, browser, url, true);
+        await checkScroll(path, browser, url, true);
+      }
       else await run(path, browser, url);
     } finally {
       await browser.close();

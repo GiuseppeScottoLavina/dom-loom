@@ -13,7 +13,8 @@ const OPTION_GUESS = 38;
 
 /**
  * <select> (one value, no size): a pointer opens a listbox under it instead of the
- * browser's popup, which a canvas cannot draw. The list opens inside the stage when it
+ * browser's popup, which a canvas cannot draw: a mouse as it presses, a finger as it lifts
+ * (it may be about to scroll). The list opens inside the stage when it
  * fits under the select; otherwise it opens over the page, in the top layer: a popover
  * with an overlay stage of its own, anchored to the select (above it when there is no
  * room below), which opens and shuts with motion. Either way the page does not move.
@@ -33,11 +34,17 @@ export class Selects {
     this.attributes = null;
     const own = (el) => this.lists.get(el) ?? this.proxies.get(el);
     const controlOf = (e) => e.target.closest?.('select, [data-loom-select-trigger]');
+    // The select whose list a press has just opened or closed: its click does nothing more.
+    let pressed = null;
+    // The one a finger is on: its click opens or closes the list.
+    let touched = null;
+    stage.listen('pointerdown', () => { pressed = touched = null; }, { capture: true });
     stage.listen('click', (e) => {
-      const s = own(controlOf(e)) ?? own(e.target.closest?.('label')?.control);
-      if (!s?.trigger || (e.detail !== 0 && controlOf(e)) || s.select.matches(':disabled')) return;
+      const control = controlOf(e);
+      const s = own(control) ?? own(e.target.closest?.('label')?.control);
+      if (!s || (!s.trigger && touched !== s) || (control && pressed === s) || s.select.matches(':disabled')) return;
       e.preventDefault();
-      s.trigger.focus({ preventScroll: true });
+      (s.trigger ?? s.select).focus({ preventScroll: true });
       if (s.open) this.close(s);
       else this.open(s);
     });
@@ -57,22 +64,24 @@ export class Selects {
       const s = own(controlOf(e));
       const select = s?.select;
       if (!s || e.button !== 0 || select.matches(':disabled') || e.defaultPrevented) return;
+      // A finger may be about to scroll the page: its list waits for the click, which a scroll cancels.
+      if (e.pointerType !== 'mouse') {
+        touched = s;
+        return;
+      }
+      pressed = s;
       // The browser's popup would open on this press: the stage's list opens instead.
       e.preventDefault();
-      // Focusing a select inside a touch gesture can present the system picker
-      // even when pointerdown was cancelled. Keep desktop keyboard navigation.
-      if (s.trigger || e.pointerType === 'mouse') (s.trigger ?? select).focus({ preventScroll: true });
-      else if (document.activeElement !== select) document.activeElement?.blur?.();
+      (s.trigger ?? select).focus({ preventScroll: true });
       if (s.open) this.close(s);
       else this.open(s);
     });
-    // WebKit can activate the control on release independently of pointerdown.
-    // Proxy activation with detail zero is handled above; desktop retains native activation.
+    // WebKit can activate the control on release independently of pointerdown. A touchend is not
+    // cancelled: no click would follow it.
     const preventPicker = (e) => {
       const s = own(controlOf(e));
       if (s && !s.select.matches(':disabled')) e.preventDefault();
     };
-    stage.listen('touchend', preventPicker, { passive: false });
     stage.listen('mousedown', (e) => {
       if (e.button === 0) preventPicker(e);
     });
@@ -86,9 +95,9 @@ export class Selects {
       if (s && !s.select.contains(e.target) && !s.trigger?.contains(e.target) && !s.list.contains(e.target)) this.close(s);
     };
     stage.listenGlobal('click', dismissOutside);
-    // Another stage's touch select consumes touchend and generates no click.
+    // The mouse opens another stage's list as it presses: this one shuts then, not at the click.
     stage.listenGlobal('pointerdown', (e) => {
-      if (this.active && controlOf(e)) dismissOutside(e);
+      if (this.active && e.pointerType === 'mouse' && controlOf(e)) dismissOutside(e);
     }, { capture: true });
     // A pointer over a select whose list will open over the page: its popover gets ready.
     stage.listen('pointerover', (e) => {
