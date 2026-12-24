@@ -1,6 +1,8 @@
 import { Spring } from '../core/spring.js';
 
 const FROM = { center: 0, left: 1, right: 2, top: 3, bottom: 4, zoom: 5 };
+// How long an overlay waits, unseen, for its stage to start before it shows as HTML.
+const ARRIVE_MS = 600;
 
 /** Each overlay's behaviour, by its dialog or popover. */
 const overlays = new WeakMap();
@@ -65,6 +67,8 @@ export class Overlays {
     this.after = null;
     this.hiding = 0;
     this.shown = !this.host || this.isOpen();
+    this.turn = null; // this opening: one that waited past its closing must not open the next
+    this.waiting = false; // for the stage to start
     if (!this.host) return;
     const host = this.host;
     overlays.set(host, this);
@@ -78,7 +82,10 @@ export class Overlays {
         if (button && button.getAttribute('popovertarget') === host.id) this.invoker = button;
       }, { capture: true });
       stage.listenOn(host, 'beforetoggle', (e) => {
-        if (e.newState === 'open' && e.source) this.invoker = e.source;
+        if (e.newState !== 'open') return;
+        if (e.source) this.invoker = e.source;
+        // Its toggle event can come after a frame: unseen from now.
+        this.unseen(true);
       });
       const follow = () => {
         if (this.shown) this.anchor();
@@ -91,6 +98,12 @@ export class Overlays {
         this.close('');
       });
     }
+    // Not to be pressed before it is seen (the keyboard has its focus, and goes on).
+    stage.listen('click', (e) => {
+      if (!this.waiting || !e.detail) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, { capture: true });
     stage.listenOn(host, 'toggle', (e) => (e.newState === 'open' ? this.opened() : this.closed()));
     if (host.localName !== 'dialog') return;
     // A dialog shown with showModal() or show(): the open attribute appears.
@@ -129,8 +142,23 @@ export class Overlays {
     Object.assign(host.style, { position: 'fixed', inset: 'auto', margin: '0', top: `${top}px`, left: `${left}px` });
     this.side = below ? 3 : 4; // opens from the edge next to the button
   }
+  /** Its stage has not started. (A list is another matter: it takes a press as it appears.) */
+  get unready() {
+    return !this.stage.gpu && !this.host.hasAttribute('data-loom-float');
+  }
+  /**
+   * From the moment it opens to its first frame an overlay must not be seen: the canvas still has
+   * the frame of the last time, whole, or the content is still HTML. Not for one that stays HTML.
+   */
+  unseen(on) {
+    const list = this.host.hasAttribute('data-loom-float');
+    this.stage.style.opacity = on && (this.stage.gpu || !list) ? '0' : '';
+  }
   opened() {
     if (this.shown) return;
+    const { unready } = this;
+    const turn = (this.turn = {});
+    this.unseen(true);
     this.anchor();
     this.shown = true;
     this.after = null;
@@ -138,20 +166,57 @@ export class Overlays {
     // A dialog that was closed had no size: the canvas takes its size now, and the opening
     // starts on a picture of the content at that size (until then the overlay shows nothing).
     this.stage._refit?.();
+    if (unready) {
+      void this.arrive(turn);
+      return;
+    }
     if (this.stage.reduced) {
       this.open.snap(1);
       this.stage.wake();
+      const show = () => turn === this.turn && this.unseen(false);
+      if (this.stage.gpu && this.stage._settled) this.stage._settled().then(show);
+      else show();
       return;
     }
     this.stage.wake();
-    const start = () => {
-      if (!this.shown || this.after) return;
-      this.open.set(1);
-      this.stage.play('open');
-      this.stage.wake();
-    };
-    if (this.stage.gpu && this.stage._settled) this.stage._settled().then(start);
-    else start();
+    if (this.stage.gpu && this.stage._settled) this.stage._settled().then(() => turn === this.turn && this.start());
+    else this.start();
+  }
+  start() {
+    if (!this.shown) return;
+    this.unseen(false);
+    if (this.after) return;
+    this.open.set(1);
+    this.stage.play('open');
+    this.stage.wake();
+  }
+  /**
+   * Opened before its stage has started (loading="lazy": the first time). It starts now, and the
+   * overlay shows nothing until then, as at every other opening: its content would be there at
+   * once as HTML, go as it enters the canvas, and only then open. When the GPU is slow to come
+   * the HTML shows after all, and stays: it does not open a second time.
+   */
+  async arrive(turn) {
+    const { stage } = this;
+    this.waiting = true;
+    const ready = stage.ready;
+    let timer = 0;
+    let renderer = await Promise.race([ready, new Promise((resolve) => (timer = setTimeout(resolve, ARRIVE_MS, 'late')))]);
+    clearTimeout(timer);
+    // Its content is in the canvas already: the picture is next.
+    if (renderer === 'late' && stage.dataset.renderer === 'loading') renderer = await ready;
+    if (renderer === 'webgpu') await stage._drawn();
+    if (this.turn !== turn) return;
+    this.waiting = false;
+    this.unseen(false);
+    if (renderer === 'late') {
+      stage._shownPlain = true;
+      this.open.snap(1);
+      stage.play('open');
+    } else if (stage.reduced) {
+      this.open.snap(1);
+      stage.wake();
+    } else this.start();
   }
   releaseList() {
     if (!this.heldList) return;
@@ -160,6 +225,10 @@ export class Overlays {
   }
   closed() {
     this.releaseList();
+    this.turn = null;
+    this.waiting = false;
+    this.unseen(false);
+    this.stage._shownPlain = false;
     this.shown = false;
     this.after = null;
     clearTimeout(this.hiding);

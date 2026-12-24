@@ -1215,6 +1215,11 @@ export class LoomStage extends ElementBase {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 
+  /** @internal Resolves once the stage has drawn a frame (or after a moment): the first one of an overlay that has just started. */
+  async _drawn() {
+    if (!this.#compositor?.drawn) await this.#compositor?.shown();
+  }
+
   // Text and reflected values can change every frame. Only structural changes
   // need discovery. Custom behaviours retain their full sync() notification.
   #queueSync(records) {
@@ -2461,8 +2466,9 @@ export class LoomStage extends ElementBase {
       // canvas has its picture: the two change places in one frame. Without it, the frames
       // before the first picture (the polyfill makes it again when data-renderer changes)
       // showed the canvas cleared to the panel colour: a flat box with no cut corners, for
-      // a few hundred milliseconds in Safari. An overlay waits for its picture to open.
-      if (!String(runtime.mode).startsWith('native') && !this.overlay) canvas.setAttribute('livefirst', '');
+      // a few hundred milliseconds in Safari. An overlay waits for its picture to open, unless
+      // it has waited too long and shows as HTML (behaviors/overlays.js).
+      if (!String(runtime.mode).startsWith('native') && (!this.overlay || this._shownPlain)) canvas.setAttribute('livefirst', '');
       // From here to the first frame the content is in the canvas, neither shown nor hit
       // (over the polyfill, the HTML of livefirst is): a click on the canvas goes to the
       // element under it.
@@ -2519,7 +2525,8 @@ export class LoomStage extends ElementBase {
       run.addEventListener('abort', () => resize.disconnect());
 
       canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
-      if (!String(runtime.mode).startsWith('native')) {
+      // (An overlay that nobody has seen as HTML has no look to keep: it goes straight to its own.)
+      if (!String(runtime.mode).startsWith('native') && (!this.overlay || this._shownPlain)) {
         // Over the polyfill the HTML stays on screen (livefirst) until the first picture, and its
         // controls keep the CSS look of their states until data-renderer says webgpu. Written
         // now, the picture under way was thrown away and the HTML lost its lights (a selected

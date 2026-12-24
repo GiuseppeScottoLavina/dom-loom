@@ -103,6 +103,72 @@ async function run(path, browser, url) {
   });
   await page.close();
 
+  // What each frame shows of an overlay, from the call that opens it: whether it can be seen, who
+  // draws it, and how far it is open (the last frame the skin drew).
+  const watch = (p, id, ms) => p.evaluate(async ([id, ms]) => {
+    const host = document.querySelector(id);
+    const stage = host.querySelector('loom-stage');
+    const seen = [];
+    window.__frames = [];
+    const from = performance.now();
+    if (host.localName === 'dialog') host.showModal();
+    else document.querySelector(`[popovertarget="${host.id}"]`).click();
+    while (performance.now() - from < ms) {
+      await new Promise(requestAnimationFrame);
+      seen.push({ at: Math.round(performance.now() - from), seen: getComputedStyle(stage).opacity !== '0', renderer: stage.dataset.renderer, open: window.__frames.at(-1)?.open ?? null });
+    }
+    return seen;
+  }, [id, ms]);
+  const lazyPage = async (init) => {
+    const p = await browser.newPage({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 1 });
+    if (init) await p.addInitScript(init);
+    await p.goto(`${url}test/fixtures/dialog-lazy.html`);
+    await p.waitForTimeout(400);
+    return p;
+  };
+
+  for (const id of ['#lazy', '#menu']) {
+    await check(`${path}: a lazy ${id === '#lazy' ? 'dialog' : 'popover'} opens once, the first time and the second: nothing shows before it`, async () => {
+      // Compiled once, so that the start is quick.
+      const warm = await open(browser, url);
+      await warm.close();
+      const p = await lazyPage();
+      for (const time of ['first', 'second']) {
+        const all = await watch(p, id, 1500);
+        const shown = all.filter((f) => f.seen);
+        assert.ok(shown.length > 10, `${time}: it shows`);
+        assert.deepEqual(shown.filter((f) => f.renderer !== 'webgpu').slice(0, 3), [], `${time}: never as HTML`);
+        assert.ok(shown[0].open !== null && shown[0].open < 0.3, `${time}: from shut (${JSON.stringify(shown[0])})`);
+        const back = shown.findIndex((f, i) => i && f.open < shown[i - 1].open - 0.05);
+        assert.equal(back, -1, `${time}: it only opens (${JSON.stringify(shown.slice(Math.max(0, back - 1), back + 2))})`);
+        await p.evaluate((sel) => { const host = document.querySelector(sel); host.close ? host.close() : host.hidePopover(); }, id);
+        await p.waitForTimeout(200);
+      }
+      await p.close();
+    });
+  }
+
+  await check(`${path}: a lazy dialog whose GPU is slow shows as HTML, works, and does not open again`, async () => {
+    const p = await lazyPage(() => {
+      const make = GPUDevice.prototype.createRenderPipelineAsync;
+      GPUDevice.prototype.createRenderPipelineAsync = async function (desc) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return make.call(this, desc);
+      };
+    });
+    const all = await watch(p, '#lazy', 1200);
+    const first = all.find((f) => f.seen);
+    assert.ok(first && first.at < 900, `seen after ${first?.at} ms`);
+    assert.equal(first.renderer, 'dom');
+    await p.waitForFunction(() => document.querySelector('#lazy loom-stage').dataset.renderer === 'webgpu', null, { timeout: 20000 });
+    await p.waitForTimeout(500);
+    assert.deepEqual((await frames(p, 'lazy')).filter((f) => f.open < 0.999), [], 'no opening once it is there');
+    await p.click('#save');
+    await p.waitForTimeout(900);
+    assert.deepEqual(await p.evaluate(() => { const d = document.querySelector('#lazy'); return [d.open, d.returnValue]; }), [false, 'saved']);
+    await p.close();
+  });
+
   await check(`${path}: with reduced motion, overlay="zoom" opens at once`, async () => {
     const reduced = await open(browser, url, { reducedMotion: 'reduce' });
     await reduced.evaluate(() => { window.__frames = []; document.querySelector('#zoom').showModal(); });

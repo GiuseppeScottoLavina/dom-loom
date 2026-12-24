@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lazy dialog</title>
+  <!-- test/dialog.browser.mjs: overlays that start the first time they open. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    import { extendSkin, getSkin } from '/src/core/skin.js';
+    // Every opening frame the skin is asked to draw, with the canvas as it is then.
+    window.__frames = [];
+    const draw = getSkin('holo').draw.aperture;
+    extendSkin('holo', {
+      aperture(scene, state, ctx) {
+        const stage = state.el.querySelector('loom-stage');
+        const canvas = stage.querySelector('canvas');
+        const source = stage.querySelector('.loom-source');
+        window.__frames.push({
+          dialog: state.el.id, open: state.open, from: state.from, closing: state.closing,
+          canvas: [canvas.width, canvas.height], content: [source.offsetWidth, source.offsetHeight],
+        });
+        return draw(scene, state, ctx);
+      },
+    });
+  </script>
+  <style>
+    body { margin: 0; background: #0a0e24; color: #e8f4ff; }
+    .frame { width: 420px; }
+  </style>
+</head>
+<body>
+  <button type="button" id="more" popovertarget="menu">More</button>
+  <dialog id="lazy">
+    <loom-stage overlay loading="lazy">
+      <div class="frame">
+        <form method="dialog">
+          <label>Bait <input name="bait" value="Scopex"></label>
+          <button value="saved" id="save">Save</button>
+        </form>
+      </div>
+    </loom-stage>
+  </dialog>
+  <div popover id="menu">
+    <loom-stage overlay loading="lazy"><div class="frame"><button type="button">Copy</button></div></loom-stage>
+  </div>
+</body>
+</html>
