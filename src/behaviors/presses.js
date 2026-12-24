@@ -1,5 +1,5 @@
 import { Spring, clamp01 } from '../core/spring.js';
-import { center, parseMs, pressable } from './util.js';
+import { center, parseMs, pressable, TEXTUAL } from './util.js';
 
 /** A finger may be about to scroll: its press shows after this (ms), or as it lifts if sooner. */
 const TOUCH_WAIT = 60;
@@ -13,6 +13,36 @@ const TOUCH_SHOWN = 80;
  */
 const CLICK_MS = 300;
 const MOUSE_CLICK_MS = 50;
+
+/**
+ * Runs `click`, the end of a finger's hold, without the keyboard coming up. A submit with a field
+ * the browser finds invalid moves the focus into it: under a finger still down, an iPad opened the
+ * keyboard, took the focus back as the finger lifted, and closed it again. The field still gets
+ * the focus and the browser's message; its keyboard comes when it is tapped.
+ */
+function withoutKeyboard(click) {
+  const quiet = (e) => {
+    const field = e.target;
+    if (!field.matches?.(TEXTUAL)) return;
+    const mode = field.getAttribute('inputmode');
+    const end = new AbortController();
+    const restore = () => {
+      end.abort();
+      if (mode === null) field.removeAttribute('inputmode');
+      else field.setAttribute('inputmode', mode);
+    };
+    field.setAttribute('inputmode', 'none');
+    for (const type of ['focusout', 'pointerdown']) field.addEventListener(type, restore, { signal: end.signal });
+    // Only the first of the invalid fields takes the focus.
+    setTimeout(() => { if (!end.signal.aborted && !field.matches(':focus')) restore(); }, 100);
+  };
+  addEventListener('invalid', quiet, { capture: true });
+  try {
+    click();
+  } finally {
+    removeEventListener('invalid', quiet, { capture: true });
+  }
+}
 
 /**
  * Presses on buttons, links and labels: they dent while held, and ring when they click. Only the
@@ -45,6 +75,7 @@ export class Presses {
       // A hold counts from the first touch, and does not wait for a click.
       if (el.matches('button[hold]')) {
         this.start(el, point, now, e.pointerId);
+        if (this.hold?.owner === e.pointerId) this.hold.touch = touch;
         return;
       }
       const p = { el, point, x: e.clientX, y: e.clientY, touch, timer: 0, moved: false, shown: false, sounded: false };
@@ -195,7 +226,7 @@ export class Presses {
     this.stage.play('chargeStop');
   }
   completeHold(now) {
-    const { el } = this.hold;
+    const { el, touch } = this.hold;
     this.hold.done = true;
     this.hold = null;
     this.bursts.push({ el, at: now });
@@ -203,7 +234,11 @@ export class Presses {
     this.stage.play('burst');
     this.stage.buzz(35);
     // Outside the frame callback: the click may submit a form and start a transition.
-    setTimeout(() => { if (this.stage.isConnected && this.stage.source.contains(el)) this.stage.activate(el); });
+    setTimeout(() => {
+      if (!this.stage.isConnected || !this.stage.source.contains(el)) return;
+      if (touch) withoutKeyboard(() => this.stage.activate(el));
+      else this.stage.activate(el);
+    });
   }
   /** A blocked click on a hold button that is not being held: show that it needs a hold. */
   nudge(el, now) {

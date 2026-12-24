@@ -50,6 +50,10 @@
   </div>
   <div carousel aria-label="Slides" style="width: 400px">
     <button type="button" id="slide">One</button><button type="button">Two</button><button type="button">Three</button>
-  </div></loom-stage>
+  </div>
+  <form id="form" onsubmit="event.preventDefault()">
+    <input name="empty" required inputmode="email" aria-label="Empty"> <input name="other" required aria-label="Other">
+    <button id="send" hold="300ms">Send</button>
+  </form></loom-stage>
 </body>
 </html>

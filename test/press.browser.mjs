@@ -65,6 +65,25 @@ async function fingers(browser, url, path) {
       assert.ok(s.deepest > 0.6 && !s.rang && Math.abs(s.last) < 0.1 && s.lowest > -0.02, JSON.stringify(s));
       assert.deepEqual([s.sounds, s.clicks], [['press'], []]);
     });
+    await check(`${path}: a finger's hold that submits an empty field focuses it without its keyboard, until it is tapped`, async () => {
+      const at = await middle(page, '#send');
+      const state = () => page.evaluate(() => {
+        const { empty, other } = document.querySelector('#form').elements;
+        return [document.activeElement.name ?? '', empty.getAttribute('inputmode'), other.getAttribute('inputmode')];
+      });
+      await touch('touchStart', at);
+      await page.waitForTimeout(700);
+      assert.deepEqual(await state(), ['empty', 'none', null], 'under the finger');
+      await touch('touchEnd');
+      await page.waitForTimeout(400);
+      const field = await middle(page, '[name=empty]');
+      await page.touchscreen.tap(field.x, field.y);
+      await page.waitForTimeout(200);
+      assert.deepEqual(await state(), ['empty', 'email', null], 'tapped, it has its own keyboard again');
+      await page.evaluate(() => document.activeElement.blur());
+      await page.waitForTimeout(900); // the button has come back up
+      await seen(page);
+    });
     await check(`${path}: a hold charges from the first touch and drains when the finger scrolls`, async () => {
       const at = await middle(page, '#hold');
       await touch('touchStart', at);
