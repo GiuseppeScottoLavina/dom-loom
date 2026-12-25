@@ -82,6 +82,39 @@ async function run(path, browser, url) {
       });
 
       if (path === 'native') {
+        await check(`${file}: the first frame has the page's own fonts, however late a font file comes`, async () => {
+          const late = await browser.newContext({ viewport: { width: 800, height: 900 }, deviceScaleFactor: 1 });
+          try {
+            const p = await late.newPage();
+            await p.route(/\.woff2?(\?(?!.*inline).*)?$/, async (route) => {
+              await new Promise((r) => setTimeout(r, 400));
+              await route.continue();
+            });
+            await p.addInitScript(() => {
+              const width = (selector) => {
+                const range = document.createRange();
+                range.selectNodeContents(document.querySelector(selector));
+                return Math.round(range.getBoundingClientRect().width * 10) / 10;
+              };
+              globalThis.__widths = () => ['.mark', '.bar nav', '.menu summary', 'h1'].map((s) => `${s} ${width(s)}`).join(', ');
+              const first = () => {
+                if (document.body && !document.querySelector('h1')) globalThis.__empty = true;
+                if (!document.querySelector('h1')) return requestAnimationFrame(first);
+                globalThis.__first = __widths();
+                globalThis.__waiting = [...document.fonts].filter((f) => f.status !== 'loaded' && f.status !== 'unloaded').map((f) => `${f.family} ${f.weight}`);
+              };
+              requestAnimationFrame(first);
+            });
+            await p.goto(`${url}guide/${file}`);
+            await p.waitForTimeout(700);
+            const seen = await p.evaluate(() => ({ empty: !!globalThis.__empty, first: __first, waiting: __waiting, last: __widths() }));
+            assert.equal(seen.empty, false, 'no frame shows the page empty');
+            assert.deepEqual(seen.waiting, [], 'no font is still on its way');
+            assert.equal(seen.first, seen.last, 'title, menu and heading keep their shape');
+          } finally {
+            await late.close();
+          }
+        });
         await check(`${file}: before any script runs the page has its styles, its code, and its examples at their size`, async () => {
           const measure = (p) => p.evaluate(() => ({
             margin: getComputedStyle(document.body).marginTop,

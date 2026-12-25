@@ -6,6 +6,15 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   plugins: [{
+    // Vite writes the stylesheet's link at the end of the head, after the inline scripts:
+    // the one that reads the stylesheet's fonts goes back behind it.
+    name: 'after-styles',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (html) => html.replace(/\s*(<script data-after-styles>.*?<\/script>)([\s\S]*?)(\s*<\/head>)/, '$2\n  $1$3'),
+    },
+  }, {
     name: 'demo-loader-styles',
     apply: 'build',
     transformIndexHtml: {

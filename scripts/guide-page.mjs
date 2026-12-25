@@ -25,12 +25,6 @@ const PAGES = [
   ['skins.html', 'Skins and theming'],
   ['frameworks.html', 'Frameworks'],
 ];
-// The fonts of the first screen: asked for with the page, not when its styles have come.
-const FONTS = [
-  '@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2',
-  '@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2',
-  '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
-];
 const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /** The body, set for reading: typographic quotes, section links, short code kept on one line.
@@ -113,8 +107,8 @@ for (const file of readdirSync(src).filter((f) => f.endsWith('.html'))) {
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
-${FONTS.map((f) => `  <link rel="preload" href="../node_modules/${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
   <link rel="stylesheet" href="./guide.css">
+  <script data-after-styles>for (const font of document.fonts) font.load();</script>
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
