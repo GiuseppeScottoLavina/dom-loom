@@ -29,29 +29,29 @@ async function open(browser, url, options = {}) {
   if (options.noAdapter) await page.addInitScript(() => { GPU.prototype.requestAdapter = async () => null; });
   if (options.noGpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
   if (options.vendor) await page.addInitScript((vendor) => Object.defineProperty(Navigator.prototype, 'vendor', { get: () => vendor }), options.vendor);
-  if (options.vendor?.startsWith('Apple')) await page.addInitScript(() => {
-    window.__copyCanvas = null;
-    window.__visibleCanvasReads = 0;
-    window.__offscreenWebgpuContexts = 0;
-    addEventListener('DOMContentLoaded', () => {
-      const inner = document.querySelector('#inner');
-      const remember = () => {
-        const canvas = inner.querySelector('canvas');
-        if (canvas) window.__copyCanvas = canvas;
+  // Reads of a WebGPU canvas: in Safari each holds the page until the GPU has finished.
+  await page.addInitScript(() => {
+    window.__gpuCanvasReads = 0;
+    const gpu = new WeakSet();
+    const { getContext, toDataURL, toBlob } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      if (kind === 'webgpu') gpu.add(this);
+      return getContext.call(this, kind, ...args);
+    };
+    const { drawImage } = CanvasRenderingContext2D.prototype;
+    window.__drawImage = drawImage;
+    // DomLoom's own reads: the polyfill copies a stage's canvas into the picture of a view.
+    const own = () => /\/src\/core\//.test(new Error().stack.split('\n').slice(2, 4).join());
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      if (gpu.has(source) && own()) window.__gpuCanvasReads++;
+      return drawImage.call(this, source, ...args);
+    };
+    for (const [name, read] of Object.entries({ toDataURL, toBlob })) {
+      HTMLCanvasElement.prototype[name] = function (...args) {
+        if (gpu.has(this) && own()) window.__gpuCanvasReads++;
+        return read.apply(this, args);
       };
-      new MutationObserver(remember).observe(inner, { childList: true });
-      remember();
-      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
-      CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
-        if (source === window.__copyCanvas) window.__visibleCanvasReads++;
-        return drawImage.call(this, source, ...args);
-      };
-      const configure = GPUCanvasContext.prototype.configure;
-      GPUCanvasContext.prototype.configure = function (...args) {
-        if (!this.canvas.isConnected) window.__offscreenWebgpuContexts++;
-        return configure.apply(this, args);
-      };
-    });
+    }
   });
   // Every canvas the page stage takes, and every change of its renderer.
   await page.addInitScript(() => {
@@ -370,7 +370,8 @@ async function run(path, browser, url) {
         const view = document.querySelector('#view');
         const lab = document.querySelector('#lab');
         const inner = document.querySelector('#inner');
-        const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, gap: 0 };
+        const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, late: 0, gap: 0 };
+        const pieces = [];
         const { U } = await import('/src/core/scene.js');
         const prototype = customElements.get('loom-stage').prototype;
         const step = prototype._step;
@@ -382,13 +383,10 @@ async function run(path, browser, url) {
         };
         let running = true;
         const ink = (picture) => {
-          let canvas = picture;
-          if (picture.localName === 'img') {
-            canvas = document.createElement('canvas');
-            canvas.width = picture.naturalWidth;
-            canvas.height = picture.naturalHeight;
-            canvas.getContext('2d').drawImage(picture, 0, 0);
-          }
+          const canvas = document.createElement('canvas');
+          canvas.width = picture.naturalWidth ?? picture.width;
+          canvas.height = picture.naturalHeight ?? picture.height;
+          window.__drawImage.call(canvas.getContext('2d'), picture, 0, 0);
           const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
           let n = 0;
           for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 300) n++;
@@ -400,12 +398,18 @@ async function run(path, browser, url) {
             if (n.className !== 'loom-cover') continue;
             if (n.parentElement && n.parentElement.localName !== 'loom-stage') seen.misplaced++;
             else if (r.target === inner) seen.copies += ink(n) > 50;
-            else if (r.target === view) { seen.covers += ink(n) > 50; (seen.over ??= []).push(n.getBoundingClientRect().toJSON()); }
+            else if (r.target === view) {
+              if (!view.dataset.mode) seen.late++;
+              (seen.over ??= []).push(n.getBoundingClientRect().toJSON());
+              pieces.push(n);
+            }
           }
         }).observe(view, { childList: true, subtree: true });
         (function watch() {
           const started = ['#eager', '#lazy'].some((id) => document.querySelector(id)?.dataset.renderer !== 'dom' && document.querySelector(id));
           if (view.dataset.mode && started) seen.early++;
+          // The first frame with the view back in the page: the pieces are there (what they show: the next check).
+          if (!view.dataset.mode && pieces.length) for (const piece of pieces.splice(0)) seen.covers += piece.isConnected;
           if (running) requestAnimationFrame(watch);
         })();
         await view.transition(() => lab.replaceWith(window.panels()), { cut: 'page' });
@@ -425,10 +429,7 @@ async function run(path, browser, url) {
         seen.started = ['#eager', '#lazy'].map((id) => document.querySelector(id).dataset.renderer).join();
         seen.own = Object.hasOwn(inner.querySelector('canvas') ?? {}, 'toDataURL');
         seen.scan = window.__scanFrames;
-        if (navigator.vendor.startsWith('Apple')) {
-          seen.visibleReads = window.__visibleCanvasReads;
-          seen.scratchContexts = window.__offscreenWebgpuContexts;
-        }
+        seen.reads = window.__gpuCanvasReads;
         return seen;
       });
       const { over = [], stages = [] } = seen;
@@ -438,20 +439,92 @@ async function run(path, browser, url) {
       delete seen.stages;
       // One piece of the last picture over each stage that waits, and nothing else: the rest of
       // the page is its HTML at once.
-      const expected = { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, gap: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false };
-      if (vendor.startsWith('Apple')) Object.assign(expected, { visibleReads: 0, scratchContexts: seen.scratchContexts });
+      const expected = { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, late: 0, gap: 0, reads: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false };
       assert.deepEqual(seen, expected);
       const lit = scan.filter(([active]) => active === 2);
       assert.ok(lit.length > 10, `the landing scan runs for multiple frames (${lit.length})`);
       assert.ok(lit.at(-1)[1] > lit[0][1] + 100, `the light travels over the content (${lit[0][1]} to ${lit.at(-1)[1]})`);
       assert.ok(scan.every(([active]) => active !== 1), 'the content is not hidden under a second boot sweep');
-      if (vendor.startsWith('Apple')) assert.ok(seen.scratchContexts > 0, 'the quiet copy uses its own WebGPU canvas');
       const inside = (a, b) => a.left <= b.left + 1 && a.top <= b.top + 1 && a.right >= b.right - 1 && a.bottom >= b.bottom - 1;
       assert.ok(stages.every((stage) => over.some((cover) => inside(cover, stage))) && over.every((cover) => cover.width < 900 && cover.height < 300),
         `a piece of the picture over each stage: ${JSON.stringify({ over, stages })}`);
       await turn.close();
     });
   }
+
+  if (path === 'polyfill') await check(`${path}: the pieces of the last picture show the new view's stages`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(async () => {
+      // The pieces stay, and what is under them turns red: only they can show the stages.
+      const { remove, animate } = Element.prototype;
+      Element.prototype.remove = function () { if (this.className !== 'loom-cover') remove.call(this); };
+      Element.prototype.animate = function (frames, options) {
+        return animate.call(this, this.className === 'loom-cover' ? [{ opacity: 1 }, { opacity: 1 }] : frames, options);
+      };
+      await document.querySelector('#view').transition(() => document.querySelector('#lab').replaceWith(window.panels()), { cut: 'page' });
+      const style = document.createElement('style');
+      style.textContent = '#panels loom-stage { background: red !important } #panels loom-stage > * { opacity: 0 !important }';
+      document.head.append(style);
+    });
+    await turn.waitForTimeout(600);
+    const boxes = await turn.evaluate(() => ['#eager', '#lazy'].map((id) => document.querySelector(id).getBoundingClientRect().toJSON()));
+    // A WebGPU canvas on screen cannot be read back: the screen is.
+    const shot = (await turn.screenshot()).toString('base64');
+    const shown = await turn.evaluate(async ({ shot, boxes }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${shot}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      return boxes.map(({ x, y, width, height }) => {
+        const { data } = context.getImageData(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
+        let red = 0;
+        let ink = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 200 && data[i + 1] < 60 && data[i + 2] < 60) red++;
+          else if (data[i] + data[i + 1] + data[i + 2] > 300) ink++;
+        }
+        return { red, ink: ink > 50 };
+      });
+    }, { shot, boxes });
+    assert.deepEqual(shown, [{ red: 0, ink: true }, { red: 0, ink: true }]);
+    await turn.close();
+  });
+
+  if (path === 'polyfill') await check(`${path}: a copy of a stage that has changed while it was read is not used again`, async () => {
+    const turn = await open(browser, url, { vendor: 'Apple Computer, Inc.' });
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
+    await turn.waitForTimeout(1500);
+    const seen = await turn.evaluate(async () => {
+      const inner = document.querySelector('#inner');
+      const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      inner.wake();
+      inner.source.firstElementChild.append(' one');
+      await rest(150);
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      const { mapAsync } = GPUBuffer.prototype;
+      GPUBuffer.prototype.mapAsync = async function (...args) {
+        await mapAsync.apply(this, args);
+        await held;
+      };
+      const first = inner._copy(1);
+      await rest(100);
+      inner.source.firstElementChild.append(' two');
+      await rest(300);
+      GPUBuffer.prototype.mapAsync = mapAsync;
+      release();
+      const old = await first;
+      const next = await inner._copy(1);
+      const same = await inner._copy(1);
+      return { made: Boolean(old?.image && next?.image), renewed: old !== next, kept: next === same };
+    });
+    assert.deepEqual(seen, { made: true, renewed: true, kept: true });
+    await turn.close();
+  });
 
   if (path === 'polyfill') await check(`${path}: a landing scan respects reduced motion, boot="none" and a skin without boot`, async () => {
     for (const mode of ['reduced', 'none', 'skin']) {

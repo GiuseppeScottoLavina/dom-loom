@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Grow</title>
+  <!-- test/reach.browser.mjs: a stage that grows and leaves the screen before its new picture is drawn. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script>
+    // Frames as late as on a busy computer (?late=ms).
+    const late = Number(new URLSearchParams(location.search).get('late') ?? 60);
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => frame(() => setTimeout(() => callback(performance.now()), late));
+  </script>
+  <script type="module">
+    import '/src/index.js';
+  </script>
+  <style>
+    body { margin: 0; background: #0a0e24; color: #e8f4ff; }
+  </style>
+</head>
+<body>
+  <div style="height: 120px"></div>
+  <loom-stage id="list" boot="none"><div id="rows"></div><button type="button" id="add" onclick="this.dataset.n = +(this.dataset.n ?? 0) + 1">Add</button></loom-stage>
+  <div style="height: 4000px"></div>
+</body>
+</html>

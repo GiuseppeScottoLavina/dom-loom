@@ -1462,6 +1462,11 @@ export class LoomStage extends ElementBase {
     return pixels && canvas === this.#canvas ? canvasOf(pixels, width, height) : null;
   }
 
+  /** @internal The live content at its own scale again, in a canvas whose size its last picture does not have. */
+  _unstretch() {
+    this.#canvas?.updateElementGeometry?.(this.#source, { canvasTransform: { a: 1, d: 1 } });
+  }
+
   /** @internal Sizes the canvas to its content now (an overlay whose dialog has just opened). */
   _refit() {
     this.#fitCanvas();

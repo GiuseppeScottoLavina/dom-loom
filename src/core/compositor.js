@@ -96,6 +96,10 @@ export function warmCompositor(device, format) {
   ]);
 }
 
+// After a change of height the host stretches the live content to the canvas until a picture of the
+// new size is drawn: a frame or two. A stage that leaves the screen in between draws no more.
+const STRETCHED_MS = 250;
+
 /** Frames of one stage the GPU may have in work before its next one waits. */
 const FRAMES_AHEAD = 2;
 
@@ -176,6 +180,7 @@ export function createCompositor(runtime, stage) {
       const versionWaiters = new Set();
       const frameWaiters = new Set();
       const stillRequests = new Set();
+      let stretched = 0;
       let destroyed = false;
       const pace = createPace(device, () => context.requestRender());
       let lastNow = NaN;
@@ -323,6 +328,14 @@ export function createCompositor(runtime, stage) {
           overlays.get(stage)?.draw(pass);
         }
         pass.end();
+      }
+
+      // No newer frame came: the content goes where it is laid out, for what scrolls to it, focuses
+      // it or presses it. The picture never was stretched (see U.source).
+      function unstretch() {
+        if (destroyed || !presented) return;
+        presented.fill = 1;
+        stage._unstretch();
       }
 
       function captureGhost(frame) {
@@ -473,6 +486,7 @@ export function createCompositor(runtime, stage) {
           sourceVersion = -1;
           sourceHeight = NaN;
           presented = null;
+          clearTimeout(stretched);
           overlays.get(stage)?.reset(device);
           fieldCopy = null;
           lastNow = NaN;
@@ -594,6 +608,9 @@ export function createCompositor(runtime, stage) {
             bottom: scene.turning ? Infinity : uniforms[U.source + 1] + uniforms[U.source + 2],
           } : null;
 
+          clearTimeout(stretched);
+          if (ownSize && presented && Math.abs(presented.fill - 1) > 0.005) stretched = setTimeout(unstretch, STRETCHED_MS);
+
           overlays.get(stage)?.present(device, format, sampler, frame.sourceReady ? frame.sourceView : null, uniforms);
 
           // A transparent canvas starts transparent; an opaque one starts as the panel.
@@ -643,6 +660,7 @@ export function createCompositor(runtime, stage) {
         destroy() {
           destroyed = true;
           pace.stop();
+          clearTimeout(stretched);
           overlays.get(stage)?.reset(device);
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);

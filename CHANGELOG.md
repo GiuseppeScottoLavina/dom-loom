@@ -2,6 +2,18 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.8 - 2026-12-25
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.16. With Chrome's own HTML-in-Canvas on a phone, or on a display of density 3, a stage that grows from nothing, such as the region of the first toast, shows its picture: it asked the GPU for a texture thousands of pixels tall, and a frame went by without it. In Firefox the live content of a canvas with a transform of its own lies where the canvas shows it.
+
+### Fixed
+
+- In Safari the page no longer stops while DomLoom copies what a stage shows. The copies of the stages in a page stage's view, made half a second after each change, held the page for 25 to 60 ms in an app on an iPad Pro 11" (M1), and up to 100 ms for a large stage. The GPU now hands over the pixels while the page goes on, at the density the copy is used at (a quarter of the pixels on that iPad): what is left is about 10 ms. The pieces of the last picture that cover the new view's stages at the end of a turn never leave the GPU.
+- At the end of a page turn the view goes back to the page first, and its stages start a frame later. In the same app, on that iPad, the last frame of a turn takes 65 to 70 ms instead of about 110, and the longest one 116 instead of 255. No frame is longer than 34 ms while the page turns.
+- Without native HTML-in-Canvas, a stage that grows and leaves the screen before its new picture is drawn no longer keeps its content stretched. Its buttons were hundreds of pixels below it until it came back into view: a scroll to one of them went to the wrong place. The content is at its own scale again after a quarter of a second at most.
+
 ## 0.9.7 - 2026-12-25
 
 ### Fixed

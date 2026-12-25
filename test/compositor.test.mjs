@@ -79,6 +79,7 @@ function stageFixture() {
     _sized() {},
     _pictureTop() { return 0; },
     _started() { return null; },
+    _unstretch() {},
     _attachCompositor(compositor) { this.compositor = compositor; },
     _detachCompositor(compositor) { if (this.compositor === compositor) this.compositor = null; },
   };

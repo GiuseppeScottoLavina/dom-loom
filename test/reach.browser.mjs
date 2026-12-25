@@ -13,6 +13,26 @@ const { server, url } = await startServer();
 let passed = 0;
 const failures = [];
 
+/** In the page: the stage grows, and leaves the screen as soon as its content is stretched. */
+async function growAndLeave() {
+  const add = document.querySelector('#add');
+  const height = () => add.getBoundingClientRect().height;
+  const before = height();
+  const end = performance.now() + 700;
+  let stretched = false;
+  document.querySelector('#rows').style.height = '250px';
+  while (!stretched && performance.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    stretched = height() > before * 1.3;
+  }
+  scrollTo(0, 2500);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const inside = add.getBoundingClientRect().bottom <= document.querySelector('#list').getBoundingClientRect().bottom;
+  const result = { stretched, same: Math.abs(height() - before) < 1, inside };
+  add.scrollIntoView({ block: 'center' });
+  return result;
+}
+
 async function run(name) {
   const browser = await openBrowser(name, { width: 1000, height: 800 });
   const check = async (what, fn) => {
@@ -79,6 +99,27 @@ async function run(name) {
       assert.deepEqual(await width(), before);
       await click('#shut2', 1200);
       assert.equal(await isOpen('drawer'), false, 'closed');
+    });
+    await check('a button in a stage that grew and left the screen at once is where it is laid out', async () => {
+      // Safari's new picture is there before a late frame: its frames are as they come.
+      const grow = `${url}test/fixtures/grow.html?late=${name === 'safari' ? 0 : 60}`;
+      let seen;
+      for (let turn = 0; turn < 3 && !seen?.stretched; turn++) {
+        await browser.goto(grow);
+        await browser.eval(async () => {
+          await customElements.whenDefined('loom-stage');
+          await document.querySelector('#list').ready;
+        });
+        await sleep(1500);
+        seen = await browser.eval(growAndLeave);
+        if (name === 'chrome') break;
+      }
+      // The case is there: with the polyfill the content is stretched until the new picture.
+      if (name !== 'chrome') assert.equal(seen.stretched, true, 'stretched for a moment');
+      assert.deepEqual([seen.same, seen.inside], [true, true]);
+      await sleep(600);
+      await click('#add');
+      assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
     });
   } finally {
     await browser.close();
