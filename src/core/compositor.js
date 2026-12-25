@@ -435,6 +435,10 @@ export function createCompositor(runtime, stage) {
         get sourceVersion() {
           return sourceVersion;
         },
+        /** The height of the live picture, in css px; 0 where the content is drawn as it is (Chrome's own). */
+        get height() {
+          return ownSize && sourceHeight || 0;
+        },
         /** Whether the live picture is newer than a version, and of this height. */
         shows: (version, height) => sourceVersion > version && fits(height),
         /** Whether a frame with the picture of the page has been drawn. */

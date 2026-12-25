@@ -121,6 +121,40 @@ async function run(name) {
       await click('#add');
       assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
     });
+    await check('a stage that gets shorter keeps what stands at its bottom until its new picture', async () => {
+      await browser.goto(`${url}test/fixtures/grow.html`);
+      await browser.eval(async () => {
+        document.querySelector('#rows').style.height = '180px';
+        await customElements.whenDefined('loom-stage');
+        await document.querySelector('#list').ready;
+      });
+      await sleep(1500);
+      const seen = await browser.eval(async () => {
+        const stage = document.querySelector('#list');
+        const add = document.querySelector('#add');
+        const button = add.getBoundingClientRect().height;
+        const tall = stage.offsetHeight;
+        const heights = [];
+        const start = performance.now();
+        document.querySelector('#rows').style.height = '60px';
+        while (performance.now() - start < 1200) {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          if (stage.offsetHeight !== heights.at(-1)?.[1]) heights.push([performance.now() - start, stage.offsetHeight]);
+        }
+        return { tall, heights, same: Math.abs(add.getBoundingClientRect().height - button) < 1 };
+      });
+      const steps = seen.heights.map(([, height]) => height);
+      const short = seen.tall - 120;
+      if (name === 'chrome') assert.equal(steps.at(-1), short);
+      else {
+        // One step, once the picture is there; and it comes long before the wait would end.
+        assert.deepEqual(steps, [seen.tall, short], `its heights: ${JSON.stringify(seen.heights)}`);
+        assert.ok(seen.heights[1][0] > 12, `cut before its picture: ${JSON.stringify(seen.heights)}`);
+      }
+      assert.ok(seen.same, 'the button has its own size');
+      await click('#add');
+      assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
+    });
   } finally {
     await browser.close();
   }

@@ -67,6 +67,8 @@ const ARRIVE_MS = 520;
 const UNFOLD_MS = 240;
 // A stage in view this long before it could start gets no line of light: it would come late.
 const LATE_SWEEP_MS = 500;
+// Over the polyfill, how long a stage that gets shorter waits for its next picture (see #followHeight).
+const SHORTER_MS = 250;
 // Over the polyfill, how long a starting stage waits for its first picture, and then for the one
 // in the WebGPU look (see #enhance), before it goes on without it.
 const FIRST_PICTURE_MS = 3000;
@@ -239,6 +241,7 @@ export class LoomStage extends ElementBase {
   #uncovered = null; // { el, shown }: what the panel makes room for, and how much of it shows (see #makeRoom)
   #starting = null; // what a page stage's transition waits for before its first picture
   #slides = []; // what the frame draws away from its place: [x, y, width, height, by], y and height in the layout, `by` px lower
+  #shortens = false; // the content is shorter than its picture, and the canvas waits for the next one
   #settling = false; // that is over, and the canvas has not been drawn at its own height yet
   #armed = null;
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
@@ -1359,7 +1362,7 @@ export class LoomStage extends ElementBase {
       }
       this.#followContent();
       // Before the frame: the renderer learns a canvas size in the frame it changes.
-      this.#fitCanvas();
+      this.#followHeight();
     });
     content.observe(this.#source, {
       childList: true, subtree: true, attributes: true, characterData: true,
@@ -1369,11 +1372,39 @@ export class LoomStage extends ElementBase {
   }
 
   /**
-   * Sizes the canvas to its content. Run from a mutation, before the frame, it lets the
-   * renderer's own ResizeObserver see the new size in that frame; run from a
-   * ResizeObserver, only in the next one.
+   * The content may have another height. Over the polyfill its picture comes some frames later: a
+   * stage that gets shorter stays as tall as the picture it shows, and gets shorter with the next.
+   * Cut at once, what stood at its bottom was gone until then, and came back further up.
    */
-  #fitCanvas() {
+  #followHeight() {
+    const canvas = this.#canvas;
+    const compositor = this.#compositor;
+    const height = this.#source.offsetHeight;
+    const box = canvas ? parseFloat(canvas.style.height) : 0;
+    const tall = Math.min(compositor?.height ?? 0, box);
+    // A motion has the height in its own hands; and nobody sees it out of view.
+    if (!(tall > height + 2) || this.page || this.#glide || this.#settling || this.#transition || this.#reflow || this.#changes.length
+      || this.#frozen || this.hasAttribute('fill') || this.#onBottom() || this.ownerDocument.hidden || !this.#inView()) {
+      this.#fitCanvas();
+      return;
+    }
+    this.#fitCanvas(tall);
+    if (this.#shortens) return;
+    this.#shortens = true;
+    compositor.waitForSource(compositor.sourceVersion, SHORTER_MS).then((came) => {
+      this.#shortens = false;
+      if (this.#canvas !== canvas) return;
+      if (came) this.#followHeight();
+      else this.#fitCanvas();
+    });
+  }
+
+  /**
+   * Sizes the canvas to its content, or to `tall` if that is more. Run from a mutation, before
+   * the frame, it lets the renderer's own ResizeObserver see the new size in that frame; run
+   * from a ResizeObserver, only in the next one.
+   */
+  #fitCanvas(tall = 0) {
     const canvas = this.#canvas;
     if (!canvas) return;
     const width = `${this.#contentWidth()}px`;
@@ -1383,7 +1414,7 @@ export class LoomStage extends ElementBase {
       const min = `${this.clientHeight}px`;
       if (this.#source.style.minHeight !== min) this.#source.style.minHeight = min;
     }
-    const height = Math.max(this.#source.offsetHeight, this.#glide?.cover ?? 0);
+    const height = Math.max(this.#source.offsetHeight, this.#glide?.cover ?? 0, tall);
     const h = `${height}px`;
     if (canvas.style.height === h) return;
     // The frame being drawn still has the old size. Until one of the new size is drawn,
@@ -2911,7 +2942,7 @@ export class LoomStage extends ElementBase {
         }
       }, { passive: true, signal: run });
       const resize = new ResizeObserver(() => {
-        this.#fitCanvas();
+        this.#followHeight();
         this.wake();
       });
       resize.observe(this);
