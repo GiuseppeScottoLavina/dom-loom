@@ -2,6 +2,16 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.10 - 2026-12-26
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.17. In Safari and Firefox lengths measured on the window (`vw`, `vh` and the others) are drawn as the page lays them out wherever they are written, in a custom property or an inline style too: content sized with them moved by a pixel or two at the end of a page turn.
+
+### Fixed
+
+- Without native HTML-in-Canvas, a stage just out of view also gets shorter in the frame that has its new picture, as one in view does since 0.9.9. When the stage above it got shorter at the same time and brought it into view, its content was cut for some frames. The layer that takes the presses keeps its scale in that frame too.
+
 ## 0.9.9 - 2026-12-25
 
 ### Fixed
