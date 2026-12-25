@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.9 - 2026-12-25
+
+### Fixed
+
+- Without native HTML-in-Canvas, a stage that gets shorter keeps its height until its new picture is drawn, and changes both in one frame. It was cut at once: what stood at its bottom, such as the button under a list that has just lost a line, was gone for two to four frames and came back further up. The layer that takes the presses is no longer squashed in the meantime.
+
 ## 0.9.8 - 2026-12-25
 
 ### Changed
