@@ -1458,7 +1458,7 @@ export class LoomStage extends ElementBase {
     const canvas = this.#canvas;
     if (!canvas || !this.#compositor?.drawn) return null;
     const { width, height } = canvas;
-    const pixels = await this.#compositor.pixels(width, height);
+    const pixels = await (await this.#compositor.pixels(width, height))?.();
     return pixels && canvas === this.#canvas ? canvasOf(pixels, width, height) : null;
   }
 
@@ -1781,12 +1781,13 @@ export class LoomStage extends ElementBase {
     const width = Math.min(canvas.width, Math.max(1, Math.round(canvas.offsetWidth * density)));
     const height = Math.min(canvas.height, Math.max(1, Math.round(canvas.offsetHeight * density)));
     const opaque = this.#alphaMode() === 'opaque';
-    const pixels = await this.#compositor.pixels(width, height);
-    if (!pixels || canvas !== this.#canvas) return null;
-    // The frame drawn for the copy is the last one that counts.
+    const read = await this.#compositor.pixels(width, height);
+    if (!read) return null;
+    // The frame drawn for the copy is the last one that counts: not those drawn while it is read.
     const copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, image: null };
-    const data = await encode(pixels, width, height, opaque);
-    if (!data || canvas !== this.#canvas) return null;
+    const pixels = await read();
+    if (!pixels || canvas !== this.#canvas) return null;
+    const data = encode(pixels, width, height, opaque);
     const image = new Image();
     image.decoding = 'sync';
     image.src = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${data}"/></svg>`)}`;
@@ -2288,7 +2289,10 @@ export class LoomStage extends ElementBase {
     this.#deactivatePage();
     // Not awaited: the page is the visitor's again.
     if (covers.length) this.#coverUntilDrawn(covers, waiting);
-    for (const stage of eager) if (!waiting.includes(stage) || !covers.length) void stage.ready;
+    void afterLiveFrame().then(() => {
+      // Held again: the next transition has begun, and starts them when it ends.
+      for (const stage of eager) if ((!waiting.includes(stage) || !covers.length) && !stage._held) void stage.ready;
+    });
   }
 
   /**
@@ -2351,6 +2355,8 @@ export class LoomStage extends ElementBase {
     addEventListener('scroll', () => Math.abs(scrollY - shownAt) > 1 && uncover(), { passive: true, signal: done.signal });
     setTimeout(uncover, COVER_MS);
     for (const stage of waiting) stage.#covered = 'under';
+    // The view that goes back to the page is laid out and painted first, a long frame in Safari.
+    await afterLiveFrame();
     // One after the other, as a lazy stage does: each takes some of the main thread.
     for (const stage of waiting) {
       if (done.signal.aborted) break;

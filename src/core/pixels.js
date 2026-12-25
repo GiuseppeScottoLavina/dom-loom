@@ -28,18 +28,12 @@ export function canvasOf(data, width, height) {
 }
 
 /**
- * Pixels as a data URL, or null. An opaque picture is a JPEG: Safari encodes and decodes it in a
- * fraction of a PNG's time.
+ * Pixels as a data URL. An opaque picture is a JPEG: Safari encodes and decodes it in a fraction
+ * of a PNG's time. (toBlob holds the page as long: 8 ms for 800 by 700 on an iPad Pro M1.)
  */
-export async function encode(data, width, height, opaque) {
+export function encode(data, width, height, opaque) {
   const canvas = canvasOf(data, width, height);
-  const blob = await new Promise((resolve) => (opaque ? canvas.toBlob(resolve, 'image/jpeg', 0.92) : canvas.toBlob(resolve)));
+  const url = opaque ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL();
   canvas.width = canvas.height = 1;
-  if (!blob) return null;
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => resolve(null);
-    reader.readAsDataURL(blob);
-  });
+  return url;
 }

@@ -433,13 +433,12 @@ export function createCompositor(runtime, stage) {
           return waitForFrame(versionWaiters, version, timeoutMs, signal, height);
         },
         /**
-         * Draws a frame, and resolves with its pixels at a size (RGBA, for an ImageData); null without
-         * them. The page goes on while the GPU draws them and hands them over.
+         * Draws a frame, and resolves right after it with what reads its pixels at a size (RGBA, for
+         * an ImageData); null without them. The page goes on while the GPU draws and hands them over.
          */
         async pixels(width, height, timeoutMs = 250) {
-          const read = await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined,
-            (encoder, texture) => readBack(encoder, texture, width, height));
-          return read ? read() : null;
+          return (await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined,
+            (encoder, texture) => readBack(encoder, texture, width, height))) || null;
         },
         /**
          * Draws a frame, and shows parts of it in canvases of the page: `parts` are

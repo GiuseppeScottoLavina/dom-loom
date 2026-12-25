@@ -241,7 +241,7 @@ test('the pixels of a frame are drawn apart and read without waiting, never from
   const { instance, draw, stage } = await mount(device);
   const pending = stage.compositor.pixels(50, 40);
   draw();
-  const data = await pending;
+  const data = await (await pending)();
   assert.equal(data.length, 50 * 40 * 4);
   // The rows of a WebGPU buffer are padded: each lands where its picture has it, opaque.
   assert.deepEqual([...data.subarray(0, 4)], [0, 0, 0, 255]);
