@@ -2,11 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.7 - 2026-12-25
 
 ### Fixed
 
 - In Firefox a dialog, a drawer or a popover with a width of its own takes presses also after its content has changed. A button that changed its own text, or a letter typed in a field, could leave it deaf: every press fell on the canvas, until something else in it changed. The stage took the canvas to a width of 0 for a moment to measure what is around it, and Firefox did not give the content its width back.
+- A stage has the page's colours also when the page's stylesheet arrives after the stage has started. Safari runs a module without waiting for the stylesheets of the page, and a light, a ring or the line under a tab kept the skin's own blue.
 
 ## 0.9.6 - 2026-12-25
 

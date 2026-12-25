@@ -147,7 +147,8 @@ function parseRgb(value) {
 
 /**
  * Stylesheets that arrive after a stage has started (a bundler's dev server injects them as
- * its modules run, a theme loaded later, a stylesheet edited in place) may set the skin's
+ * its modules run, a theme loaded later, a stylesheet edited in place), or that the page has and
+ * are still on their way (Safari runs a module without waiting for them), may set the skin's
  * tokens: the stages read their colours again ('loom-styles' on the document), once a frame.
  */
 let styleWatch = null;
@@ -161,15 +162,19 @@ function watchStyles() {
       document.dispatchEvent(new Event('loom-styles'));
     });
   };
+  const follow = (link) => {
+    if (/\bstylesheet\b/i.test(link.rel)) link.addEventListener('load', changed, { once: true });
+  };
   styleWatch = new MutationObserver((records) => {
     for (const record of records) {
       if (record.type === 'characterData' || record.target.localName === 'style') changed();
       for (const node of record.addedNodes) {
         if (node.localName === 'style') changed();
-        else if (node.localName === 'link' && /\bstylesheet\b/i.test(node.rel)) node.addEventListener('load', changed, { once: true });
+        else if (node.localName === 'link') follow(node);
       }
     }
   });
+  for (const link of document.querySelectorAll('link')) if (!link.sheet) follow(link);
   styleWatch.observe(document.head, { childList: true, subtree: true, characterData: true });
 }
 

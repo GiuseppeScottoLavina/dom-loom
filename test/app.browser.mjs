@@ -259,6 +259,44 @@ async function run(path, browser, url) {
     await page.waitForTimeout(150);
   });
 
+  await check(`${path}: a stylesheet of the page that is still on its way when the stages start recolours them`, async () => {
+    // Safari runs a module without waiting for the page's stylesheets; an async one does not wait anywhere.
+    const slow = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    let arrive;
+    const asked = new Promise((resolve) => (arrive = resolve));
+    await slow.route('**/slow.css', async (route) => {
+      await asked;
+      await route.fulfill({ contentType: 'text/css', body: 'loom-stage { --loom-holo: rgb(237, 184, 97); }' });
+    });
+    await slow.route('**/fixtures/app.html', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll('<script type="module"', '<script async type="module"').replace('</body>', '<link rel="stylesheet" href="/slow.css"></body>');
+      await route.fulfill({ response, body });
+    });
+    await slow.goto(`${url}test/fixtures/app.html`, { waitUntil: 'commit' });
+    await slow.waitForFunction(() => document.querySelector('#navstage')?.dataset.renderer === 'webgpu', null, { timeout: 15000 });
+    const holo = () => slow.evaluate(async () => {
+      const { extendSkin, getSkin } = await import('/src/core/skin.js');
+      const draw = getSkin('holo').draw.current;
+      let seen = null;
+      extendSkin('holo', { current(scene, state, ctx) { seen = [...ctx.colors.holo]; return draw(scene, state, ctx); } });
+      for (let i = 0; i < 40 && !seen; i++) {
+        document.querySelector('#navstage').wake();
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      extendSkin('holo', { current: draw });
+      return seen?.map((v) => Math.round(v * 255));
+    });
+    const before = await holo();
+    arrive();
+    await slow.waitForFunction(() => getComputedStyle(document.querySelector('#navstage')).getPropertyValue('--loom-holo').includes('237'), null, { timeout: 5000 });
+    await slow.waitForTimeout(200);
+    const after = await holo();
+    await slow.close();
+    assert.ok(before && before.join() !== '237,184,97', `the default first (${before})`);
+    assert.deepEqual(after, [237, 184, 97], `then the page's colour (${after})`);
+  });
+
   await check(`${path}: boot="none" around the stages starts them without the boot sweep`, async () => {
     // Whether a stage still runs its sweep a moment after it has started.
     const sweeping = (p) => p.evaluate(async () => {
