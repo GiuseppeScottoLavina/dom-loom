@@ -67,10 +67,17 @@ try {
     process.env.CHROME_ARGS = gpu === 'software' ? `${base} ${SOFTWARE}` : base;
     for (const path of paths) {
       console.log(`\n${path}, ${gpu} GPU`);
-      const browser = await launch({ polyfill: path === 'polyfill' });
+      // A browser for each page: on software WebGPU a second page with a stage may never load (Chrome 159).
+      const errors = [];
+      const closing = []; // Chrome takes 10 s to close: the next one does not wait for it
+      let browser = null;
+      const newPage = async () => {
+        closing.push(browser?.close());
+        browser = await launch({ polyfill: path === 'polyfill' });
+        return browser.newPage({ viewport: { width: 800, height: 600 } });
+      };
       try {
-        const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
-        const errors = [];
+        const page = await newPage();
         page.on('pageerror', (e) => errors.push(e.message));
         await page.goto(`${url}test/fixtures/startup.html`);
 
@@ -93,11 +100,10 @@ try {
         await check(`${path}, ${gpu}: nothing throws`, async () => {
           assert.deepEqual(errors, []);
         });
-        await page.close();
 
         // A new page costs minutes on software WebGPU, and the press splits the same way there.
         if (gpu === 'hardware') await check(`${path}, ${gpu}: a press that begins before the stage has drawn and ends after it clicks once`, async () => {
-          const split = await browser.newPage({ viewport: { width: 800, height: 600 } });
+          const split = await newPage();
           split.on('pageerror', (e) => errors.push(e.message));
           await split.addInitScript(() => {
             window.__down = [];
@@ -119,11 +125,10 @@ try {
           // content is on screen as HTML until the first picture (livefirst): the press begins on it.
           assert.equal(r.down, 'button', 'the press begins on the button');
           assert.equal(r.n, 1, 'the button gets one click');
-          await split.close();
         });
 
         await check(`${path}, ${gpu}: a start that fails leaves the content as it was`, async () => {
-          const failing = await browser.newPage({ viewport: { width: 800, height: 600 } });
+          const failing = await newPage();
           // The compositor cannot be compiled: the stage gives up before its content moves.
           await failing.addInitScript(() => {
             GPUDevice.prototype.createRenderPipelineAsync = () => Promise.reject(new Error('no pipeline here'));
@@ -140,10 +145,9 @@ try {
           assert.deepEqual(state, { renderer: 'dom', canvas: false, reason: 'no pipeline here' });
           await failing.click('#b1');
           assert.equal(await failing.evaluate(() => document.querySelector('#b1').dataset.n), '1', 'a click lands');
-          await failing.close();
         });
       } finally {
-        await browser.close();
+        await Promise.all([browser?.close(), ...closing]);
       }
     }
   }

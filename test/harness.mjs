@@ -1,13 +1,19 @@
 // Shared browser harness: a Vite dev server and Chrome with WebGPU.
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
+let servers = 0;
+
 export async function startServer() {
-  const server = await createServer({ root, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  // A cache of its own: servers that share one replace each other's files, and a page that asks for
+  // the old ones gets a 504 and falls back to plain HTML (or never loads).
+  const cacheDir = `${root}node_modules/.vite-test/${process.pid}-${++servers}`;
+  process.once('exit', () => rmSync(cacheDir, { recursive: true, force: true }));
+  const server = await createServer({ root, cacheDir, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
   await server.listen();
   const { port } = server.httpServer.address();
   return { server, url: `http://127.0.0.1:${port}/` };
