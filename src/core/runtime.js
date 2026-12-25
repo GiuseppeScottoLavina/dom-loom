@@ -35,6 +35,8 @@ export function loadRuntime() {
 
 let device = null;
 let requesting = null;
+/** How long an adapter and a device may take to come (ms): some browsers never answer. */
+const DEVICE_MS = 5000;
 
 /**
  * The page's one GPUDevice, shared by every stage (one device per stage costs memory
@@ -43,7 +45,8 @@ let requesting = null;
  */
 export function sharedDevice() {
   if (device) return device;
-  requesting ??= (async () => {
+  if (requesting) return requesting;
+  const asked = (async () => {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter');
     const next = await adapter.requestDevice();
@@ -52,7 +55,11 @@ export function sharedDevice() {
     });
     device = next;
     return next;
-  })().finally(() => {
+  })();
+  let timer = 0;
+  const late = new Promise((_, reject) => (timer = setTimeout(reject, DEVICE_MS, new Error('WebGPU did not answer'))));
+  requesting = Promise.race([asked, late]).finally(() => {
+    clearTimeout(timer);
     requesting = null;
   });
   return requesting;

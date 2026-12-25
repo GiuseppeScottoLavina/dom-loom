@@ -7,9 +7,34 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Changed
 
 - The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.12. In Safari the first focus of a field, typing in a page with several stages and the first opening of a dialog cost less: on an iPad Pro (M1) the longest frame at the focus of a field went from 17-69 ms to 13-28, and at the first opening of a dialog from 85 to 60.
+- Whatever makes a panel taller or shorter now takes the panel with it: a `<details>`, a transition, an alert, a `[removable]` or a `reveal(element)` that adds rows. The panel had its new size at once, and the page under it jumped. A page stage follows its views the same way.
+- An exclusive accordion (`<details name>`) slides both bodies, one shut and the other open. It switched with a cut. Bodies that stand side by side still cut.
+- A page stage waits a second at most for the GPU, the fonts and the compositor before a change of view. After that the view changes without a transition, and so do the next ones until all is ready. An adapter that never answered, or a font still loading, held the navigation of the app.
+- An update that throws in a page stage's `transition()` rejects its promise with that error, as in any other stage. It resolved, and the error came with a `loom-fallback` event.
+- Holo skin: the arc of a `[ring]` gauge fills its track. It was half as wide, and lay over the outer edge.
+- Holo skin: a little more room under a `<legend>` and over the body of a `<details>`, clear of the brackets around the control; the reticle keeps the same distance from both sides of a control that touches the stage's edge.
 
 ### Fixed
 
+- A page stage changes view also in a browser that has WebGPU but gives no adapter, such as Chrome on an Android phone with Advanced Protection. The update passed to `stage.transition()` never ran there, so an app that navigates with it stayed on its first view.
+- A GPU device that is lost for good leaves the page working. A stage that was starting stayed empty, a page stage in the middle of a transition stayed frozen, and a hold, a toast or a dialog that was closing stopped half way. An adapter that does not answer within five seconds counts as missing.
+- In Safari and Firefox a hit no longer flashes the whole panel white for a frame.
+- In Safari and Firefox a form cleared by its `<button type="reset">` shows its first values. It could keep the old text, ticks and choices on screen.
+- A new `[removable]` that starts a row takes the panel there in one motion. Half of the row came with a jump, once the remove button was in.
+- A popover hidden and shown again in the same task is visible. It stayed open and transparent.
+- Holo skin, without WebGPU: the list of a `<select>` shows which option the arrow keys or the pointer are on, and in Chrome a `<meter>` fills its slot. It filled the middle half.
+- Holo skin: in Safari and Firefox the links of a breadcrumb and of a list of pages keep the skin's colours. They had the browser's own colour and underline.
+- Holo skin, without WebGPU: the chosen star of a `[rating]` is no longer red, the mark of a chosen radio has no white border, and a button with `hold` is red only while it is held, or when it is the main action.
+- A panel that changed size in a transition no longer shows the old panel's bottom border across it, or text left in black by a title in flight on a page stage.
+- Holo skin: a `[ring]` meter that is hit glows around its circle. It flashed in a square.
+- Holo skin: toasts stand in the corner of their panel. They took a row of their own under the first control, and covered buttons.
+- Holo skin: the last `[removable]` of a list goes without moving what is under the list by a few pixels.
+- A menu, a popover or a dialog as wide as its content stays 8 px clear of the sides of the screen. On a phone it could go past the right one, and the browser reported a `ResizeObserver` loop.
+- In Safari and Firefox a radio that another choice switches off loses its mark at once. It stayed marked until something else in the stage changed.
+- Holo skin: in Safari and Firefox a checked box has its tick, and a `[badge]` its own small font. The picture of the stage had lost both rules.
+- Holo skin: a `<select>` looks the same in every browser. Safari's was 28 px tall, with the system's arrows.
+- When an alert makes room above the button that called it, the brackets stay where the button was as they fade. They flew ahead of it.
+- A list that opens over the page is as wide as its field also when the page aligns the stage's content to the start.
 - A press rings, throws its crest and plays the `release` sound only when its click lands. A finger that started on a button and lifted elsewhere, on a page or in a dialog that does not scroll, had them all without a click; so did a mouse let go off the button, or one that dragged a `carousel` by a button. A finger that moves before its press shows leaves no dent and plays no `press` sound, unless it clicks after all; one that already shows comes back up in silence as the finger leaves the button. The keyboard and the buttons with `hold` are as before. A skin's `press` hook gets `released` from the click.
 - A form sent by a button with `hold` no longer flashes the keyboard of a phone or a tablet when a field is missing. The hold fires with the finger still down: the browser moved the focus into the invalid field, the keyboard began to open, and closed as the finger lifted. The field still shows its error and the browser's message; its keyboard opens when it is tapped.
 - `exit: 'shatter'` runs smoothly on an iPad. The motion of the shards was worked out again for every pixel; now it is worked out once a frame. Breaking the controls of a panel on an iPad Pro (M1) went from 46 to about 110 frames a second, and each frame reaches the screen in 11 ms instead of 37. The picture is the same. A primitive's `exit.item` can return `parts` for this.

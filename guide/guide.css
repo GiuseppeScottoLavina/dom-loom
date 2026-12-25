@@ -174,16 +174,17 @@ main > table td:first-child { white-space: nowrap; }
 .example > .live { margin: 0 0 12px; }
 /* Layout only (DomLoom draws the controls, the page lays them out): the examples stack
    their content with a little space, as a page's own CSS would. */
-.live .loom-source, .live loom-stage:not(:defined, [page], [bare]), .live form, .live fieldset:not([rating]) { display: grid; gap: 14px; justify-items: start; align-content: start; }
-.live div:has(> button + button), .live div:has(> [data-step]) { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.live .loom-source, .live loom-stage:not(:defined, [data-renderer], [page], [bare]), .live form, .live fieldset:not([rating]) { display: grid; gap: 14px; justify-items: start; align-content: start; }
+.live div:not([role=menu]):has(> button + button), .live div:has(> [data-step]) { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .live div:has(> [data-step]) input { width: 5em; text-align: center; }
 .live [data-step], .live [data-carousel] { min-width: 44px; min-height: 44px; }
 .live :is(h2, h3) { margin: 0 0 8px; }
 .live p { margin: 0 0 14px; }
-.live :is(.loom-source, loom-stage:not(:defined)) > p { margin: 0; }
+.live :is(.loom-source, loom-stage:not(:defined, [data-renderer])) > p, .live details > p { margin: 0; }
 /* The page shows before the library runs: until then a stage has its panel already, in the
-   same size and colours, so nothing jumps when it starts. */
-.live loom-stage:not(:defined, [page], [bare], [overlay]) {
+   same size and colours, so nothing jumps when it starts. (data-renderer: it has started. In
+   the picture the polyfill makes of a page no element is defined.) */
+.live loom-stage:not(:defined, [data-renderer], [page], [bare], [overlay]) {
   padding: clamp(20px, 4vw, 34px);
   background:
     linear-gradient(135deg, var(--loom-void) 0 var(--loom-cut), transparent var(--loom-cut)) top left / 50% 50% no-repeat,
@@ -192,7 +193,7 @@ main > table td:first-child { white-space: nowrap; }
   font-size: 15px;
   line-height: 1.45;
 }
-.live loom-stage:not(:defined, [page], [bare], [overlay], [skin])::before {
+.live loom-stage:not(:defined, [data-renderer], [page], [bare], [overlay], [skin])::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -200,12 +201,13 @@ main > table td:first-child { white-space: nowrap; }
   clip-path: polygon(var(--loom-cut) 0, 100% 0, 100% calc(100% - var(--loom-cut)), calc(100% - var(--loom-cut)) 100%, 0 100%, 0 var(--loom-cut));
   pointer-events: none;
 }
-#define-example loom-stage:not(:defined) { padding: 24px; background: #1a0f0a; }
+#define-example loom-stage:not(:defined, [data-renderer]) { padding: 24px; background: #1a0f0a; }
 :is(#discard-example, #reorder-example, #split-example) .live :is(ul, ol) { margin: 0; padding-left: 22px; }
 :is(#discard-example, #reorder-example, #split-example) .live li { margin-bottom: 6px; }
 .live fieldset > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .live [hidden] { display: none !important; }
 .live label:has(> :is(input:not([type=radio], [type=checkbox]), textarea, select)) { display: grid; gap: 6px; justify-self: stretch; }
+.live label:has(> input[type=range]) { gap: 12px; }
 .live label:has(> :is(input:not([type=range], [type=file], [type=radio], [type=checkbox]), textarea, select)) { max-width: 26em; }
 .live form, .live details, .live [vessel], .live input[type=range], .live [interval], .live meter, .live progress:not([ring]), .live table, .live [split], .live [carousel] { justify-self: stretch; }
 .try {
@@ -307,6 +309,11 @@ figure.code code { padding: 0; background: none; color: var(--text); font: 450 0
   #guide-pager a { padding: 12px; }
 }
 /* The buttons of the page stage's example are the page's own, outside any stage. */
+/* A toast has its own room, under the buttons; the filters keep their row when the last one goes. */
+#notify-example :is(.loom-source, loom-stage:not(:defined, [data-renderer])) { padding-bottom: 84px; }
+@media (pointer: coarse) { #notify-example :is(.loom-source, loom-stage:not(:defined, [data-renderer])) { padding-bottom: 104px; } }
+#removable-example ul { min-height: 34px; }
+@media (pointer: coarse) { #removable-example ul { min-height: 46px; } }
 #page-example .page-nav { margin-bottom: 20px; }
 .page-nav button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--well); color: var(--dim); font: 500 0.9375rem/1 var(--sans); cursor: pointer; }
 .page-nav button:hover, .page-nav button[aria-current] { border-color: var(--holo); color: var(--ink); }

@@ -48,12 +48,18 @@ function coveredBy(kind, x, y, items, count) {
  *   `by` px away from where it is now. Over the body that is not uncovered yet (`shown`: how much
  *   of it is), a press on one of those controls (`rest`: their rects now) goes to that control,
  *   any other to the body. `pending`: the picture is from before the change.
+ *   With `moves` ([from, by], down the column) only the wait for the new picture is mapped: what
+ *   the old one shows from `from` down is now `by` px lower (null: it is gone).
  */
 export function mapOpening(x, y, uniforms, opening) {
   if (!opening) return undefined;
   for (const [rx, ry, rw, rh] of opening.rects) if (inside(x, y, rx, ry, rw, rh)) return { x, y };
   const s = opening.slide;
   if (!s || x < s.column[0] || x > s.column[0] + s.column[1] || y < s.line) return undefined;
+  if (s.moves) {
+    const by = s.pending ? s.moves.findLast(([from]) => y >= from)?.[1] : undefined;
+    return by == null ? undefined : { x, y: y + by };
+  }
   const past = y >= s.line + s.by;
   if (past && !s.pending) return undefined;
   const to = s.open ? y + s.by - s.shown : y - s.by;

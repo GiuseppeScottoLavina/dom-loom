@@ -21,6 +21,7 @@ struct Uniforms {
   alpha: vec4f,   // 1: a transparent canvas; the output is premultiplied
   field: vec4f,   // displacement field: cols, rows, active; how many items move the picture
   source: vec4f,  // css w, h of the live picture, and its top (see sampleSrc)
+  glide: vec4f,   // the panel's height now (0: at rest), its bottom edge, the height of the live picture, of the old one
 }
 struct Item { h: vec4f, r: vec4f, p: vec4f, q: vec4f }
 
@@ -136,17 +137,30 @@ fn sampleGhost(p: vec2f) -> vec3f {
   shownAlpha = max(shownAlpha, c.a);
   return overBg(c);
 }
+// While the panel follows its content (u.glide.x: how tall it is now) neither picture is that
+// tall. The bottom edge of each is drawn where the panel ends now; above it a picture that is
+// too tall is covered, and one that is too short goes on with its last row of empty panel.
+fn glided(p: vec2f, height: f32) -> vec2f {
+  let edge = u.glide.y;
+  if (edge <= 0.0 || height <= 0.0) { return p; }
+  if (p.y >= u.glide.x - edge) { return vec2f(p.x, p.y - u.glide.x + height); }
+  return vec2f(p.x, min(p.y, height - edge - 0.5));
+}
+// The old page at p of the panel (sampleGhost: at p of its own picture).
+fn oldPage(p: vec2f) -> vec3f { return sampleGhost(glided(p, u.glide.w)); }
 `;
 
 const CORE = /* wgsl */ `
 // The live picture at p, displaced, with a chromatic split along the deformation.
 fn livePicture(p: vec2f) -> vec3f {
-  if (!present(SPATIAL, SPATIAL_HI)) { return sampleSrc(p); }
+  // The bottom edge of a panel that changes height moves with it alone.
+  if (!present(SPATIAL, SPATIAL_HI) || (u.glide.y > 0.0 && p.y >= u.glide.x - u.glide.y)) { return sampleSrc(glided(p, u.glide.z)); }
   let both = offsetsAt(p);
   let raw = p + both.xy;
   // Content moved in from beyond the edges is empty space (twin of mapThrough).
   if (raw.x < -0.5 || raw.y < -0.5 || raw.x > u.view.z + 0.5 || raw.y > u.view.w + 0.5) { return u.voidc.rgb; }
-  let sp = clamp(raw, vec2f(0.0), u.view.zw);
+  var sp = clamp(raw, vec2f(0.0), u.view.zw);
+  if (u.glide.y > 0.0) { sp.y = min(sp.y, u.glide.z - u.glide.y - 0.5); }
   let warp = both.zw;
   let mag = length(warp);
   if (mag < 0.05) { return sampleSrc(sp); }
@@ -181,7 +195,7 @@ fn crumbleFrom(p: vec2f, t: f32, drift: vec2f, live: bool) -> vec4f {
   if (tt >= 1.0) { return vec4f(0.0); }
   let q = p - drift * tt * tt * (0.4 + h2);
   var c: vec3f;
-  if (live) { c = sampleSrc(clamp(q, vec2f(0.0), u.view.zw)); } else { c = sampleGhost(q); }
+  if (live) { c = sampleSrc(clamp(q, vec2f(0.0), u.view.zw)); } else { c = oldPage(q); }
   return vec4f(mix(c, u.holo.rgb, tt * 0.55), 1.0 - tt * tt);
 }
 
@@ -211,9 +225,11 @@ fn ghostPicture(p: vec2f) -> vec4f {
     let dist = it.r.y + it.r.w - p.y;
     var t = it.h.z;
     if (it.h.y > 0.0 && dist < it.h.y) { t = max(t, 1.0 - dist / it.h.y); }
-    var c = vec4f(sampleGhost(p), 1.0);
+    // p.xy: how far from here it was (what stands lower while something opens above it).
+    let at = p + it.p.xy;
+    var c = vec4f(oldPage(at), 1.0);
     if (t > 0.0) {
-      c = crumble(p, t, select(vec2f(0.0, -26.0), vec2f(36.0, -18.0), it.h.w > 0.5));
+      c = crumble(at, t, select(vec2f(0.0, -26.0), vec2f(36.0, -18.0), it.h.w > 0.5));
     }
     if (it.h.w > 0.5) { return c; }
     return vec4f(mix(u.bg.rgb, c.rgb, c.w), 1.0);
@@ -230,10 +246,25 @@ fn inMorphNow(p: vec2f) -> bool {
   return false;
 }
 
+// An element between its two pictures, at uv of its box: ghost (k = 0) to live (k = 1). Its alpha
+// goes from one to the other with it: with the larger of the two, on a transparent canvas, the
+// text of the picture that is going showed on in black.
+fn morphed(it: Item, uv: vec2f, k: f32) -> vec3f {
+  let under = shownAlpha;
+  shownAlpha = 0.0;
+  let live = sampleSrc(it.q.xy + uv * it.q.zw);
+  let liveA = shownAlpha;
+  shownAlpha = 0.0;
+  let ghost = sampleGhost(it.p.xy + uv * it.p.zw);
+  shownAlpha = max(under, mix(shownAlpha, liveA, k));
+  return mix(ghost, live, k);
+}
+
 // The holographic streak that a flying element leaves behind it (w: its weight).
 fn morphTrail(p: vec2f) -> vec4f {
   if (!present(1u << 4u, 0u)) { return vec4f(0.0); }
   var acc = vec3f(0.0);
+  var seen = 0.0;
   var weight = 0.0;
   for (var j = flyFrom; j < flyTo; j++) {
     let it = items[u32(reach[2u * j + 1u].x)];
@@ -267,13 +298,16 @@ fn morphTrail(p: vec2f) -> vec4f {
       let q = p + v * f;
       if (!insideR(q, it.r)) { continue; }
       let uv = (q - it.r.xy) / it.r.zw;
-      let c = mix(sampleGhost(it.p.xy + uv * it.p.zw), sampleSrc(it.q.xy + uv * it.q.zw), it.h.y);
+      shownAlpha = 0.0;
+      let c = morphed(it, uv, it.h.y);
       let w = (1.0 - f * 0.85) * strength;
       acc += c * w;
+      seen += shownAlpha * w;
       weight += w;
     }
   }
   if (weight <= 0.0) { return vec4f(0.0); }
+  shownAlpha = seen / weight;
   return vec4f(acc / weight, clamp(weight / 4.5, 0.0, 0.75));
 }
 
@@ -329,8 +363,6 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
       if (u32(it.h.x + 0.5) != 4u) { continue; }
       if (!insideR(p, it.r)) { continue; }
       let uv = (p - it.r.xy) / it.r.zw;
-      let live = sampleSrc(it.q.xy + uv * it.q.zw);
-      let ghost = sampleGhost(it.p.xy + uv * it.p.zw);
       // Reassemble in interlaced rows, left to right, each row a little early or late.
       let row = u32(floor(p.y / 2.0));
       let noise = hash01(row * 7919u + i * 13u) * 0.5 + uv.x * 0.5;
@@ -339,7 +371,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
       let rim = exp(-pow((m - noise) / 0.025, 2.0)) * step(0.001, it.h.y) * step(it.h.y, 0.999);
       *light += u.holo.rgb * rim * 0.8;
       oldShare = 1.0 - k;
-      return mix(ghost, live, k);
+      return morphed(it, uv, k);
     }
   }
   // The cut runs over the scope: the whole stage, or one region of it (twin of mapThrough).
@@ -372,7 +404,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
       let c = crumble(gp, 1.0 - ahead, vec2f(80.0 * dir, -30.0));
       return mix(u.bg.rgb, c.rgb, c.w) * (1.0 - push * 0.35);
     }
-    return sampleGhost(gp) * (1.0 - push * 0.35);
+    return oldPage(gp) * (1.0 - push * 0.35);
   }
   var live = u.bg.rgb;
   if (!inMorphDest(p, false)) { live = livePicture(p); }

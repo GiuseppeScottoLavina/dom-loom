@@ -26,6 +26,7 @@ async function check(name, fn) {
 
 async function open(browser, url, options = {}) {
   const page = await browser.newPage({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1, ...options });
+  if (options.noAdapter) await page.addInitScript(() => { GPU.prototype.requestAdapter = async () => null; });
   if (options.noGpu) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
   if (options.vendor) await page.addInitScript((vendor) => Object.defineProperty(Navigator.prototype, 'vendor', { get: () => vendor }), options.vendor);
   if (options.vendor?.startsWith('Apple')) await page.addInitScript(() => {
@@ -63,7 +64,7 @@ async function open(browser, url, options = {}) {
     });
   });
   await page.goto(`${url}test/fixtures/page.html`);
-  await page.waitForFunction((gpu) => !gpu || document.querySelector('#inner').dataset.renderer === 'webgpu', !options.noGpu, { timeout: 20000 });
+  await page.waitForFunction((gpu) => !gpu || document.querySelector('#inner').dataset.renderer === 'webgpu', !options.noGpu && !options.noAdapter, { timeout: 20000 });
   await page.waitForTimeout(1500); // the inner stage's boot sweep, and the page stage's idle warm-up
   return page;
 }
@@ -728,6 +729,17 @@ async function run(path, browser, url) {
       await plain.close();
     });
   }
+
+  await check(`${path}: with WebGPU and no adapter (Android's Advanced Protection), the views change, one after another`, async () => {
+    const plain = await open(browser, url, { noAdapter: true });
+    const seen = await plain.evaluate(async () => {
+      const seen = [];
+      for (let i = 0; i < 3; i++) await document.querySelector('#view').transition(() => { seen.push(i); });
+      return seen;
+    });
+    assert.deepEqual(seen, [0, 1, 2]);
+    await plain.close();
+  });
 }
 
 const { server, url } = await startServer();

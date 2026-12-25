@@ -49,7 +49,7 @@ fn meltNoise(lx: f32) -> f32 {
 
 fn meltCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<function, vec3f>) -> vec3f {
   // Waiting for the new picture: the old page, untouched.
-  if (front <= 0.0) { return sampleGhost(p); }
+  if (front <= 0.0) { return oldPage(p); }
   let progress = clamp(front / (1.0 + u.wipe.z), 0.0, 1.0);
   let lx = p.x - sc.x;
   let ly = p.y - sc.y;
@@ -65,7 +65,7 @@ fn meltCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
   }
   // The old page below the front, pulled downward from it: its own colours, stretched.
   let source = sc.y + d * (1.0 - 0.5 * progress);
-  let stretched = sampleGhost(vec2f(p.x, source));
+  let stretched = oldPage(vec2f(p.x, source));
   // Bright pixels run: each leaves a thin trail down its own column (no horizontal filter),
   // fading with distance, never brighter than the pixel it comes from. The longer the
   // column's own drip, the longer the trail; it grows as the melt goes on.
@@ -74,7 +74,7 @@ fn meltCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
   for (var k = 1u; k <= 10u; k++) {
     let f = f32(k) / 10.0;
     let fall = (1.0 - f) * (1.0 - f);
-    trail = max(trail, sampleGhost(vec2f(p.x, source - run * f)) * fall);
+    trail = max(trail, oldPage(vec2f(p.x, source - run * f)) * fall);
   }
   // The trail runs colder the further it is from its glyph.
   let cold = trail * (vec3f(0.55) + u.holo.rgb * 0.6);

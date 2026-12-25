@@ -26,12 +26,14 @@ npm run test:types       # the public TypeScript types
 npm run test:browser     # Chrome with WebGPU, native and polyfill paths
 npm run test:app         # an app's page: languages, plain buttons, rows, toasts, bare stages, bleed, rounded panels
 npm run test:startup     # no click lost while stages start (hardware and software GPU)
+npm run test:lost        # a GPU that is missing, late, or lost half way
 npm run test:dialog      # overlays in dialogs: first opening, overlay="zoom"
 npm run test:select      # select and combobox lists over the page; menus that shut with motion
 npm run test:page        # a page stage around an app's views
 npm run test:opening     # presses on controls entering in a combobox or details opening
 npm run test:effects     # the effect suites, each in its own process
 npm run test:guide       # every example of the guide
+npm run test:browsers    # panels that change height and every control of the guide, in Chrome, Safari and Firefox
 npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 ```
 

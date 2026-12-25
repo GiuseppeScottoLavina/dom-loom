@@ -68,8 +68,8 @@
   pointer-events: none;
 }
 
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) .loom-source > * {
-  position: relative;
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) .loom-source > :where(:not([toasts]), [toasts=viewport]) {
+  position: relative; /* toasts stand in the corner (toast.css), wherever their list is */
   z-index: 1;
 }
 
@@ -98,7 +98,8 @@
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(legend) {
   padding: 0;
-  margin-bottom: 8px;
+  /* Clear of the brackets around the control under it. */
+  margin-bottom: 12px;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(legend, .loom-caption) {
   color: var(--loom-dim);
@@ -124,6 +125,16 @@
   outline: none;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(input, textarea)::placeholder { color: color-mix(in srgb, var(--loom-dim) 88%, transparent); }
+
+/* A closed list looks the same everywhere: Safari's own is short and takes no padding. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(select:not([multiple], [size])) {
+  appearance: none;
+  padding-right: 40px;
+  background:
+    linear-gradient(45deg, transparent 41%, var(--loom-holo) 41% 59%, transparent 59%) right 20px center / 7px 7px no-repeat,
+    linear-gradient(-45deg, transparent 41%, var(--loom-holo) 41% 59%, transparent 59%) right 14px center / 7px 7px no-repeat,
+    color-mix(in srgb, var(--loom-holo) 4%, transparent);
+}
 
 /* Choices: radios are segments, the selected one is cut out in signal red. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(label:has(> input[type=radio])) {
@@ -173,7 +184,8 @@
   top: 2px;
   width: 5px;
   height: 10px;
-  border: solid var(--loom-ink);
+  border-style: solid;
+  border-color: var(--loom-ink);
   border-width: 0 2px 2px 0;
   rotate: 45deg;
 }
@@ -264,6 +276,8 @@
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(progress)::-webkit-progress-bar { background: transparent; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(progress)::-webkit-progress-value { background: var(--loom-holo); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(progress)::-moz-progress-bar { background: var(--loom-holo); }
+/* Chrome lays the bar in the middle half of a box of its own. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(meter)::-webkit-meter-inner-element { grid-template-rows: 0 [line1] 1fr [line2] 0; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(meter)::-webkit-meter-bar { height: 100%; border: 0; border-radius: 0; background: transparent; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(meter)::-webkit-meter-optimum-value { background: var(--loom-holo); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(meter)::-webkit-meter-suboptimum-value { background: var(--loom-warn); }
@@ -308,7 +322,7 @@
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(details[open] > summary)::before { margin-top: -5px; transform: rotate(45deg); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(details > :not(summary)) {
   margin: 0;
-  padding: 0 4px 18px 25px;
+  padding: 8px 4px 18px 25px;
 }
 
 /* Tabs: the ARIA pattern. The selected tab is marked in light. */
@@ -338,8 +352,8 @@
   width: 100%;
   border-collapse: collapse;
   font: 500 14px/1.3 var(--loom-font);
-  font-variant-numeric: tabular-nums;
 }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(table) { font-variant-numeric: tabular-nums; } /* on its own: see badge.css */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(caption) {
   padding-bottom: 12px;
   color: var(--loom-dim);
@@ -396,7 +410,12 @@
   text-transform: uppercase;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] li:not(:last-child))::after { content: '/'; margin-left: 10px; color: var(--loom-line); }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 8px; color: var(--loom-dim); text-decoration: none; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 8px; }
+/* The polyfill's picture gives a link the browser's look with the weight of a tag: these two weigh as much, and come after it. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i]) a,
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav:not([aria-label="breadcrumb" i], [current=line]) > :is(ol, ul):not([current=line]) > li) > a { color: var(--loom-dim); text-decoration: none; }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i]) a:where([aria-current]:not([aria-current=false])),
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav:not([aria-label="breadcrumb" i], [current=line]) > :is(ol, ul):not([current=line]) > li) > a:where([aria-current]:not([aria-current=false])) { color: var(--loom-ink); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] [aria-current]:not([aria-current=false])) { color: var(--loom-ink); }
 
 /* Other nav lists: a row of pages. The current one is marked in light. A page's own
@@ -531,7 +550,7 @@
 }
 /* The selected segment as the GPU draws it (choice.js: a pill 3px inside the label, slanted by
    0.2 around its middle), so the picture a stage starts with has the same shape it ends with. */
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]))::after {
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]):not([rating] *))::after {
   content: '';
   position: absolute;
   inset: -1px 2px;
@@ -546,7 +565,7 @@
 /* Its text is the colour for text on the signal. On the GPU path it stays ink, from
    the first picture made for it (loading): the pill cuts it out, and would cover a dark one. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu], [data-renderer=loading]) :where(label:has(> input[type=radio]:checked):not([rating] *)) { color: var(--loom-on-signal); }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu], [data-renderer=loading]) :where(input[type=radio]:checked) { background: var(--loom-on-signal); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu], [data-renderer=loading]) :where(input[type=radio]:checked) { border-color: var(--loom-on-signal); background: var(--loom-on-signal); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox]:not([role=switch]):checked) {
   border-color: var(--loom-holo);
   background: color-mix(in srgb, var(--loom-holo) 45%, transparent);
@@ -569,7 +588,13 @@
   left: 25px;
   background: var(--loom-panel);
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(button[hold]:not(.loom-plain)) {
+/* A button to hold looks as on the GPU, and fills with the signal while it is held. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(button[hold]:not(.loom-plain, .loom-primary, [type=submit])) {
+  background:
+    linear-gradient(90deg, var(--loom-signal) calc(var(--loom-charge, 0) * 100%), transparent 0) no-repeat,
+    linear-gradient(135deg, var(--loom-dim) 0 5px, transparent 5px) no-repeat;
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(button[hold]:is(.loom-primary, [type=submit]):not(.loom-plain)) {
   background:
     linear-gradient(90deg, var(--loom-signal) calc(var(--loom-charge, 0) * 100%), transparent 0) no-repeat,
     linear-gradient(135deg, var(--loom-signal) 0 7px, transparent 7px) no-repeat,
@@ -604,7 +629,7 @@
   :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]), input[type=checkbox], button:not(.loom-plain)) {
     transition: background-color 160ms, border-color 160ms;
   }
-  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]))::after {
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(label:has(> input[type=radio]):not([rating] *))::after {
     transition: opacity 160ms;
   }
   :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(input[type=checkbox][role=switch])::before {

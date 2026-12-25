@@ -97,8 +97,8 @@ description: Live examples of DomLoom's game bars, ARIA tabs with a blade cut, s
       <h2 id="details">Details</h2>
       <p>
         Opening a <code>&lt;details&gt;</code> slides what is below down and uncovers the body behind a scan line; closing
-        shuts it upward and its last rows crumble. Clicks during the slide reach what is shown. Details that share a
-        <code>name</code> (an exclusive accordion) switch with a cut.
+        shuts it upward and its last rows crumble. Clicks during the slide reach what is shown. In details that share a
+        <code>name</code> (an exclusive accordion) one body shuts while the other opens. The panel's height follows.
       </p>
       <section class="example" id="details-example">
         <script type="text/html">
@@ -200,13 +200,13 @@ description: Live examples of DomLoom's game bars, ARIA tabs with a blade cut, s
         <code>nav</code> (or its list). The links keep your look, and the current one gets a line on its bottom edge that
         slides to the next page. In a bar, wrap the nav in <code>&lt;loom-stage bare fill&gt;</code>: no panel, the bar's
         colour behind it, and the bar's height. The reticle follows the pointer and the keyboard there, inside the bar;
-        <code>bleed</code> on the stage gives it room around the first and last link, and
+        <code>bleed="inline"</code> on the stage gives it room beside the first and last link (the bar's padding), and
         <code>reticle="focus"</code> on the nav keeps it to keyboard focus.
       </p>
       <section class="example" id="topbar-example">
         <script type="text/html">
           <div style="display: flex; height: 56px; padding: 0 12px; background: #1b2147">
-            <loom-stage bare fill loading="lazy">
+            <loom-stage bare fill bleed="inline" loading="lazy">
               <nav aria-label="Sections" current="line" style="display: flex">
                 <a href="#lobby" aria-current="page" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Lobby</a>
                 <a href="#armory" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Armory</a>

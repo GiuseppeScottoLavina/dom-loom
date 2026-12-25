@@ -142,8 +142,9 @@ export class Gauges {
         segments: attr === null ? null : Math.max(0, parseInt(attr, 10) || 0),
         ring: el.hasAttribute('ring'),
         indeterminate: s.f === null,
-        hit: now - s.hitAt < hit ? { amount: s.hit, t: now - s.hitAt, from: s.hitSpan?.[0] ?? 0, to: s.hitSpan?.[1] ?? 0, wave: s === wave } : null,
-        complete: now - s.completeAt < complete ? now - s.completeAt : null,
+        // An event may come after the time its frame carries: never before the start.
+        hit: now - s.hitAt < hit ? { amount: s.hit, t: Math.max(0, now - s.hitAt), from: s.hitSpan?.[0] ?? 0, to: s.hitSpan?.[1] ?? 0, wave: s === wave } : null,
+        complete: now - s.completeAt < complete ? Math.max(0, now - s.completeAt) : null,
       });
     }
   }

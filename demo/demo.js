@@ -236,6 +236,7 @@ reqForm.addEventListener('submit', (event) => event.preventDefault());
 
 const tags = document.querySelector('#tags');
 const tagInput = document.querySelector('#tag-input');
+const tagHint = tagInput.placeholder;
 tagInput.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter') return;
   event.preventDefault();
@@ -246,7 +247,10 @@ tagInput.addEventListener('keydown', (event) => {
   li.textContent = text;
   // The letters you typed leave the field and become the chip. The flight starts from
   // the picture already on the GPU, before the field empties and the list grows.
+  // The words of the empty field come back once the letters have left it.
   transfer(tagInput, li, { duration: 950 });
+  tagInput.placeholder = '';
+  setTimeout(() => (tagInput.placeholder = tagHint), 450);
   tags.append(li);
   tagInput.value = '';
 });
@@ -308,7 +312,7 @@ decryptButton.addEventListener('click', () => {
   setTimeout(() => {
     intercept.innerHTML = `<h3>Intercept 0412</h3>
       <p>"Courier moved to the freight lift. Two guards, no drones."</p>
-      <p>Rail yard · 04:12 · confidence 92 %</p>`;
+      <p>Rail yard · 04:12 · 92 % sure</p>`;
     intercept.setAttribute('aria-busy', 'false');
     ring.value = 100;
     decryptOut.value = 'Done';

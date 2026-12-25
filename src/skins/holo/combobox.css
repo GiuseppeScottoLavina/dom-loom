@@ -17,6 +17,8 @@
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(.loom-listbox [role=option][aria-selected=true]) { color: var(--loom-ink); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(.loom-listbox [role=option][aria-selected=true]) { background: color-mix(in srgb, var(--loom-holo) 14%, transparent); }
+/* The option the keys or the pointer are on, which the GPU marks with light. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])):not([data-renderer=webgpu]) :where(.loom-listbox [data-loom-active]) { background: color-mix(in srgb, var(--loom-holo) 22%, transparent); box-shadow: inset 3px 0 var(--loom-holo); color: var(--loom-ink); }
 /* A list that opens over the page keeps its own frame: the overlay around it is bare, and the
    popover casts its shadow, which follows the list's pixels as it opens and shuts. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page]))[overlay] .loom-source:has(> .loom-listbox) { padding: 0; background: none; clip-path: none; }

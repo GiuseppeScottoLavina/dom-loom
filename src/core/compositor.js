@@ -311,7 +311,9 @@ export function createCompositor(runtime, stage) {
         }
         ghost.lit = Boolean(asShown);
         ghost.cssW = asShown ? u[U.viewport + 2] : frame.cssWidth;
-        ghost.cssH = asShown ? u[U.viewport + 3] : frame.cssHeight;
+        ghost.cssH = asShown ? u[U.viewport + 3] : heightOf(frame);
+        // How tall the panel is in it: less than the canvas while that follows its content.
+        ghost.panelH = asShown && u[U.glide] > 0 ? u[U.glide] : ghost.cssH;
         if (asShown) {
           const pass = frame.encoder.beginRenderPass({
             colorAttachments: [{ view: ghost.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: u[U.bg], g: u[U.bg + 1], b: u[U.bg + 2], a: 1 } }],
@@ -340,10 +342,12 @@ export function createCompositor(runtime, stage) {
       }
 
       // The polyfill's picture has its own size, as wide as the canvas (the browser's own
-      // HTML-in-Canvas draws into the canvas's grid: its picture always spans the canvas).
+      // HTML-in-Canvas draws into the canvas's grid: its picture always spans the canvas, and is
+      // stretched to it while the stage keeps the canvas taller than its content, see _tall).
       function heightOf(frame) {
+        if (!ownSize) return stage._tall || frame.cssHeight;
         const texture = frame.sourceTexture;
-        return ownSize && texture?.width > 0 ? texture.height * frame.cssWidth / texture.width : frame.cssHeight;
+        return texture?.width > 0 ? texture.height * frame.cssWidth / texture.width : frame.cssHeight;
       }
       // A canvas that changes size gets a new version of the old picture (the polyfill): a
       // wait for the page after a change of height ends with a picture of that height.
@@ -381,6 +385,8 @@ export function createCompositor(runtime, stage) {
         get sourceVersion() {
           return sourceVersion;
         },
+        /** Whether the live picture is newer than a version, and of this height. */
+        shows: (version, height) => sourceVersion > version && fits(height),
         /** Whether a frame with the picture of the page has been drawn. */
         get drawn() {
           return presented !== null;
@@ -482,6 +488,10 @@ export function createCompositor(runtime, stage) {
           uniforms[U.source] = frame.cssWidth;
           uniforms[U.source + 1] = heightOf(frame);
           uniforms[U.source + 2] = stage._pictureTop(frame.cssHeight, uniforms[U.source + 1]);
+          if (uniforms[U.glide] > 0) {
+            uniforms[U.glide + 2] = heightOf(frame);
+            uniforms[U.glide + 3] = ghost?.panelH ?? 0;
+          }
           // The mask is two 32-bit words: a float holds 24 bits exactly, so it goes 16 bits at a time.
           uniforms[U.present] = scene.mask & 0xffff;
           uniforms[U.present + 1] = scene.mask >>> 16;

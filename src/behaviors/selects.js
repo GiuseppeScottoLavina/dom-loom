@@ -334,6 +334,11 @@ export class Selects {
     if (reveal) revealOption(s.list, option);
     const painter = this.painter(s);
     const m = painter.marker;
+    // Without the GPU nothing draws the marker: the style sheet lights the option.
+    if (!painter.stage.gpu) {
+      s.list.querySelector('[data-loom-active]')?.removeAttribute('data-loom-active');
+      option.setAttribute('data-loom-active', '');
+    }
     const to = painter.stage.rectOf(option);
     if (m.alpha.x < 0.05 || m.el?.parentElement !== s.list) m.rect.snap(to);
     m.rect.set(to);

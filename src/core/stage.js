@@ -56,6 +56,7 @@ const KEEP_MS = 30000;
 // A press on the old view while its picture is made holds the change of view this long at most;
 // one elsewhere in the page, this long from its start.
 const PRESS_MS = 1200;
+const PAGE_START_MS = 1000; // a page stage's change of view waits this long for the GPU
 // Safari sends the click of a tap 100 to 160 ms after the finger has left (measured on iPadOS
 // 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
 const CLICK_MS = 300;
@@ -85,6 +86,18 @@ function flight(a, b, index, ms) {
     r[1] += (dx / dist) * lift;
   }
   return r;
+}
+
+/** How far what the old picture shows has gone in the new layout, down a column of <details> (see mapOpening). */
+function movesOf(parts) {
+  const moves = [];
+  let by = 0;
+  for (const { was, height, open } of parts) {
+    if (!open) moves.push([was, null]);
+    by += open ? height : -height;
+    moves.push([open ? was : was + height, by]);
+  }
+  return moves;
 }
 
 async function painted(compositor, version, signal, height) {
@@ -216,6 +229,12 @@ export class LoomStage extends ElementBase {
   #visual = null;
   #queuedUpdates = 0;
   #reflow = null;
+  #glide = null; // the stage's height on its way to its content's (see #holdHeight)
+  #uncovered = null; // { el, shown }: what the panel makes room for, and how much of it shows (see #makeRoom)
+  #redraws = 0;
+  #starting = null; // what a page stage's transition waits for before its first picture
+  #slides = []; // what the frame draws away from its place: [x, y, width, height, by], y and height in the layout, `by` px lower
+  #settling = false; // that is over, and the canvas has not been drawn at its own height yet
   #armed = null;
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
   #arrivals = []; // elements assembling block by block
@@ -466,8 +485,11 @@ export class LoomStage extends ElementBase {
     this.listen('click', this.#forwardSplit, { capture: true });
     this.listen('click', (e) => this.#guardHold(e), { capture: true });
     const connection = this.#listeners.signal;
-    this.listen('reset', () => setTimeout(() => {
-      if (!connection.aborted) this.#sync();
+    this.listen('reset', (e) => setTimeout(() => {
+      if (connection.aborted) return;
+      // A form cleared by its button: the polyfill only sees form.reset().
+      this._redraw(e.target.elements ?? []);
+      this.#sync();
     }), { capture: true });
 
     this.#instances = new Map();
@@ -521,7 +543,8 @@ export class LoomStage extends ElementBase {
     this.#startEnhancement = null;
     this.#release();
     this.#ready = Promise.resolve('dom');
-    this.wake();
+    // The HTML look has values of its own to be told (a range's fill, a ring's arc).
+    this.#sync();
   }
 
   /** Moved with moveBefore (a page stage taking its view into its canvas): it keeps running. */
@@ -591,6 +614,14 @@ export class LoomStage extends ElementBase {
    * layout rect, carried along while it (or an ancestor) flies in a transition.
    */
   rectOf(el) {
+    const rect = this._placeOf(el);
+    // What the panel is still making room for shows only as much as there is of it.
+    if (this.#uncovered?.el === el) rect[3] = Math.min(rect[3], this.#uncovered.shown);
+    return rect;
+  }
+
+  /** @internal rectOf, whole also while the panel makes room for the element: where what flies to it lands. */
+  _placeOf(el) {
     const rect = this.#layoutRect(el);
     for (const f of this.#flights) {
       if (f.el !== el && !f.el.contains(el)) continue;
@@ -598,6 +629,9 @@ export class LoomStage extends ElementBase {
       const sy = f.now[3] / f.to[3];
       return [f.now[0] + (rect[0] - f.to[0]) * sx, f.now[1] + (rect[1] - f.to[1]) * sy, rect[2] * sx, rect[3] * sy];
     }
+    // The light of a control goes with it while it slides.
+    const slide = this.#slides.find(([x, y, w, h]) => rect[1] >= y - 0.5 && rect[1] < y + h && rect[0] >= x - 0.5 && rect[0] < x + w);
+    if (slide) rect[1] += slide[4];
     return rect;
   }
 
@@ -785,11 +819,21 @@ export class LoomStage extends ElementBase {
       transition.ghosted = captured && !signal.aborted;
       const version = compositor.sourceVersion;
       if (!transition.ghosted) this.#finishVisual(signal);
+      else this.#holdHeight(signal);
+      const tall = this.#source?.offsetHeight;
       await update?.();
       if (signal.aborted) return;
+      this.#aimHeight(signal, transition.cut ? transition.ms : FLIGHT_MS);
       if (scopes) {
         const r = union([...scopeBefore, ...this.#rectsOf(scopes)]);
         transition.scope = r ? [r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4] : null;
+        // What is under the region goes with its bottom edge, when nothing stands beside it.
+        const bottom = (rects) => Math.max(...rects.map((rect) => rect[1] + rect[3]));
+        const now = this.#rectsOf(scopes);
+        if (r && this.#glide?.owner === signal && scopeBefore.length && now.length && scopes.every((el) => this.#columnOf(el)[1] >= this.#source.clientWidth - 1)) {
+          const [from, to] = [bottom(scopeBefore), bottom(now)];
+          if (Math.abs(to - from) > 0.5 && Math.abs(to - from - (this.#source.offsetHeight - tall)) < 1) transition.slide = { from, to };
+        }
       }
       // Map presses to where the moving elements are shown, even while the new
       // picture is in flight.
@@ -826,12 +870,14 @@ export class LoomStage extends ElementBase {
       this.play(sound ?? (!transition.cut ? 'shuffle' : scopes ? 'swipe' : 'whoosh'));
       if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
       transition.pending = false;
+      this.#letHeightGo(signal);
       if (this.page) this.#capFrames();
       this.#sync();
       this.wake();
       await done;
     } finally {
       this.#finishVisual(signal);
+      if (this.#glide?.owner === signal && this.#glide.held) this.#endHeight();
     }
   }
 
@@ -880,6 +926,7 @@ export class LoomStage extends ElementBase {
   reveal(el) {
     if (!el?.isConnected || !this.#canPresent()) return;
     this.#arrivals.push({ el, start: NaN });
+    this.#makeRoom(el);
     this.play('appear');
     this.wake();
   }
@@ -944,11 +991,12 @@ export class LoomStage extends ElementBase {
       await this.#withoutVisual(toggle);
       return;
     }
-    // An exclusive accordion closes another one at the same time: cut the group.
+    // An exclusive accordion closes another one at the same time: both move, or, side by side, are cut.
     const group = details.name && open
       ? [...this.#source.querySelectorAll('details[open]')].find((d) => d !== details && d.name === details.name)
       : null;
-    if (group) {
+    const together = group && this.#stacked(details, group);
+    if (group && !together) {
       this.play('open');
       await this.transition(toggle, { scope: [details, group], sound: 'swipe' });
       return;
@@ -971,9 +1019,23 @@ export class LoomStage extends ElementBase {
       reflow.column = this.#columnOf(details);
       reflow.ghosted = true;
       const version = compositor.sourceVersion;
-      const before = details.getBoundingClientRect().height;
+      const lineOf = (el) => el.querySelector(':scope > summary').getBoundingClientRect().bottom - this.#source.getBoundingClientRect().top;
+      const parts = [details, ...(together ? [group] : [])].map((el) => ({ el, was: lineOf(el), height: el.getBoundingClientRect().height }));
+      this.#holdHeight(signal);
       reflow.open = toggle();
-      reflow.height = Math.abs(details.getBoundingClientRect().height - before);
+      for (const part of parts) {
+        const height = part.el.getBoundingClientRect().height;
+        Object.assign(part, { open: part.el === group ? false : reflow.open, line: lineOf(part.el), height: Math.abs(height - part.height) });
+      }
+      parts.sort((a, b) => a.was - b.was);
+      reflow.parts = parts;
+      const { reveal, shut } = this.skin.durations;
+      this.#aimHeight(signal, reflow.open ? reveal : shut, reflow.open ? easeOutCubic : easeInOutCubic);
+      reflow.height = parts.find((part) => part.el === details).height;
+      if (together) {
+        reflow.line = parts[0].was;
+        reflow.moves = movesOf(parts);
+      }
       // Where the controls after it are now, as far down as the picture still shows them over the
       // body that opens: a press there is for them (see mapOpening).
       if (reflow.open) {
@@ -986,10 +1048,199 @@ export class LoomStage extends ElementBase {
       this.play(reflow.open ? 'open' : 'close');
       if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
       reflow.pending = false;
+      this.#letHeightGo(signal);
       this.wake();
     } finally {
       if (reflow.pending) this.#finishVisual(signal);
+      if (this.#glide?.owner === signal && this.#glide.held) this.#endHeight();
     }
+  }
+
+  /** Whether two <details> stand one under the other: what is between and below them can slide. */
+  #stacked(a, b) {
+    if (a.contains(b) || b.contains(a) || ![a, b].every((el) => el.querySelector(':scope > summary'))) return false;
+    const [x, w] = this.#columnOf(a);
+    const [x2, w2] = this.#columnOf(b);
+    const [r, s] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    return Math.abs(x - x2) < 1 && Math.abs(w - w2) < 1 && (r.bottom <= s.top + 1 || s.bottom <= r.top + 1);
+  }
+
+  /**
+   * The stage's height follows its content's. A change with motion lays the new content out at
+   * once: without this the panel had its new size before anything moved, with the edge of the old
+   * one across it or cut away, and the page under the stage jumped.
+   *
+   * Before the change the stage is held at the height it has (#holdHeight). Then the height to
+   * reach is measured (#aimHeight), and once the new picture is there (#letHeightGo) the stage goes
+   * to it with the motion (#stepHeight). The canvas is as tall as the taller of the two meanwhile,
+   * and the stage clips it: a canvas that changed size at each frame would be made again each time.
+   */
+  #holdHeight(owner, tall = null) {
+    const canvas = this.#canvas;
+    // A stage as tall as its parent wants keeps that; a page's toasts stand on the bottom.
+    if (!canvas || this.#frozen || this.hasAttribute('fill') || this.#onBottom()) return;
+    if (this.#glide) {
+      this.#glide.room = null;
+      // Still on its way from the change before: from where it is.
+      Object.assign(this.#glide, { owner, held: true, start: NaN });
+      clearTimeout(this.#glide.timer);
+      return;
+    }
+    const { height, overflow } = this.style;
+    const now = parseFloat(getComputedStyle(this).height);
+    const panel = this.page ? now : tall ?? this.#source.offsetHeight;
+    this.#glide = { owner, held: true, start: NaN, ms: 0, ease: null, inline: { height, overflow }, cover: parseFloat(canvas.style.height), now, from: now, to: now, panel, panelFrom: panel, panelTo: panel, edge: this.#edge(), timer: 0 };
+    this.style.height = `${now}px`;
+    if (!this.page) this.style.overflow = 'visible clip';
+  }
+
+  /**
+   * An element has just come into the content, and takes its own rows: what is under it goes down
+   * and uncovers it, and the panel goes with it. Called before the canvas is fitted to the content.
+   */
+  #makeRoom(el) {
+    const source = this.#source;
+    if (this.page || this.#reflow || this.#changes.length || !this.#canPresent() || !this.visible(el)) return;
+    const glide = this.#glide;
+    if (glide) {
+      // Already on its way: to the new height, from where it is.
+      if (glide.room && source.offsetHeight === glide.room.height) return;
+      const { held, room, ms } = glide;
+      const owner = held && !room ? glide.owner : {};
+      if (owner !== glide.owner) this.#holdHeight(owner);
+      this.#aimHeight(owner, held && ms ? ms : this.skin.durations.reveal, easeOutCubic);
+      if (!held || room) this.#letHeightGo(owner);
+      return;
+    }
+    const was = parseFloat(this.#canvas.style.height);
+    const by = source.offsetHeight - was;
+    const [, top, , height] = this.#layoutRect(el, source.getBoundingClientRect());
+    if (by < 2 || by > height + 48 || this.#columnOf(el)[1] < source.clientWidth - 1) return;
+    const owner = {};
+    this.#holdHeight(owner, was);
+    if (this.#glide?.owner !== owner) return;
+    this.#aimHeight(owner, this.skin.durations.reveal, easeOutCubic);
+    // Something is moving across the panel: what is under the element is not led down as well.
+    if (this.#transition) this.#letHeightGo(owner);
+    else if (this.#glide) this.#glide.room = { el, top, by, was, height: source.offsetHeight, version: this.#compositor.sourceVersion, until: performance.now() + 600 };
+    // Until the first frame tells: what is under the element is still shown where it was.
+    if (this.#glide?.room) this.#slides.push([0, top + by, source.offsetWidth, BELOW, -by]);
+  }
+
+  /** The content has changed its height again on the way to the one before: on to the new one, from where it is. */
+  #followContent() {
+    const glide = this.#glide;
+    if (!glide || glide.held || this.page || this.#reflow || this.#changes.length || this.#transition) return;
+    if (Math.abs(this.#source.offsetHeight - glide.panelTo) < 0.5) return;
+    const owner = {};
+    this.#holdHeight(owner);
+    this.#aimHeight(owner, this.skin.durations.reveal, easeOutCubic);
+    this.#letHeightGo(owner);
+  }
+
+  /** How much of the bottom of the panel is only its frame: the cut or rounded corners, in its padding, clear of what stands in it. */
+  #edge() {
+    if (this.page || this.hasAttribute('bare')) return 0;
+    const style = getComputedStyle(this.#source);
+    const px = (name) => parseFloat(style.getPropertyValue(name)) || 0;
+    const corners = Math.ceil(Math.max(px('--loom-cut'), px('--loom-radius'), 1)) + 1;
+    return Math.max(0, Math.min(corners, Math.floor(px('padding-bottom')) - 2, this.#source.querySelector('[toasts] > *') ? 17 : Infinity));
+  }
+
+  #aimHeight(owner, ms, ease = null) {
+    const glide = this.#glide;
+    if (glide?.owner !== owner) return;
+    if (this.page) {
+      // Its new height was measured as the new view was placed (#pageTo).
+      if (Math.abs(glide.to - glide.now) < 0.5) this.#endHeight();
+      else Object.assign(glide, { from: glide.now, ms, ease: ease ?? (glide.to > glide.now ? easeOutCubic : easeInOutCubic) });
+      return;
+    }
+    const { cover } = glide;
+    glide.cover = 0;
+    this.#fitCanvas();
+    this.style.height = glide.inline.height;
+    const to = parseFloat(getComputedStyle(this).height);
+    this.style.height = `${glide.now}px`;
+    glide.cover = cover;
+    this.#fitCanvas();
+    const panelTo = this.#source.offsetHeight;
+    if (Math.abs(to - glide.now) < 0.5 && Math.abs(panelTo - glide.panel) < 0.5) {
+      this.#endHeight();
+      return;
+    }
+    // Room for what comes first; less of it only once what leaves has gone.
+    ease ??= panelTo > glide.panel ? easeOutCubic : easeInOutCubic;
+    Object.assign(glide, { from: glide.now, to, panelFrom: glide.panel, panelTo, ms, ease, opens: panelTo > glide.panel });
+    // What is to come is in the page already, and takes a press where it will be: a mask hides it
+    // and leaves it that; a clip would give the press to what is under the stage.
+    this.style.overflow = glide.opens ? glide.inline.overflow : 'visible clip';
+    this.#maskCanvas();
+  }
+
+  #letHeightGo(owner) {
+    const glide = this.#glide;
+    if (glide?.owner !== owner) return;
+    glide.held = false;
+    // A stage that stops drawing half way (scrolled off, hidden) gets its height all the same.
+    glide.timer = setTimeout(() => this.#endHeight(), glide.ms + 1000);
+  }
+
+  /** @internal The height of the content while the canvas is taller than it; 0 when it fills the canvas. */
+  get _tall() {
+    return (this.#glide || this.#settling) && !this.page ? this.#source.offsetHeight : 0;
+  }
+
+  /** A frame of it: true until it ends. The page is laid out after what the frame reads. */
+  #stepHeight(now) {
+    const glide = this.#glide;
+    if (!glide) return false;
+    let k = 0;
+    // The new picture is in this frame: what it has under the element that came goes down from where it was.
+    if (glide.room && glide.held && (this.#compositor?.shows(glide.room.version, glide.room.height) || performance.now() > glide.room.until)) this.#letHeightGo(glide.owner);
+    if (!glide.held) {
+      if (Number.isNaN(glide.start)) glide.start = now;
+      k = glide.ms > 0 ? clamp01((now - glide.start) / glide.ms) : 1;
+      const e = glide.ease(k);
+      glide.now = glide.from + (glide.to - glide.from) * e;
+      glide.panel = glide.panelFrom + (glide.panelTo - glide.panelFrom) * e;
+    }
+    if (!this.page) this.#uniforms.set([glide.panel, glide.edge], U.glide);
+    if (k >= 1) this.#endHeight();
+    else if (!glide.held) this.#showHeight();
+    return !glide.held && k < 1;
+  }
+
+  #showHeight() {
+    const { now } = this.#glide;
+    if (this.page && this.#pageRestore) {
+      // The canvas of a page stage lies over the page to the bottom of the screen: it ends with the stage.
+      const under = parseFloat(this.#canvas.style.top) + parseFloat(this.#canvas.style.height) - this.getBoundingClientRect().top - now;
+      this.#canvas.style.clipPath = under > 0 ? `inset(0 0 ${under}px)` : '';
+    }
+    this.style.height = `${now}px`;
+    this.#maskCanvas();
+  }
+
+  #maskCanvas() {
+    const { opens, panel } = this.#glide;
+    this.#canvas.style.mask = opens && !this.page ? `linear-gradient(#000 0 0) top / 100% ${panel}px no-repeat` : '';
+  }
+
+  #endHeight() {
+    const glide = this.#glide;
+    if (!glide) return;
+    clearTimeout(glide.timer);
+    this.#glide = null;
+    if (this.page) {
+      if (this.#canvas) this.#canvas.style.clipPath = '';
+      if (this.#pageRestore) this.style.height = `${glide.to}px`;
+      return;
+    }
+    Object.assign(this.style, glide.inline);
+    if (this.#canvas) this.#canvas.style.mask = '';
+    this.#settling = true;
+    this.#fitCanvas();
   }
 
   // ---------------------------------------------------------------- internals
@@ -1095,6 +1346,16 @@ export class LoomStage extends ElementBase {
       }
       for (const behavior of this.#behaviors) behavior.mutated?.(records);
       this.#queueSync(records);
+      // An alert that comes up, an item with motion of its own that is added: the panel makes room for it.
+      for (const { type, target, addedNodes } of records) {
+        const came = type === 'attributes' ? [target].filter((el) => el.matches('[role=alert]')) : [...addedNodes].filter((node) => node.nodeType === 1 && node.matches('[role=alert], [removable]'));
+        for (const el of came) {
+          // With its remove button, which makes it larger: a tag with the button may start a new row.
+          for (const behavior of this.#contentSync) if (behavior.constructor.textSelector && el.matches(behavior.constructor.textSelector)) behavior.syncControl(el);
+          this.#makeRoom(el);
+        }
+      }
+      this.#followContent();
       // Before the frame: the renderer learns a canvas size in the frame it changes.
       this.#fitCanvas();
     });
@@ -1120,7 +1381,7 @@ export class LoomStage extends ElementBase {
       const min = `${this.clientHeight}px`;
       if (this.#source.style.minHeight !== min) this.#source.style.minHeight = min;
     }
-    const height = this.#source.offsetHeight;
+    const height = Math.max(this.#source.offsetHeight, this.#glide?.cover ?? 0);
     const h = `${height}px`;
     if (canvas.style.height === h) return;
     // The frame being drawn still has the old size. Until one of the new size is drawn,
@@ -1162,7 +1423,9 @@ export class LoomStage extends ElementBase {
     source.style.width = 'max-content';
     const width = source.offsetWidth;
     source.style.width = was;
-    return Math.min(width, document.documentElement.clientWidth);
+    // Clear of the sides of the screen, as anchor() places it; a drawer stands against one.
+    const sides = /^(left|right)$/.test(this.getAttribute('overlay')) ? 0 : 16;
+    return Math.min(width, document.documentElement.clientWidth - sides);
   }
 
   /**
@@ -1174,6 +1437,16 @@ export class LoomStage extends ElementBase {
   get _held() {
     const outer = this.parentElement?.closest('loom-stage[page]');
     return Boolean(outer?.dataset.mode && !outer.dataset.mode.startsWith('native'));
+  }
+
+  /**
+   * @internal Has the polyfill draw some controls again, after a change of state that it does
+   * not see: it does see a write in their style.
+   */
+  _redraw(controls) {
+    if (String(this.dataset.mode ?? '').startsWith('native')) return;
+    const token = String(++this.#redraws);
+    for (const el of controls) if (this.#source.contains(el)) el.style.setProperty('--loom-drawn', token);
   }
 
   /** @internal Whether a transition is under way: what it brings in is not settled yet. */
@@ -1349,10 +1622,14 @@ export class LoomStage extends ElementBase {
     this.#visual = controller;
     const doc = this.ownerDocument;
     doc.addEventListener('visibilitychange', () => {
-      if (doc.hidden) this.#finishVisual(signal);
+      if (!doc.hidden) return;
+      this.#finishVisual(signal);
+      this.#endHeight();
     }, { signal });
     this.#motion?.addEventListener('change', () => {
-      if (this.reduced) this.#finishVisual(signal);
+      if (!this.reduced) return;
+      this.#finishVisual(signal);
+      this.#endHeight();
     }, { signal });
     const Observer = doc.defaultView.IntersectionObserver;
     if (Observer) {
@@ -1579,6 +1856,22 @@ export class LoomStage extends ElementBase {
     }
 
     const t = this.#transition;
+    this.#slides = [];
+    /** What stands below `y` on the screen, `height` px of it, comes from `by` px lower in the picture. */
+    const slide = (x, y, width, height, by) => {
+      if (by) this.#slides.push([x, y + by, width, height, -by]);
+      return [[x, y, width, height], [0, by]];
+    };
+    const room = this.#glide?.room;
+    if (this.#stepHeight(now)) active = true;
+    this.#uncovered = null;
+    if (room && !t && !this.#reflow) {
+      const glide = this.#glide;
+      const shown = !glide ? room.by : glide.panel - room.was;
+      this.#uncovered = { el: room.el, shown };
+      const moved = slide(0, room.top + shown, sourceRect.width, BELOW, room.by - shown);
+      if (glide && !glide.held) scene.push(SHIFT, ...moved);
+    }
     if (t?.ghosted) {
       // 2: a transition without a cut, where what does not fly stays put and keeps its lights.
       u[U.wipeActive] = t.cut ? 1 : 2;
@@ -1590,6 +1883,16 @@ export class LoomStage extends ElementBase {
       u[U.wipeDir] = t.direction;
       u[U.wipeStyle] = t.style;
       if (t.scope) u.set(t.scope, U.scope);
+      if (t.scope && t.slide) {
+        // What is under the region stands on its bottom edge, which moves with the panel's.
+        const { from, to } = t.slide;
+        const glide = this.#glide;
+        const bottom = !glide ? to : glide.held ? from : to + glide.panel - glide.panelTo;
+        const line = bottom + 2;
+        u[U.scope + 3] = line - t.scope[1];
+        if (t.pending) scene.push(GHOST, [0, line, sourceRect.width, BELOW], ZERO4, ZERO4, 0, 0, 1);
+        else if (to !== bottom) scene.push(SHIFT, ...slide(0, line, sourceRect.width, BELOW, to - bottom));
+      }
       if (t.pending) {
         u[U.wipeFront] = 0;
         // Waiting for the new picture: everything stands where it was.
@@ -1675,6 +1978,7 @@ export class LoomStage extends ElementBase {
     for (const a of this.#arrivals) {
       // Added by a transition: it assembles once the new picture is there.
       if (this.#transition?.pending && Number.isNaN(a.start)) continue;
+      if (this.#glide?.room?.el === a.el && this.#glide.held) continue;
       active = true;
       if (this.#arrivalHolds.has(a.el)) {
         a.start = NaN;
@@ -1695,21 +1999,35 @@ export class LoomStage extends ElementBase {
       if (r.pending) {
         // Until the new picture is on the GPU, below the summary shows the old one.
         if (r.ghosted) scene.push(GHOST, [cx, r.line, cw, BELOW]);
+        // The lights stand with it.
+        for (const [i, { was, line, open, height }] of (r.parts ?? []).entries()) {
+          const after = was + (open ? 0 : height);
+          const next = r.parts[i + 1];
+          slide(cx, after, cw, next ? next.was - after : BELOW, line + (open ? height : 0) - after);
+        }
       } else {
         if (Number.isNaN(r.start)) r.start = now;
         const k = clamp01((now - r.start) / (r.open ? skin.durations.reveal : skin.durations.shut));
-        const H = r.height;
-        // h: how much of the body is shown now.
-        const h = r.open ? H * easeOutCubic(k) : H * (1 - easeInOutCubic(k));
-        r.shown = h;
-        if (r.open) {
-          scene.push(SHIFT, [cx, r.line + h, cw, BELOW], [0, H - h]);
-        } else {
-          // The body shuts upward; the skin may have its lowest rows crumble away.
-          scene.push(GHOST, [cx, r.line, cw, h], ZERO4, ZERO4, Math.min(skin.disclosure.crumble, H * 0.5));
-          scene.push(SHIFT, [cx, r.line + h, cw, BELOW], [0, -h]);
-        }
-        this.draw('reveal', scene, { el: r.details, column: [cx, cw], line: r.line, shown: h, k, opening: r.open });
+        const e = r.open ? easeOutCubic(k) : easeInOutCubic(k);
+        // Down the column, one body or two (an exclusive group): each opens or shuts under its
+        // summary, and what follows it slides with its edge. moved: how much lower than in the old
+        // picture a part stands now.
+        let moved = 0;
+        r.parts.forEach((part, i) => {
+          const H = part.height;
+          // h: how much of the body is shown now.
+          const h = part.open ? H * e : H * (1 - e);
+          const line = part.was + moved;
+          const next = r.parts[i + 1];
+          if (part.el === r.details) r.shown = h;
+          if (!part.open) {
+            // The body shuts upward; the skin may have its lowest rows crumble away.
+            scene.push(GHOST, [cx, line, cw, h], [0, part.was - line, 0, 0], ZERO4, Math.min(skin.disclosure.crumble, H * 0.5));
+          } else if (part.line !== line) scene.push(SHIFT, ...slide(cx, line, cw, h, part.line - line));
+          moved += part.open ? h : h - H;
+          scene.push(SHIFT, ...slide(cx, line + h, cw, next ? next.was + moved - line - h : BELOW, part.line + (part.open ? H : 0) - line - h));
+          this.draw('reveal', scene, { el: part.el, column: [cx, cw], line, shown: h, k, opening: part.open });
+        });
         if (k >= 1) this.#reflow = null;
       }
     }
@@ -1724,7 +2042,9 @@ export class LoomStage extends ElementBase {
   /** What is opening in the frame being made, for the presses on it (see mapOpening); null at rest. */
   #opening() {
     const r = this.#reflow?.ghosted && !this.#transition ? this.#reflow : null;
-    const slide = r && { open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
+    const t = this.#transition;
+    const slide = t?.slide && t.pending ? { pending: true, line: t.slide.from + 2, column: [0, this.#source.clientWidth], moves: [[t.slide.from + 2, t.slide.to - t.slide.from]] }
+      : r && { moves: r.moves, open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
     // A list that folds is still what the visitor sees: a press on it must not reach what is under it.
     const rects = this.#transition ? [] : this.#changes.filter((c) => c.kind !== 'fold' && c.rect).map((c) => c.rect);
     const whole = this.#behaviors.some((behavior) => behavior.arriving);
@@ -1797,9 +2117,13 @@ export class LoomStage extends ElementBase {
   /** @internal A frame drawn at the canvas's size: its picture fills it again. */
   _sized(cssWidth, cssHeight) {
     const canvas = this.#canvas;
-    if (!canvas?.style.objectFit) return;
+    if (!canvas?.style.objectFit) {
+      this.#settling = false;
+      return;
+    }
     if (Math.abs(cssHeight - parseFloat(canvas.style.height)) < 1 && Math.abs(cssWidth - canvas.clientWidth) < 1) {
       canvas.style.objectFit = '';
+      this.#settling = false;
     }
   }
 
@@ -1816,6 +2140,7 @@ export class LoomStage extends ElementBase {
     if (this.#compositor === compositor) {
       this.#compositor = null;
       this.#finishVisual();
+      this.#endHeight();
     }
   }
 
@@ -1864,10 +2189,18 @@ export class LoomStage extends ElementBase {
     this.#paging = true;
     const updated = (this.#updated = Promise.withResolvers());
     const follow = new AbortController();
-    const run = () => {
+    let ran = false;
+    let failed = false;
+    const run = async () => {
+      ran = true;
       follow.abort();
       updated.resolve();
-      return update?.();
+      try {
+        await update?.();
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
     };
     let active = false;
     try {
@@ -1888,7 +2221,12 @@ export class LoomStage extends ElementBase {
         else this.#placeNewView();
       }, options);
     } catch (error) {
+      // The page's own error, in its update: the page gets it, as from any other stage.
+      if (failed) throw error;
+      if (!active && this.#pageRestore) this.#deactivatePage();
       this.dispatchEvent(new CustomEvent('loom-fallback', { bubbles: true, detail: { error } }));
+      // No picture (a browser with WebGPU and no adapter to give): the view changes all the same.
+      if (!ran) await run();
     } finally {
       // The view goes back to the page: not under a press, which would lose its click.
       if (active) await this.#released();
@@ -2057,10 +2395,28 @@ export class LoomStage extends ElementBase {
 
   /** Moves the visible part of a page stage's view into a canvas over it, and starts its compositor. */
   async #activatePage(generation, following) {
-    const runtime = await loadRuntime();
-    await document.fonts?.ready;
-    const device = await sharedDevice();
-    await warmCompositor(device, navigator.gpu.getPreferredCanvasFormat());
+    // What the picture needs may be slow to come, or never come (a font, an adapter that does not
+    // answer): the visitor has asked for another view, and gets it without a transition. Until it
+    // is there the next ones do not wait at all.
+    if (this.#starting?.late) return false;
+    const starting = (this.#starting = { late: false });
+    const start = (async () => {
+      const runtime = await loadRuntime();
+      await document.fonts?.ready;
+      const device = await sharedDevice();
+      await warmCompositor(device, navigator.gpu.getPreferredCanvasFormat());
+      return { runtime, device };
+    })().finally(() => {
+      if (this.#starting === starting) this.#starting = null;
+    });
+    let timer = 0;
+    const started = await Promise.race([start, new Promise((resolve) => (timer = setTimeout(resolve, PAGE_START_MS, null)))]).finally(() => clearTimeout(timer));
+    if (!started) {
+      starting.late = true;
+      start.catch(() => {});
+      return false;
+    }
+    const { runtime, device } = started;
     const native = String(runtime.mode).startsWith('native');
     // The line of light that still passes over a stage would stand still in the picture of the view.
     if (!native) for (const stage of this.#source.querySelectorAll('loom-stage')) stage.#endScan();
@@ -2303,6 +2659,12 @@ export class LoomStage extends ElementBase {
       }
       this.#host = host;
       this.#boot = null;
+      if (native) {
+        // The device is lost half way: the view is in the canvas, and comes back to the page.
+        canvas.addEventListener('effecterror', (event) => {
+          if (this.#canvas === canvas) this.#fallback(this.#generation, event.detail?.error);
+        });
+      }
       await host.addPlugin(createCompositor(runtime, this), {});
       if (!native && generation === this.#generation && this.#host === host) {
         this.#kept = { host, canvas, compositor: this.#compositor, density, device };
@@ -2329,6 +2691,7 @@ export class LoomStage extends ElementBase {
    */
   #placeNewView() {
     const source = this.#source;
+    const height = this.#newHeight();
     const windowTop = parseFloat(this.#canvas.style.top);
     source.style.paddingTop = source.style.paddingBottom = '0px';
     source.scrollTop = 0;
@@ -2336,24 +2699,48 @@ export class LoomStage extends ElementBase {
     const docHeight = document.documentElement.scrollHeight - this.offsetHeight + source.scrollHeight;
     const wanted = stageDocTop < innerHeight ? 0 : stageDocTop - windowTop;
     const target = Math.min(Math.max(0, wanted), Math.max(0, docHeight - innerHeight));
+    this.#pageTo(height, target > document.documentElement.scrollHeight - innerHeight);
     window.scrollTo(0, target);
     // Below the top of the visible part: the window shows the page (transparent) above it.
     source.style.paddingTop = `${Math.max(0, stageDocTop - target - windowTop)}px`;
   }
 
+  /** The height a page stage's content asks for, whatever the window it is shown in. */
+  #newHeight() {
+    const { style } = this.#source;
+    const { height, paddingTop, paddingBottom } = style;
+    Object.assign(style, { paddingTop: '0px', paddingBottom: '0px', height: 'auto' });
+    const natural = this.#source.offsetHeight;
+    Object.assign(style, { height, paddingTop, paddingBottom });
+    return natural;
+  }
+
+  /** The page under a page stage's transition goes to the view's new height with it, or at once. */
+  #pageTo(height, now = false) {
+    const was = this.style.height;
+    this.style.height = `${height}px`;
+    // The stage's own CSS may ask for more (a min-height).
+    const to = parseFloat(getComputedStyle(this).height);
+    if (this.#glide && !now) {
+      this.#glide.to = to;
+      this.style.height = was;
+    } else if (this.#glide) Object.assign(this.#glide, { now: to, to });
+  }
+
   /**
-   * After a change within a page stage's view: the page takes the view's new height at once
+   * After a change within a page stage's view: the page goes to the view's new height with the motion
    * and stays where it is scrolled (or at its new end, when it got too short for that), and
    * the canvas shows what the page will show there.
    */
   #placeSameView() {
     const source = this.#source;
-    const { height } = source.style;
-    Object.assign(source.style, { paddingTop: '0px', paddingBottom: '0px', height: 'auto' });
-    this.style.height = `${source.offsetHeight}px`;
-    source.style.height = height;
+    const height = this.#newHeight();
+    const was = this.style.height;
+    this.style.height = `${height}px`;
     const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
     if (scrollY > end) window.scrollTo(scrollX, end);
+    this.style.height = was;
+    this.#pageTo(height);
     this.#showScrolled();
   }
 
@@ -2378,6 +2765,7 @@ export class LoomStage extends ElementBase {
     this.#host = null;
     this.#compositor = null;
     this.#finishVisual();
+    this.#endHeight();
     this.#arrivals = [];
     this.#canvas = null;
     source.removeAttribute('drawable');
@@ -2473,6 +2861,8 @@ export class LoomStage extends ElementBase {
       // (over the polyfill, the HTML of livefirst is): a click on the canvas goes to the
       // element under it.
       canvas.addEventListener('click', this.#forwardClick, true);
+      // From the start: a device lost while the stage starts leaves it as HTML too.
+      canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
       // The canvas gets its width in pixels too: a percentage of a stage sized by its content
       // (a flex item, an inline block) would resolve from the canvas's own aspect ratio.
       source.style.width = canvas.style.width = `${this.#contentWidth()}px`;
@@ -2524,7 +2914,6 @@ export class LoomStage extends ElementBase {
       resize.observe(source);
       run.addEventListener('abort', () => resize.disconnect());
 
-      canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
       // (An overlay that nobody has seen as HTML has no look to keep: it goes straight to its own.)
       if (!String(runtime.mode).startsWith('native') && (!this.overlay || this._shownPlain)) {
         // Over the polyfill the HTML stays on screen (livefirst) until the first picture, and its
@@ -2589,10 +2978,14 @@ export class LoomStage extends ElementBase {
 
   #fallback(generation, error) {
     if (generation !== this.#generation) return;
+    // What was still starting stops.
+    ++this.#generation;
     this.#plain = null;
     this.#release();
     this.dataset.renderer = 'dom';
     delete this.dataset.mode;
+    // Its values for the HTML look; and what was under way (a hold, a dialog that closes) goes on.
+    this.#sync();
     if (error) {
       this.dispatchEvent(new CustomEvent('loom-fallback', { bubbles: true, detail: { error } }));
     }
@@ -2610,6 +3003,7 @@ export class LoomStage extends ElementBase {
     this.#host = null;
     this.#compositor = null;
     this.#finishVisual();
+    this.#endHeight();
     this.#arrivals = [];
     this.#boot = null;
     const canvas = this.#canvas;

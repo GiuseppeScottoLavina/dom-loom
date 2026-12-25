@@ -3,6 +3,8 @@ import { pad, targetFor } from './util.js';
 
 /** How far inside the stage's edges the reticle keeps its lines (their width and most of their glow). */
 const EDGE = 4;
+/** How far around its control the reticle stands. */
+const AROUND = 5;
 
 /**
  * What the pointer locks onto: nothing inside reticle="focus" (on the stage, or on any
@@ -70,7 +72,7 @@ export class Reticle {
     if (next === this.current) return;
     this.current = next;
     if (next) {
-      const r = pad(this.stage.rectOf(next), 5);
+      const r = pad(this.stage.rectOf(next), AROUND);
       if (this.alpha.x < 0.05 || this.stage.reduced) this.rect.snap(this.stage.reduced ? r : pad(r, 14));
       this.rect.set(r);
       this.alpha.set(1);
@@ -83,7 +85,7 @@ export class Reticle {
     this.stage.wake();
   }
   step(now, dt) {
-    if (this.current?.isConnected) this.rect.set(pad(this.stage.rectOf(this.current), 5));
+    if (this.current?.isConnected) this.rect.set(pad(this.stage.rectOf(this.current), AROUND));
     const moving = this.rect.step(dt);
     const fading = this.alpha.step(dt);
     this.flash *= Math.exp(-dt * 7);
@@ -100,9 +102,12 @@ export class Reticle {
     // reticle pulled in rather than cut by the canvas.
     const [x, y, w, h] = this.rect.rect;
     const source = this.stage.source;
-    const x0 = Math.max(x, EDGE);
+    // As much on the other side, when it is only its margin that is cut: it stays centred on the control.
+    const over = Math.max(EDGE - x, x + w + EDGE - source.offsetWidth, 0);
+    const inset = over <= AROUND + EDGE ? over : 0;
+    const x0 = Math.max(x + inset, EDGE);
     const y0 = Math.max(y, EDGE);
-    const x1 = Math.min(x + w, source.offsetWidth - EDGE);
+    const x1 = Math.min(x + w - inset, source.offsetWidth - EDGE);
     const y1 = Math.min(y + h, source.offsetHeight - EDGE);
     const rect = [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
     this.stage.draw('reticle', scene, { el: this.current, rect, alpha: this.alpha.x, flash: this.flash });

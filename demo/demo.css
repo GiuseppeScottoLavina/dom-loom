@@ -249,6 +249,7 @@ body {
   color: var(--dim);
   font: 400 13px/1.7 'JetBrains Mono Variable', monospace;
 }
+.code code { font: inherit; }
 .code b { color: var(--holo); font-weight: 500; }
 
 /* ------------------------------------------------------------------ footer */
@@ -423,7 +424,7 @@ loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
 .intercept { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--line); }
 .intercept h3 { width: fit-content; }
 .intercept p:nth-of-type(1) { color: var(--ink); font-size: 17px; }
-.intercept p:nth-of-type(2) { font: 500 12px/1 'JetBrains Mono Variable', monospace; letter-spacing: 0.1em; width: fit-content; }
+.intercept p:nth-of-type(2) { font: 500 12px/1.5 'JetBrains Mono Variable', monospace; letter-spacing: 0.1em; width: fit-content; }
 
 /* The log closes the panel; it is as tall as three toasts, which come up over it
    and leave the controls free. */
@@ -469,9 +470,10 @@ loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
 #ops-strip p { font-size: 14px; }
 #ops-strip .outcome { color: var(--holo); font: 500 12px/1.3 'JetBrains Mono Variable', monospace; letter-spacing: 0.06em; }
 #ops-strip .replay { justify-self: start; margin-top: 8px; }
-#crew { white-space: nowrap; }
+#crew { flex: none; white-space: nowrap; }
 .replay-out { color: var(--dim); font: 500 12px/1 'JetBrains Mono Variable', monospace; }
-.split { min-height: 180px; border: 1px solid var(--line); }
+/* However far the splitter goes, whole callsigns on one side and whole words on the other. */
+.split { grid-template-columns: minmax(112px, var(--loom-split, 50%)) auto minmax(clamp(120px, 36%, 200px), 1fr); min-height: 180px; border: 1px solid var(--line); }
 .split > :not(hr) { padding: 16px; }
 /* The crew: a roster, one row per callsign, the role under it (it holds in a narrow pane). */
 .crew { display: grid; gap: 12px; align-content: start; min-width: 0; container-type: inline-size; }
@@ -496,7 +498,7 @@ loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
   .crew li::before { display: none; }
   .crew-name, .crew-role { grid-column: 1; }
 }
-.notes { display: grid; gap: 12px; align-content: start; }
+.notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
 .notes p:not(.loom-caption) { font-size: 14px; }
 .notes b { color: var(--ink); font-weight: 600; }
 
@@ -553,6 +555,10 @@ loom-stage[data-renderer=webgpu] .recon-inset { display: block; }
   .rings { flex-direction: column; gap: 16px; }
   .req-row { grid-template-columns: 1fr; }
   .phase { grid-template-columns: 1fr; }
+  /* The inset over the brief, and room for the longest brief: a mark does not move the page. */
+  .brief-row { flex-direction: column; align-items: stretch; }
+  .recon-inset { flex: none; height: 120px; }
+  .brief { min-height: 6.2em; }
   .bar { padding: 8px 16px; gap: 8px; }
   .status { display: none; }
   .sound { min-width: 0; margin-left: auto; padding-inline: 12px; letter-spacing: 0.06em; }

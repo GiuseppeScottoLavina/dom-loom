@@ -151,14 +151,21 @@ export class Overlays {
    * the frame of the last time, whole, or the content is still HTML. Not for one that stays HTML.
    */
   unseen(on) {
+    if (!on) this.opening = false;
     const list = this.host.hasAttribute('data-loom-float');
     this.stage.style.opacity = on && (this.stage.gpu || !list) ? '0' : '';
   }
   opened() {
-    if (this.shown) return;
+    if (this.shown) {
+      // Hidden and shown again in one task, it never closed: `beforetoggle` had hidden it.
+      // (One that is still on its way shows by itself, once it has its picture.)
+      if (!this.opening) this.unseen(false);
+      return;
+    }
     const { unready } = this;
     const turn = (this.turn = {});
     this.unseen(true);
+    this.opening = true;
     this.anchor();
     this.shown = true;
     this.after = null;

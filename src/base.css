@@ -120,7 +120,7 @@ loom-stage .loom-listbox[hidden] { display: none; }
 /* A select's list with no room in its stage opens over the page: a popover in the top layer,
  * next to the stage's canvas, with an overlay stage of its own (dom-loom/select). */
 [data-loom-float] { max-width: calc(100vw - 16px); }
-[data-loom-float] .loom-listbox { position: static; width: auto; }
+[data-loom-float] .loom-listbox { position: static; justify-self: stretch; width: auto; }
 
 /* Split panes: pane, <hr> splitter, pane. DomLoom sets --loom-split. */
 loom-stage :where([split]) {

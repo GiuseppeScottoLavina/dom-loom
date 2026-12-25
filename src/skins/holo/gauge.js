@@ -19,9 +19,12 @@ extendSkin('holo', {
     const inner = [r[0] + 2, r[1] + 2, r[2] - 4, r[3] - 4];
     const segments = s.segments ?? (s.kind === 'meter' ? Math.max(4, Math.round(inner[2] / 14)) : 0);
     const color = [colors.holo, colors.warn, colors.signal][s.tone];
+    // The arc fills the track that the style sheet draws: from 15 px to 4 px inside the box.
+    const outer = Math.min(r[2], r[3]) / 2 - 4;
+    const band = Math.max(3, Math.min(11, outer));
+    const ringAt = [r[0] + r[2] / 2, r[1] + r[3] / 2, outer - band / 2];
     if (s.ring) {
-      const radius = Math.min(r[2], r[3]) / 2 - 4;
-      scene.push(ARC, [r[0] + r[2] / 2, r[1] + r[3] / 2, radius, Math.max(3, radius * 0.16)],
+      scene.push(ARC, [...ringAt, band],
         [s.fill, Math.max(s.trail, s.fill), (now / 1100) % 1, 1], [...color, s.segments ?? 0], s.indeterminate ? 1 : 0, s.gaining ? 1 : 0);
     } else {
       scene.push(GAUGE, inner, [s.fill, Math.max(s.trail, s.fill), (now / 1300) % 1, 1], [...color, segments],
@@ -32,13 +35,16 @@ extendSkin('holo', {
       const jolt = t / 360;
       if (jolt < 1) {
         scene.push(JITTER, pad(r, 4), [amount * 3.2 * (1 - jolt) ** 2, now * 0.09, now * 0.05]);
-        scene.push(PILL, r, [1, 0, 12, (1 - jolt) ** 2 * 0.4 * amount], colors.signal, ADD);
+        const glow = (1 - jolt) ** 2 * 0.4 * amount;
+        // Light has the shape of the gauge: a glow around the box of a ring was a red square.
+        if (s.ring) scene.push(RING, [...ringAt, 9], [glow], colors.signal);
+        else scene.push(PILL, r, [1, 0, 12, glow], colors.signal, ADD);
       }
       // The hit travels through the whole panel: a shock front that bends every
       // line it crosses, and a short shake of the stage. Of several hits, one carries it.
       const wave = t / durations.hit;
       if (carries && wave < 1) {
-        const cx = inner[0] + inner[2] * (from + to) / 2;
+        const cx = s.ring ? ringAt[0] : inner[0] + inner[2] * (from + to) / 2;
         const cy = inner[1] + inner[3] / 2;
         const front = wave ** 0.75 * Math.hypot(whole[2], whole[3]) * 0.95;
         scene.push(DENT, whole, [cx, cy, 100, 0], [front, (1 - wave) ** 2 * 9 * amount, 22]);
@@ -50,8 +56,13 @@ extendSkin('holo', {
     if (s.complete !== null) {
       const done = s.complete / durations.complete;
       if (done < 1) {
-        scene.push(PILL, r, [1, 0, 16, (1 - done) ** 2 * 0.55], colors.ink, ADD);
-        scene.push(SWEEP, pad(r, 0, 6), [easeOutCubic(done) * 1.1, 1, 1 - done], colors.holo);
+        const flash = (1 - done) ** 2 * 0.55;
+        if (s.ring) {
+          scene.push(RING, [...ringAt, 12], [flash], colors.ink);
+        } else {
+          scene.push(PILL, r, [1, 0, 16, flash], colors.ink, ADD);
+          scene.push(SWEEP, pad(r, 0, 6), [easeOutCubic(done) * 1.1, 1, 1 - done], colors.holo);
+        }
       }
     }
   },

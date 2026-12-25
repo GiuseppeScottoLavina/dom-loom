@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>A GPU that is lost, late or missing</title>
+<link rel="stylesheet" href="/src/loom.css">
+<style>body { margin: 0; padding: 24px; background: #0a0e24; color: #e8f4ff; font-family: sans-serif; } loom-stage { max-width: 480px; }</style>
+<main>
+  <loom-stage page id="view" style="max-width: none"><section id="one" style="height: 320px"><h1>one</h1></section></loom-stage>
+  <loom-stage id="s">
+    <label>Range <input id="range" type="range" min="0" max="100" value="20"></label>
+    <progress ring id="ring" max="100" value="20"></progress>
+    <button id="hold" hold="600ms">Hold</button>
+    <label>Pick <select id="pick"><option>Aa</option><option>Bb</option><option>Cc</option></select></label>
+  </loom-stage>
+</main>
+<dialog id="dialog"><loom-stage overlay><button id="save">Save</button></loom-stage></dialog>
+<div popover id="menu"><loom-stage overlay><button>One</button></loom-stage></div>
+<script type="module">
+  import '/src/index.js';
+  window.fallbacks = [];
+  addEventListener('loom-fallback', (event) => fallbacks.push(event.target.id));
+  window.ready = true;
+</script>

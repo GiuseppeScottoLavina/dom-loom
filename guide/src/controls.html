@@ -143,11 +143,13 @@ description: Every form control in DomLoom with a live example: buttons that den
         Stepping an <code>&lt;input type="number"&gt;</code> rolls its digits over: the old value leaves, the new one
         comes in. The arrow keys and the wheel step it, and so does a button with <code>aria-controls</code> set to its
         id and <code>data-step="1"</code> (or <code>-1</code>): a number of steps of the field's <code>step</code>.
+        Stepping stops at <code>min</code> and <code>max</code>. Typing does not, as in any HTML form: a number past them
+        stays as typed, and the field is marked invalid when you leave it.
       </p>
       <section class="example" id="numbers-example">
         <script type="text/html">
           <loom-stage loading="lazy">
-            <label for="potions">Potions</label>
+            <label for="potions">Potions (0 to 99)</label>
             <div>
               <button type="button" aria-controls="potions" data-step="-1" aria-label="One potion less">−</button>
               <input id="potions" type="number" min="0" max="99" value="3">
@@ -155,7 +157,7 @@ description: Every form control in DomLoom with a live example: buttons that den
             </div>
           </loom-stage>
         </script>
-        <p class="try">Press + a few times quickly, then − .</p>
+        <p class="try">Press + a few times quickly, then −. Type 120 and leave the field: its line turns red.</p>
       </section>
       <p>
         A field with <code>step="any"</code> has no step of its own, so it takes amounts in its own units:

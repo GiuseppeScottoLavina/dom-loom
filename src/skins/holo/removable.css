@@ -8,6 +8,11 @@
   padding: 0;
   list-style: none;
 }
+/* Without its last chip a list has no room of its own either: the browser's margins would come back. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(:is(ul, ol):not(:has(> *))) {
+  margin: 0;
+  padding: 0;
+}
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([removable]:not([removable=row])) {
   display: inline-flex;
   align-items: center;

@@ -75,7 +75,7 @@ class Transfers {
     f.start ??= now;
     // Which way the stream bows: toward the outside of the turn it makes.
     if (!f.bent && this.shown(f.to)) {
-      const a = f.a, b = this.stage.rectOf(f.to);
+      const a = f.a, b = this.stage._placeOf(f.to);
       f.bend *= Math.sign(a[0] + a[2] / 2 - b[0] - b[2] / 2) || 1;
       f.bent = true;
     }
@@ -90,7 +90,7 @@ class Transfers {
   emit() {
     const f = this.flight;
     if (!f) return;
-    const b = this.stage.rectOf(f.to);
+    const b = this.stage._placeOf(f.to);
     if (Math.min(b[2], b[3]) <= 0) return this.finish(false);
     this.pass.update(b, f.progress, f.bend);
   }

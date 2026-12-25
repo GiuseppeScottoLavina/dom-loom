@@ -87,7 +87,7 @@ fn curlOver(p: vec2f, n: vec2f, x: f32, xp: f32, A: f32, r: f32, sc: vec4f) -> f
 
 // The old page sampled over a span of du px along n (a sheet seen edge-on is minified).
 fn curlGhost(q: vec2f, n: vec2f, du: f32) -> vec3f {
-  return (sampleGhost(q) * 2.0 + sampleGhost(q + n * du * 0.34) + sampleGhost(q - n * du * 0.34)) * 0.25;
+  return (oldPage(q) * 2.0 + oldPage(q + n * du * 0.34) + oldPage(q - n * du * 0.34)) * 0.25;
 }
 
 // The back of the sheet: paper washed toward the holo palette, the print showing
@@ -101,7 +101,7 @@ fn curlBack(g: vec3f, p: vec2f) -> vec3f {
 }
 
 fn curlCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<function, vec3f>) -> vec3f {
-  if (front <= 0.0) { return sampleGhost(p); }
+  if (front <= 0.0) { return oldPage(p); }
   let slant = u.wipe.w;
   let k = sqrt(1.0 + slant * slant);
   let n = vec2f(dir, slant) / k;
@@ -121,7 +121,7 @@ fn curlCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
 
   if (x >= A) {
     // The flat old page, with the shadow the turned part casts ahead of its edge.
-    c = sampleGhost(p);
+    c = oldPage(p);
     // (Only within reach of the turned part: beyond it nothing is shaded.)
     if (x < max(A, 2.0 * A - CURL_PI * r) + 100.0 * st) {
       var occF = 0.0;

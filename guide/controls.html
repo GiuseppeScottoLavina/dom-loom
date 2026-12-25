@@ -289,10 +289,12 @@ form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; ev
         Stepping an <code class="short">&lt;input type="number"&gt;</code> rolls its digits over: the old value leaves, the new one
         comes in. The arrow keys and the wheel step it, and so does a button with <code class="short">aria-controls</code> set to its
         id and <code class="short">data-step="1"</code> (or <code class="short">-1</code>): a number of steps of the field’s <code class="short">step</code>.
+        Stepping stops at <code class="short">min</code> and <code class="short">max</code>. Typing does not, as in any HTML form: a number past them
+        stays as typed, and the field is marked invalid when you leave it.
       </p>
       <section class="example" id="numbers-example">
         <div class="live"><loom-stage loading="lazy">
-  <label for="potions">Potions</label>
+  <label for="potions">Potions (0 to 99)</label>
   <div>
     <button type="button" aria-controls="potions" data-step="-1" aria-label="One potion less">−</button>
     <input id="potions" type="number" min="0" max="99" value="3">
@@ -300,14 +302,14 @@ form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; ev
   </div>
 </loom-stage></div>
         <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
-  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"potions"</span><span class="tok-punct">&gt;</span>Potions<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"potions"</span><span class="tok-punct">&gt;</span>Potions (0 to 99)<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"-1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"One <span class="tok-attr">potion</span> less"</span><span class="tok-punct">&gt;</span>−<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">id</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">type</span>=<span class="tok-string">"number"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"99"</span> <span class="tok-attr">value</span>=<span class="tok-string">"3"</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"One <span class="tok-attr">potion</span> more"</span><span class="tok-punct">&gt;</span>+<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
 <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
-        <p class="try">Press + a few times quickly, then − .</p>
+        <p class="try">Press + a few times quickly, then −. Type 120 and leave the field: its line turns red.</p>
       </section>
       <p>
         A field with <code class="short">step="any"</code> has no step of its own, so it takes amounts in its own units:

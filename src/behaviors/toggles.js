@@ -83,6 +83,9 @@ export class Toggles {
     const key = `${el.form?.id ?? ''}|${el.name}`;
     const group = this.groups.get(key);
     if (!group) return;
+    // The polyfill draws again the radio that was clicked, not the one it switched off, which
+    // stayed marked in Safari and Firefox.
+    this.stage._redraw(group.radios);
     const label = el.closest('label') ?? el;
     const from = group.rect.rect;
     const to = this.stage.rectOf(label);

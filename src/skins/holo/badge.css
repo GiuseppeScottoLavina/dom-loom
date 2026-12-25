@@ -11,6 +11,7 @@
   background: var(--loom-signal);
   color: var(--loom-on-signal);
   font: 700 11px/1 var(--loom-mono);
-  font-variant-numeric: tabular-nums;
   vertical-align: 2px;
 }
+/* On its own: Safari and Firefox write a rule with var() in a shorthand and one of its longhands after it back without the shorthand, and the polyfill's picture would lose it. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([badge]) { font-variant-numeric: tabular-nums; }
