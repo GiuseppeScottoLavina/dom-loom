@@ -4,6 +4,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.12. In Safari the first focus of a field, typing in a page with several stages and the first opening of a dialog cost less: on an iPad Pro (M1) the longest frame at the focus of a field went from 17-69 ms to 13-28, and at the first opening of a dialog from 85 to 60.
+
 ### Fixed
 
 - A press rings, throws its crest and plays the `release` sound only when its click lands. A finger that started on a button and lifted elsewhere, on a page or in a dialog that does not scroll, had them all without a click; so did a mouse let go off the button, or one that dragged a `carousel` by a button. A finger that moves before its press shows leaves no dent and plays no `press` sound, unless it clicks after all; one that already shows comes back up in silence as the finger leaves the button. The keyboard and the buttons with `hold` are as before. A skin's `press` hook gets `released` from the click.
