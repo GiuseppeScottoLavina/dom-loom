@@ -50,5 +50,24 @@
       </div>
     </loom-stage>
   </dialog>
+  <!-- test/reach.browser.mjs: its content changes while it is open. -->
+  <dialog id="change" style="width: 420px">
+    <loom-stage overlay>
+      <div class="frame">
+        <button type="button" id="copy" onclick="this.textContent = 'Link copied'">Copy link</button>
+        <button type="button" id="more" onclick="document.querySelector('#extra').hidden = !document.querySelector('#extra').hidden">More</button>
+        <p id="extra" hidden>One more line, and the dialog is taller.</p>
+        <label>Bait <input name="other" list="baits"></label>
+        <datalist id="baits"><option value="Scopex"></option><option value="Squid"></option></datalist>
+        <form method="dialog"><button id="shut" value="shut">Close</button></form>
+      </div>
+    </loom-stage>
+  </dialog>
+  <dialog id="drawer" style="width: 360px">
+    <loom-stage overlay="right">
+      <button type="button" id="copy2" onclick="this.textContent = 'Link copied'">Copy link</button>
+      <form method="dialog"><button id="shut2" value="shut">Close</button></form>
+    </loom-stage>
+  </dialog>
 </body>
 </html>

@@ -97,7 +97,7 @@
     "test:effects": "node test/effects.browser.mjs",
     "test:demo": "node test/demo-loader.browser.mjs && node test/demo.browser.mjs",
     "test:guide": "node test/guide.browser.mjs",
-    "test:browsers": "node test/looks.browser.mjs && node test/height.browser.mjs && node test/tour.browser.mjs",
+    "test:browsers": "node test/looks.browser.mjs && node test/height.browser.mjs && node test/reach.browser.mjs && node test/tour.browser.mjs",
     "test:types": "tsc -p test/types",
     "test:visual": "node test/visual.mjs"
   },

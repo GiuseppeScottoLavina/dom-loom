@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- In Firefox a dialog, a drawer or a popover with a width of its own takes presses also after its content has changed. A button that changed its own text, or a letter typed in a field, could leave it deaf: every press fell on the canvas, until something else in it changed. The stage took the canvas to a width of 0 for a moment to measure what is around it, and Firefox did not give the content its width back.
+
 ## 0.9.6 - 2026-12-25
 
 ### Fixed

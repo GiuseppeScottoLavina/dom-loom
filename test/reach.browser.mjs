@@ -1,0 +1,91 @@
+// Real presses reach what a dialog shows also after its content has changed, in every browser there
+// is. (In Firefox the polyfill's layer stayed 0 px wide, and every press fell on the canvas.)
+//   node test/reach.browser.mjs [chrome polyfill firefox safari]
+import assert from 'node:assert/strict';
+import { available, openBrowser } from './browsers.mjs';
+import { startServer } from './harness.mjs';
+
+const wanted = process.argv.slice(2).filter((name) => name in available);
+const names = wanted.length ? wanted : Object.keys(available).filter((name) => available[name]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const { server, url } = await startServer();
+let passed = 0;
+const failures = [];
+
+async function run(name) {
+  const browser = await openBrowser(name, { width: 1000, height: 800 });
+  const check = async (what, fn) => {
+    try {
+      await fn();
+      passed += 1;
+      console.log(`PASS ${name}: ${what}`);
+    } catch (error) {
+      failures.push(what);
+      console.log(`FAIL ${name}: ${what}\n     ${error.message}`);
+    }
+  };
+  const click = async (selector, wait = 700) => {
+    await browser.click(...await browser.eval((selector) => {
+      const r = document.querySelector(selector).getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    }, selector));
+    await sleep(wait);
+  };
+  const open = async (id) => {
+    await browser.goto(`${url}test/fixtures/dialog.html`);
+    const renderer = await browser.eval(async (id) => {
+      await customElements.whenDefined('loom-stage');
+      const dialog = document.getElementById(id);
+      dialog.showModal();
+      return dialog.querySelector('loom-stage').ready;
+    }, id);
+    assert.equal(renderer, 'webgpu');
+    await sleep(1200);
+  };
+  const text = (selector) => browser.eval((selector) => document.querySelector(selector).textContent, selector);
+  const isOpen = (id) => browser.eval((id) => document.getElementById(id).open, id);
+  try {
+    await check('a button that changes its own text, then the one that closes', async () => {
+      await open('change');
+      await click('#copy');
+      assert.equal(await text('#copy'), 'Link copied');
+      await click('#shut', 1200);
+      assert.equal(await isOpen('change'), false, 'closed');
+    });
+    await check('a line that comes and goes: the button that shows it works each time', async () => {
+      await open('change');
+      for (const hidden of [false, true, false, true]) {
+        await click('#more');
+        assert.equal(await browser.eval(() => document.querySelector('#extra').hidden), hidden);
+      }
+      await click('#shut', 1200);
+      assert.equal(await isOpen('change'), false, 'closed');
+    });
+    await check('a suggestion after typing in a field that has the focus without a click', async () => {
+      await open('change');
+      await browser.eval(() => document.querySelector('[name=other]').focus());
+      await browser.press('s');
+      await sleep(800);
+      await click('#change .loom-listbox:not([hidden]) [role=option]:nth-child(2)');
+      assert.equal(await browser.eval(() => document.querySelector('[name=other]').value), 'Squid');
+    });
+    await check('a drawer with a width of its own keeps it, and closes', async () => {
+      await open('drawer');
+      const width = () => browser.eval(() => ['dialog', 'loom-stage', 'canvas', '.loom-source'].map((s) => document.querySelector(s === 'dialog' ? '#drawer' : `#drawer ${s}`).clientWidth));
+      const before = await width();
+      assert.equal(before[1], before[2], `the canvas is as wide as the stage: ${before}`);
+      await click('#copy2');
+      assert.deepEqual(await width(), before);
+      await click('#shut2', 1200);
+      assert.equal(await isOpen('drawer'), false, 'closed');
+    });
+  } finally {
+    await browser.close();
+  }
+}
+
+for (const name of names) await run(name).catch((error) => (failures.push(name), console.log(`FAIL ${name} ${error.stack}`)));
+await server.close();
+console.log(`${passed} passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);

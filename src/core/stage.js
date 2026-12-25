@@ -1408,11 +1408,13 @@ export class LoomStage extends ElementBase {
   #contentWidth() {
     const canvas = this.#canvas;
     if (!this.overlay || !canvas) return this.clientWidth;
-    // A width of its own (a drawer's, set by the page) is what is left without the canvas.
-    const canvasWidth = canvas.style.width;
-    canvas.style.width = '0px';
+    // A width of its own (a drawer's, set by the page) is what is left without the canvas. A margin
+    // takes the canvas out, not a width of 0: the polyfill's layer is as wide as the canvas, and
+    // Firefox does not lay it out again when only the canvas gets its width back. The layer stayed
+    // 0 px wide, and no press reached the content.
+    canvas.style.marginRight = '-100000px';
     const own = this.clientWidth;
-    canvas.style.width = canvasWidth;
+    canvas.style.marginRight = '';
     if (own > 0) return own;
     const source = this.#source;
     const was = source.style.width;
