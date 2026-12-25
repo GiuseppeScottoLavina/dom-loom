@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- In Safari and Firefox a press on a suggestion or an option just after its list has shrunk picks it. For a frame or two the list is still drawn at its old size, and a press on the option's new place went to the empty part around the list. Seen in automated tests, which press by the browser's coordinates; on a busy computer it lasted longer.
+
 ## 0.9.5 - 2026-12-25
 
 ### Changed

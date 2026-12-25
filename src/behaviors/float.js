@@ -97,6 +97,8 @@ const keptFocus = new WeakSet();
  * lists), and keeps the focus on the field meanwhile. A press on an option that is released
  * in place picks it also when the list moved under the pointer in between (its popover
  * follows a field that a layout change moves): the browser then sends the click to the list.
+ * So does one that the browser hit on an option and the renderer sent to nothing around it: for
+ * a frame or two a list that has just changed size is still drawn at its old one.
  *
  * Returns `holds(list, field)`, for a field that loses the focus: whether a press on its list
  * took it. A press that the browser hit elsewhere than where the list is shown (the list
@@ -118,12 +120,13 @@ export function listenPicks(stage, selector, pick, canvasOption) {
     press = null;
     // A press that is already prevented was sent elsewhere by an effect.
     const here = !e.defaultPrevented || keptFocus.has(e);
-    let option = here && e.isPrimary && e.button === 0 && optionOf(e);
+    const hit = e.isPrimary && e.button === 0 && optionOf(e);
+    let option = here && hit;
     if (canvasOption && here && e.isPrimary && e.button === 0 && e.target.localName === 'canvas') {
       option = canvasOption(e);
       if (option) e.preventDefault();
     }
-    if (option) press = { option, x: e.clientX, y: e.clientY };
+    if (option || hit) press = { option: option || hit, x: e.clientX, y: e.clientY, sent: !option };
     if (!e.target.closest?.(selector) || !stage.source.contains(e.target)) return;
     if (here) keptFocus.add(e);
     e.preventDefault();
@@ -134,12 +137,18 @@ export function listenPicks(stage, selector, pick, canvasOption) {
     if (e.button === 0 && optionOf(e)) e.preventDefault();
   });
   stage.listen('pointercancel', () => (press = null));
+  // The click of a press that was sent on has the place it was sent to: its travel is known here.
+  stage.listen('pointerup', (e) => {
+    if (press?.sent && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PICK_SLOP) press = null;
+  }, { capture: true });
   stage.listen('click', (e) => {
     const held = press;
     press = null;
     const option = optionOf(e);
     if (option) pick(option);
-    else if (held?.option.isConnected && e.detail > 0 && Math.hypot(e.clientX - held.x, e.clientY - held.y) <= PICK_SLOP) pick(held.option);
+    else if (!held?.option.isConnected || !e.detail) return;
+    // Sent to another control, it is that one's; sent to what is around the list, it is the option's.
+    else if (held.sent ? e.target.contains(held.option) : Math.hypot(e.clientX - held.x, e.clientY - held.y) <= PICK_SLOP) pick(held.option);
   });
   return (list, field) => {
     if (!at || list.hidden || list.closest('loom-stage') !== stage) return false;

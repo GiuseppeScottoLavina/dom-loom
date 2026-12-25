@@ -403,6 +403,33 @@ async function run(path, browser, url) {
     await shift(0);
   });
 
+  await check(`${path}: an option whose press the renderer sent to the empty part around the list is picked`, async () => {
+    // As for a frame or two after the list has shrunk: the picture is still the old one, and what it
+    // shows at that point is around the list. The renderer prevents the press and clicks there.
+    const press = (to, travel = 0) => page.evaluate(async ([s, where, by]) => {
+      const input = document.querySelector('#map');
+      input.focus();
+      input.value = 'a';
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const option = document.querySelector(s).querySelectorAll('.loom-listbox:not([hidden]) [role=option]')[1];
+      const r = option.getBoundingClientRect();
+      const at = { bubbles: true, composed: true, cancelable: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, detail: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+      addEventListener('pointerdown', (e) => e.preventDefault(), { capture: true, once: true });
+      option.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+      option.dispatchEvent(new PointerEvent('pointerup', { ...at, clientY: at.clientY + by }));
+      const target = where === 'around' ? option.closest('.loom-source') : document.querySelector(where);
+      target.dispatchEvent(new MouseEvent('click', { ...at, clientY: at.clientY - 30 }));
+      return input.value;
+    }, [float, to, travel]);
+    assert.equal(await press('around'), 'Glacier', 'picked');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+    assert.equal(await press('around', 30), 'a', 'a press that travelled picks nothing');
+    assert.equal(await press('#toolbar h2, #toolbar label'), 'a', 'nor one sent to something else');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });
