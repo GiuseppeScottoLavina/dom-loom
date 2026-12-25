@@ -82,18 +82,46 @@ async function run(path, browser, url) {
       });
 
       if (path === 'native') {
-        await check(`${file}: the page is no wider than an upright tablet or a phone`, async () => {
+        await check(`${file}: the page is no wider than the screen, from a small phone to a desktop, and with the text at twice its size`, async () => {
           const wide = [];
-          for (const width of [834, 390]) {
+          for (const [width, size] of [[320, '100%'], [390, '100%'], [390, '200%'], [600, '100%'], [834, '100%'], [900, '100%'], [1160, '100%'], [1280, '200%']]) {
             await page.setViewportSize({ width, height: 900 });
+            await page.evaluate((size) => (document.documentElement.style.fontSize = size), size);
             await page.waitForTimeout(100);
-            wide.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+            const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+            if (over > 0) wide.push(`${width}px at ${size}: ${over}px too wide`);
           }
+          await page.evaluate(() => (document.documentElement.style.fontSize = ''));
           await page.setViewportSize({ width: 1280, height: 900 });
-          assert.deepEqual(wide, [0, 0]);
+          assert.deepEqual(wide, []);
+        });
+        await check(`${file}: on a phone the menu covers the page, goes to a section below itself, and shuts`, async () => {
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.evaluate(() => scrollTo(0, 0));
+          await page.waitForTimeout(500);
+          const tall = () => page.evaluate(() => document.documentElement.scrollHeight);
+          const before = await tall();
+          await page.locator('.menu summary').click();
+          assert.equal(await tall(), before, 'the menu moves nothing');
+          const link = page.locator('.menu .sections a').nth(1);
+          const id = (await link.getAttribute('href')).slice(1);
+          await link.click();
+          await page.waitForTimeout(300);
+          const [open, top, bar, marked] = await page.evaluate((id) => [document.querySelector('.menu').open, document.getElementById(id).getBoundingClientRect().top,
+            document.querySelector('.menu').getBoundingClientRect().bottom, document.querySelector('.menu .sections [aria-current]')?.hash.slice(1)], id);
+          assert.equal(open, false);
+          assert.ok(top >= bar && top < bar + 40, `the section starts under the bar (${top}, ${bar})`);
+          assert.equal(marked, id, 'the section being read is marked');
+          await page.setViewportSize({ width: 1280, height: 900 });
         });
       }
 
+      if (file === 'effects.html') {
+        await check(`${path}, ${file}: the vessel has room for its layers`, async () => {
+          const width = await page.locator('#vessel-example [vessel]').evaluate((e) => e.offsetWidth);
+          assert.ok(width > 200, `${width}px wide`);
+        });
+      }
       if (file === 'feedback.html') {
         await check(`${path}, ${file}: a click on the middle of a header sorts the table, and the page hears it`, async () => {
           await show(page, '#table-example .live > loom-stage');

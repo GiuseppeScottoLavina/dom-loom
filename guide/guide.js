@@ -1,4 +1,4 @@
-// The guide: every page loads DomLoom in full, builds its navigation, and turns each
+// The guide: every page loads DomLoom in full, marks the section being read, and turns each
 // example into a live stage with its code underneath. The code shown is the source that
 // runs: the markup comes from the example's <script type="text/html">, and its script from
 // <script type="text/plain" class="example-js">, which this module runs as a module of its
@@ -13,53 +13,46 @@ import '../src/loom.css';
 import './guide.css';
 import * as loom from '../src/index.js';
 
-const PAGES = [
-  ['index.html', 'Getting started'],
-  ['controls.html', 'Controls'],
-  ['feedback.html', 'Feedback and data'],
-  ['transitions.html', 'Transitions'],
-  ['effects.html', 'Effects'],
-  ['overlays.html', 'Overlays'],
-  ['skins.html', 'Skins and theming'],
-  ['frameworks.html', 'Frameworks'],
-];
-
 /* ---------------------------------------------------------------- navigation */
-const here = location.pathname.split('/').pop() || 'index.html';
-const nav = document.querySelector('#guide-nav');
-if (nav) {
-  const list = document.createElement('ol');
-  for (const [href, label] of PAGES) {
-    const li = document.createElement('li');
-    const a = Object.assign(document.createElement('a'), { href, textContent: label });
-    li.append(a);
-    if (href === here) {
-      a.setAttribute('aria-current', 'page');
-      // The sections of the current page, under its name.
-      const sections = [...document.querySelectorAll('main h2[id]')];
-      if (sections.length) {
-        const sub = document.createElement('ol');
-        for (const h of sections) {
-          const item = document.createElement('li');
-          item.append(Object.assign(document.createElement('a'), { href: `#${h.id}`, textContent: h.textContent }));
-          sub.append(item);
-        }
-        li.append(sub);
-      }
-    }
-    list.append(li);
+// The section being read, marked in the list beside the text and in the menu.
+const headings = [...document.querySelectorAll('main h2[id]')];
+let reading;
+function follow() {
+  // The last heading above the upper third; at the very end of the page, the last one.
+  const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+  const now = end ? headings.at(-1) : headings.findLast((h) => h.getBoundingClientRect().top < innerHeight / 3);
+  if (now === reading) return;
+  reading = now;
+  for (const a of document.querySelectorAll('.sections a')) {
+    if (now && a.hash === `#${now.id}`) a.setAttribute('aria-current', 'location');
+    else a.removeAttribute('aria-current');
   }
-  nav.append(list);
 }
+let queued = false;
+const queue = () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    follow();
+  });
+};
+addEventListener('scroll', queue, { passive: true });
+addEventListener('resize', queue);
 
-// Previous and next pages at the foot of each page.
-const foot = document.querySelector('#guide-pager');
-const index = PAGES.findIndex(([href]) => href === here);
-if (foot && index >= 0) {
-  const [prev, next] = [PAGES[index - 1], PAGES[index + 1]];
-  if (prev) foot.append(Object.assign(document.createElement('a'), { href: prev[0], rel: 'prev', textContent: `← ${prev[1]}` }));
-  if (next) foot.append(Object.assign(document.createElement('a'), { href: next[0], rel: 'next', textContent: `${next[1]} →` }));
-}
+// The menu of a narrow screen shuts on a choice, on Escape and on a press outside it.
+const menu = document.querySelector('.menu');
+menu?.addEventListener('click', (event) => {
+  if (event.target.closest('a')) menu.open = false;
+});
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !menu?.open) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
+});
+addEventListener('pointerdown', (event) => {
+  if (menu?.open && !menu.contains(event.target)) menu.open = false;
+});
 
 /* ---------------------------------------------------------------- highlighting */
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -94,12 +87,28 @@ function highlightJs(code) {
   return out.replace(/\u0000([\ue000-\uf8ff])\u0000/g, (m, c) => kept[c.charCodeAt(0) - 0xe000]);
 }
 
+// What the copy buttons say to a screen reader.
+const said = document.createElement('div');
+said.className = 'said';
+said.setAttribute('role', 'status');
+document.body.append(said);
+
+// A code block takes the focus only while it scrolls, so the arrow keys can move it.
+const scrolls = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (target.scrollWidth > target.clientWidth) target.tabIndex = 0;
+    else target.removeAttribute('tabindex');
+  }
+});
+
+const LANGS = { html: 'HTML', css: 'CSS', js: 'JavaScript', sh: 'Terminal' };
+
 /** A code block with a label and a copy button. */
 function codeBlock(source, lang) {
   const figure = document.createElement('figure');
   figure.className = 'code';
   const bar = document.createElement('figcaption');
-  bar.append(Object.assign(document.createElement('span'), { textContent: lang === 'html' ? 'HTML' : lang === 'css' ? 'CSS' : 'JavaScript' }));
+  bar.append(Object.assign(document.createElement('span'), { textContent: LANGS[lang] }));
   const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', textContent: 'Copy' });
   copy.addEventListener('click', async () => {
     try {
@@ -108,14 +117,18 @@ function codeBlock(source, lang) {
     } catch {
       copy.textContent = 'Select and copy';
     }
-    setTimeout(() => (copy.textContent = 'Copy'), 1600);
+    said.textContent = copy.textContent;
+    setTimeout(() => {
+      copy.textContent = 'Copy';
+      said.textContent = '';
+    }, 1600);
   });
   bar.append(copy);
   const pre = document.createElement('pre');
   const code = document.createElement('code');
-  code.innerHTML = lang === 'html' ? highlightHtml(source) : lang === 'css' ? escape(source) : highlightJs(source);
+  code.innerHTML = lang === 'html' ? highlightHtml(source) : lang === 'js' ? highlightJs(source) : escape(source);
   pre.append(code);
-  pre.tabIndex = 0;
+  scrolls.observe(pre);
   figure.append(bar, pre);
   return figure;
 }
@@ -152,3 +165,7 @@ for (const example of document.querySelectorAll('.example')) {
 for (const pre of document.querySelectorAll('pre[data-lang]')) {
   pre.replaceWith(codeBlock(dedent(pre.textContent), pre.dataset.lang));
 }
+
+// The examples above are taller now than when the browser went to the section in the address.
+if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+follow();
