@@ -478,6 +478,7 @@ export function createCompositor(runtime, stage) {
         get fill() {
           return presented?.fill ?? 1;
         },
+        unstretch,
         /** Draws a frame, and resolves right after it. */
         shown(timeoutMs = 250) {
           return waitForFrame(frameWaiters, null, timeoutMs);

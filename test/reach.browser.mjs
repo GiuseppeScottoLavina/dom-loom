@@ -121,37 +121,43 @@ async function run(name) {
       await click('#add');
       assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
     });
-    await check('a stage that gets shorter keeps what stands at its bottom until its new picture', async () => {
+    // In view; and just under it, where the stage above may bring it in as it gets shorter too.
+    for (const [where, top] of [['', 120], [', just out of view too', 860]]) await check(`a stage that gets shorter keeps what stands at its bottom until its new picture${where}`, async () => {
       await browser.goto(`${url}test/fixtures/grow.html`);
-      await browser.eval(async () => {
+      await browser.eval(async (top) => {
+        document.body.firstElementChild.style.height = `${top}px`;
         document.querySelector('#rows').style.height = '180px';
         await customElements.whenDefined('loom-stage');
         await document.querySelector('#list').ready;
-      });
+      }, top);
       await sleep(1500);
       const seen = await browser.eval(async () => {
         const stage = document.querySelector('#list');
         const add = document.querySelector('#add');
-        const button = add.getBoundingClientRect().height;
         const tall = stage.offsetHeight;
         const heights = [];
+        const squashed = [];
         const start = performance.now();
         document.querySelector('#rows').style.height = '60px';
         while (performance.now() - start < 1200) {
           await new Promise((resolve) => setTimeout(resolve, 1));
-          if (stage.offsetHeight !== heights.at(-1)?.[1]) heights.push([performance.now() - start, stage.offsetHeight]);
+          const now = Math.round(performance.now() - start);
+          const button = add.getBoundingClientRect().height;
+          if (stage.offsetHeight !== heights.at(-1)?.[1]) heights.push([now, stage.offsetHeight]);
+          if (Math.abs(button - add.offsetHeight) > 2) squashed.push([now, Math.round(button)]);
         }
-        return { tall, heights, same: Math.abs(add.getBoundingClientRect().height - button) < 1 };
+        add.scrollIntoView({ block: 'center' });
+        return { tall, heights, squashed };
       });
-      const steps = seen.heights.map(([, height]) => height);
       const short = seen.tall - 120;
-      if (name === 'chrome') assert.equal(steps.at(-1), short);
+      // Chrome's own draws the content as it is. Over the polyfill it is one step, once the picture is there.
+      if (name === 'chrome') assert.equal(seen.heights.at(-1)[1], short);
       else {
-        // One step, once the picture is there; and it comes long before the wait would end.
-        assert.deepEqual(steps, [seen.tall, short], `its heights: ${JSON.stringify(seen.heights)}`);
+        assert.deepEqual(seen.heights.map(([, height]) => height), [seen.tall, short], `its heights: ${JSON.stringify(seen.heights)}`);
         assert.ok(seen.heights[1][0] > 12, `cut before its picture: ${JSON.stringify(seen.heights)}`);
+        assert.deepEqual(seen.squashed, [], 'what takes the presses keeps its size');
       }
-      assert.ok(seen.same, 'the button has its own size');
+      await sleep(600);
       await click('#add');
       assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
     });

@@ -68,7 +68,7 @@ const UNFOLD_MS = 240;
 // A stage in view this long before it could start gets no line of light: it would come late.
 const LATE_SWEEP_MS = 500;
 // Over the polyfill, how long a stage that gets shorter waits for its next picture (see #followHeight).
-const SHORTER_MS = 250;
+const SHORTER_MS = 500;
 // Over the polyfill, how long a starting stage waits for its first picture, and then for the one
 // in the WebGPU look (see #enhance), before it goes on without it.
 const FIRST_PICTURE_MS = 3000;
@@ -1382,9 +1382,10 @@ export class LoomStage extends ElementBase {
     const height = this.#source.offsetHeight;
     const box = canvas ? parseFloat(canvas.style.height) : 0;
     const tall = Math.min(compositor?.height ?? 0, box);
-    // A motion has the height in its own hands; and nobody sees it out of view.
+    // A motion has the height in its own hands; and far out of view no picture comes. Just out of
+    // view one does: the stage above may get shorter too, and bring this one into it.
     if (!(tall > height + 2) || this.page || this.#glide || this.#settling || this.#transition || this.#reflow || this.#changes.length
-      || this.#frozen || this.hasAttribute('fill') || this.#onBottom() || this.ownerDocument.hidden || !this.#inView()) {
+      || this.#frozen || this.hasAttribute('fill') || this.#onBottom() || this.ownerDocument.hidden || this.#host?.stats().paused) {
       this.#fitCanvas();
       return;
     }
@@ -1396,6 +1397,8 @@ export class LoomStage extends ElementBase {
       if (this.#canvas !== canvas) return;
       if (came) this.#followHeight();
       else this.#fitCanvas();
+      // The host has stretched the live content to the canvas as it was when it drew this picture.
+      if (Math.abs(compositor.height - parseFloat(canvas.style.height)) < 2) compositor.unstretch();
     });
   }
 
