@@ -145,6 +145,30 @@ async function run(path, browser, url) {
     assert.ok((await framesDuring(page, 500, '#tank')) > 8, 'a share set in place pours too');
   });
 
+  await check(`${path}: a new layer falls in as a stream, from the rim, and the vessel is full again`, async () => {
+    await until('the vessel rests', async () => (await framesDuring(page, 250, '#tank')) === 0);
+    const OIL = [74, 168, 255];
+    await mix(page, [['fish', 40, '#e4af58'], ['corn', 10, '#8ea37b'], ['oil', 40, '#4aa8ff'], ['egg', 10, '#ce7854']]);
+    // Under the rim there is only air, and the stream: its bluest pixel over a few frames.
+    let seen = false;
+    for (let i = 0; i < 12 && !seen; i++) {
+      const b = await page.locator('[vessel]').boundingBox();
+      const png = await page.screenshot({ clip: { x: b.x + 10, y: b.y + 5, width: b.width - 20, height: 1 } });
+      seen = await page.evaluate(async ([b64, oil]) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width, 1).getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        const { data } = ctx.getImageData(0, 0, bitmap.width, 1);
+        let wide = 0;
+        for (let i = 0; i < data.length; i += 4) if (oil.every((v, k) => Math.abs(v - data[i + k]) < 60)) wide++;
+        return wide >= 4 && wide < 30;
+      }, [png.toString('base64'), OIL]);
+    }
+    assert.ok(seen, 'a stream in the colour of the new layer');
+    await until('the vessel rests', async () => (await framesDuring(page, 250, '#tank')) === 0);
+    assert.ok(near(await layerAt(page, 0.7), OIL) && near(await layerAt(page, 0.2), FISH) && near(await layerAt(page, 0.95), EGG));
+  });
+
   await check(`${path}: no errors`, async () => assert.deepEqual(errors, []));
   await context.close();
 

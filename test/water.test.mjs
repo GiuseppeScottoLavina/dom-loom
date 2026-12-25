@@ -7,7 +7,8 @@ import { primitives } from '../src/core/primitives.js';
 import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
 import { buildShader } from '../src/core/shader.js';
 import { WATER, waterShift } from '../src/primitives/water.js';
-import { VESSEL } from '../src/primitives/vessel.js';
+import { PourSim } from '../src/behaviors/pour-sim.js';
+import { POUR, VESSEL } from '../src/primitives/vessel.js';
 
 const W = 640;
 const H = 400;
@@ -36,10 +37,10 @@ test('the swell maps a click to what is shown there, stays within its size and i
   assert.deepEqual(mapThrough(500, 300, uniforms(), scene.data, scene.count), { x: 500, y: 300 }, 'outside the water nothing moves');
 });
 
-test('both primitives are in the shader the page builds, each helper once', () => {
+test('the primitives are in the shader the page builds, each helper once', () => {
   const code = buildShader(primitives.all());
-  for (const part of ['fn swellAt(', 'fn causticAt(']) assert.equal(code.split(part).length, 2, part);
-  for (const kind of [WATER, VESSEL]) assert.ok(code.includes(`kind == ${kind}u`));
+  for (const part of ['fn swellAt(', 'fn causticAt(', 'fn vesselTop(']) assert.equal(code.split(part).length, 2, part);
+  for (const kind of [WATER, VESSEL, POUR]) assert.ok(code.includes(`kind == ${kind}u`));
 });
 
 /** A page with one [water] element, and the user and the clock in the test's hands. */
@@ -127,16 +128,31 @@ test('layers keep their place, leave from where they were and arrive where they 
 });
 
 /** A stage with one vessel whose layers the test sets. */
-function tank(shares) {
+function tank(shares, width = 300) {
   const layer = ([key, share, color = 'rgb(255, 0, 0)']) => ({ dataset: { key }, style: { backgroundColor: color, getPropertyValue: () => String(share) } });
-  const el = { children: shares.map(layer), getAttribute: () => 'mix' };
+  const el = { children: shares.map(layer), getAttribute: () => 'mix', style: { backgroundColor: 'rgb(0, 0, 0)', paddingTop: '10px' } };
   globalThis.getComputedStyle = (node) => node.style;
-  const stage = { gpu: true, reduced: false, wakes: 0, source: { querySelectorAll: () => [el] }, observe() {}, wake() { this.wakes++; } };
+  const stage = {
+    gpu: true, reduced: false, wakes: 0, drawn: [],
+    source: { querySelectorAll: () => [el] }, rectOf: () => [0, 0, width, 140], visible: () => true,
+    observe() {}, wake() { this.wakes++; }, draw(name, scene, what) { this.drawn.push(what); },
+  };
   const vessels = new Vessels(stage);
+  const layers = () => vessels.states.get('mix').layers;
   return {
-    stage, vessels,
+    stage, vessels, layers,
     set(next) { el.children = next.map(layer); vessels.sync(); },
-    levels: () => vessels.states.get('mix').layers.map((l) => Math.round(l.level.x * 10) / 10),
+    levels: () => layers().map((l) => Math.round(l.now * 10) / 10),
+    /** Runs until it rests, or for `s` seconds; `each` sees every frame. Returns the seconds. */
+    run(s = 12, each = () => {}) {
+      let time = 0;
+      while (time < s && vessels.step(0, 1 / 60)) {
+        time += 1 / 60;
+        vessels.emit({});
+        each(stage.drawn.at(-1), time);
+      }
+      return time;
+    },
   };
 }
 
@@ -147,20 +163,86 @@ test('a vessel starts at rest, pours to new levels and rests on them', () => {
   t.set([['a', 30], ['c', 50], ['b', 20]]);
   assert.equal(t.stage.wakes, 1);
   assert.deepEqual(t.levels(), [60, 0, 40], 'it goes on from the old levels');
-  let frames = 0;
-  let sum = [Infinity, -Infinity];
-  while (t.vessels.step(0, 1 / 30) && frames++ < 400) {
-    const total = t.vessels.states.get('mix').layers.reduce((s, l) => s + l.level.x, 0);
-    sum = [Math.min(sum[0], total), Math.max(sum[1], total)];
-  }
-  assert.ok(frames > 20 && frames < 200, `it settles in ${(frames / 30).toFixed(1)} s`);
+  let most = 0;
+  let streamed = 0;
+  let first = null;
+  const time = t.run(12, ({ streams, layers }) => {
+    most = Math.max(most, t.layers().reduce((sum, l) => sum + l.now, 0));
+    if (streams.length) streamed++;
+    first ??= Math.max(...layers.at(-1).surface) - Math.min(...layers.at(-1).surface);
+    for (const { surface } of layers) for (const y of surface) assert.ok(y >= 1 && y <= 140, `the liquid stays in the vessel (${y})`);
+    layers.forEach(({ surface }, i) => i && surface.forEach((y, j) => assert.ok(y <= layers[i - 1].surface[j] + 0.01, 'no layer crosses the one under it')));
+  });
+  assert.ok(time > 1.5 && time < 4, `it settles in ${time.toFixed(1)} s`);
+  assert.ok(streamed > 30, 'the new layer falls in as a stream');
+  assert.ok(first < 0.5, `it starts from flat (${first} px)`);
+  assert.ok(most < 100.5, `it never holds more than it can (${most})`);
   assert.deepEqual(t.levels(), [30, 50, 20]);
-  assert.ok(sum[0] > 99.5 && sum[1] < 100.5, `a full vessel stays full while it pours (${sum})`);
   t.set([['a', 30], ['c', 50], ['b', 20]]);
   assert.equal(t.stage.wakes, 1, 'the same layers drawn again move nothing');
   t.set([]);
-  while (t.vessels.step(0, 1 / 30)) frames++;
+  t.run();
   assert.deepEqual(t.levels(), []);
+});
+
+test('a layer that goes runs out without a stream, and what floats on it sinks there', () => {
+  const t = tank([['a', 45], ['c', 25], ['b', 30]]);
+  t.set([['a', 60], ['b', 40]]);
+  let dip = 0;
+  t.run(12, ({ streams, layers }) => {
+    assert.equal(streams.length, 0);
+    dip = Math.max(dip, Math.max(...layers.at(-1).surface) - Math.min(...layers.at(-1).surface));
+  });
+  assert.ok(dip > 4, `the top layer sinks (${dip.toFixed(1)} px)`);
+  assert.deepEqual(t.levels(), [60, 40]);
+});
+
+test('a pour goes on when the page changes something else, and turns when it is changed again', () => {
+  const t = tank([['a', 60], ['b', 40]]);
+  const eggs = [['a', 45], ['c', 25], ['b', 30]];
+  t.set(eggs);
+  t.run(0.5);
+  t.set(eggs); // any change in the stage reads the vessels again
+  assert.equal(t.vessels.states.get('mix').streams[0].layer, t.layers()[1], 'the stream still fills its layer');
+  t.run(0.2);
+  const poured = t.levels()[1];
+  assert.ok(poured > 3 && poured < 25, `half way (${poured})`);
+  t.set([['a', 60], ['b', 40]]);
+  assert.equal(t.levels()[1], poured, 'it turns from where it is');
+  t.run(0.3);
+  t.set(eggs);
+  t.run();
+  assert.deepEqual(t.levels(), [45, 25, 30]);
+});
+
+test('a share set in place pours the layer that grows most; every size of vessel settles', () => {
+  for (const width of [30, 130, 600, 1600]) {
+    const t = tank([['a', 20], ['b', 60], ['c', 20]], width);
+    t.set([['a', 60], ['b', 20], ['c', 20]]);
+    let layer;
+    const time = t.run(12, ({ streams }) => { layer ??= streams.length && t.layers().findIndex((l) => l.stream); });
+    assert.equal(layer, 0);
+    assert.ok(time < 6, `${width} px wide: ${time.toFixed(1)} s`);
+    assert.deepEqual(t.levels(), [60, 20, 20]);
+  }
+});
+
+test('liquids keep their mass and never go below nothing', () => {
+  const sim = new PourSim(600, 130);
+  const layers = [sim.layer(50), sim.layer(0), sim.layer(30)];
+  for (let i = 0; i < 40; i++) {
+    sim.add(layers[1], 0.5, 200, 12);
+    sim.press(12, 200, 12);
+    sim.step(layers, 1 / 60, 1.4);
+  }
+  for (const [i, mass] of [50, 20, 30].entries()) assert.ok(Math.abs(sim.mass(layers[i]) - mass) < 0.05, `layer ${i}: ${sim.mass(layers[i])}`);
+  for (const { t } of layers) for (const v of t) assert.ok(v >= -1e-3, String(v));
+  for (let i = 0; i < 40; i++) {
+    sim.add(layers[1], -0.6, 400, 30);
+    sim.step(layers, 1 / 20, 1.4);
+  }
+  assert.ok(sim.mass(layers[1]) < 0.01);
+  for (const { t } of layers) for (const v of t) assert.ok(v >= -1e-3, String(v));
 });
 
 test('with reduced motion a vessel is at its new levels at once', () => {

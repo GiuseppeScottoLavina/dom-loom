@@ -321,9 +321,10 @@
       <h2 id="vessel">A chart that pours <a class="anchor" href="#vessel" aria-label="Link to “A chart that pours”">#</a></h2>
       <p>
         <code class="short">vessel</code> is a stacked chart: its children are layers, the first at the bottom, as tall as their
-        <code class="short">--share</code> per cent. Change them, or draw them again, and they pour to the new levels. The vessel’s name
-        and each layer’s <code class="short">data-key</code> tell what is the same thing before and after. Say the numbers in text too:
-        the vessel is a picture of them.
+        <code class="short">--share</code> per cent. Add one, and it is poured in: the others make room, a stream falls through what
+        floats on its layer, heaps up and spreads, and the waves come back from the sides. Take one out, and it runs off
+        while the rest sinks into its place. The vessel’s name and each layer’s <code class="short">data-key</code> tell what is the
+        same thing before and after. Say the numbers in text too: the vessel is a picture of them.
       </p>
       <section class="example" id="vessel-example">
         <div class="live"><loom-stage loading="lazy">
@@ -372,7 +373,7 @@ eggs.addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
             eggs.textContent = add ? 'Take them out' : 'Add eggs';
           });
         </script>
-        <p class="try">Press the button, and again while it still pours.</p>
+        <p class="try">Press Add eggs, and again while they still pour.</p>
       </section>
 
       <nav id="guide-pager" aria-label="Previous and next page">

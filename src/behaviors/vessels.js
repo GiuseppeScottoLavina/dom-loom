@@ -1,9 +1,13 @@
-import { Spring, clamp01 } from '../core/spring.js';
+import { clamp01 } from '../core/spring.js';
+import { PourSim } from './pour-sim.js';
 
 const SELECTOR = '[vessel]';
-const FLOW = { stiffness: 46, damping: 8.5, epsilon: 0.02 }; // a level on its way: it overshoots a little
-const SLOSH = 1.15; // 1/s: how fast the waves die down
-const STILL = 0.012;
+const FALL = 2300; // px/s²: the stream falls from the vessel's rim
+const FIRST = 190; // px/s: and leaves it with this speed
+const ROOM = 0.55; // s: the layers that shrink make room in this time
+const DRAIN = 0.95; // s: and one that leaves runs out in this
+const PLACES = [0.37, 0.63, 0.5]; // where a stream falls, one after the other
+const LEVEL = 0.3; // px: a surface flatter than this is flat
 
 const rgb = (value) => {
   const m = value.match(/[\d.]+/g);
@@ -37,13 +41,31 @@ export function mergeLayers(old, next) {
   return merged;
 }
 
+const smooth = (x) => {
+  const k = clamp01(x);
+  return k * k * (3 - 2 * k);
+};
+/** How much of a pour is in after the part x of its time: it opens, runs even and closes. */
+const poured = (x) => {
+  const k = clamp01(x);
+  const ramp = 0.18;
+  const even = 1 / (1 - ramp);
+  if (k < ramp) return (even * k * k) / (2 * ramp);
+  if (k > 1 - ramp) return 1 - (even * (1 - k) ** 2) / (2 * ramp);
+  return even * (k - ramp / 2);
+};
+const fallen = (s) => (s > 0 ? FIRST * s + (FALL * s * s) / 2 : 0);
+const fallTime = (px) => (Math.sqrt(FIRST * FIRST + 2 * FALL * Math.max(px, 0)) - FIRST) / FALL;
+
 /**
  * An element with the `vessel` attribute is a stacked chart: its children are layers, the
  * first at the bottom, each as tall as its `--share` (a percentage of the vessel) in its own
  * background colour. CSS draws it, and that is what shows at rest. When the layers change,
- * the compositor pours from the old levels to the new ones: the surfaces slosh and settle.
- * A vessel that the page draws again goes on from where the old one was when both have the
- * same value (`vessel="mix"`); `data-key` names a layer across changes (else its position does).
+ * the compositor pours them: the others make room, a new layer falls in as a stream, lands
+ * under what floats on it, heaps up and spreads (behaviors/pour-sim.js); one that goes runs out
+ * where it was. A vessel that the page draws again goes on from where the old one was when both
+ * have the same value (`vessel="mix"`); `data-key` names a layer across changes (else its
+ * position does).
  */
 export class Vessels {
   constructor(stage) {
@@ -64,6 +86,22 @@ export class Vessels {
     }).filter((layer) => layer.share > 0);
   }
 
+  /** The vessel's inside and the part of it that the layers fill, px. */
+  measure(el) {
+    const [x, y, w, h] = this.stage.rectOf(el);
+    const style = getComputedStyle(el);
+    const side = (name) => parseFloat(style[name]) || 0;
+    const [left, top, right, bottom] = ['Left', 'Top', 'Right', 'Bottom'].map((name) => side(`border${name}Width`));
+    const floor = y + h - bottom - side('paddingBottom');
+    return {
+      rect: [x + left, y + top, w - left - right, h - top - bottom],
+      radius: Math.max(side('borderTopLeftRadius') - top, 0),
+      background: rgb(style.backgroundColor),
+      floor,
+      height: floor - (y + top + side('paddingTop')),
+    };
+  }
+
   /** Reads the vessels of the page; `first`: those there when the stage starts are at rest. */
   read(first = false) {
     const stage = this.stage;
@@ -76,9 +114,9 @@ export class Vessels {
       const next = this.layersOf(el);
       let state = this.states.get(key);
       if (!state) {
-        state = { el, layers: [], slosh: 0, phase: 0, lean: 1 };
+        state = { el, layers: [], sim: null, time: 0, streams: [], turn: 0, alive: 0, calm: 0, moving: false };
         this.states.set(key, state);
-        if (first) state.layers = next.map((layer) => ({ ...layer, level: new Spring(layer.share, FLOW), leaving: false }));
+        if (first) state.layers = next.map((layer) => ({ key: layer.key, color: layer.color, tint: layer.color, from: layer.share, to: layer.share, now: layer.share, leaving: false }));
       }
       state.el = el;
       moved = this.pour(state, next) || moved;
@@ -96,30 +134,75 @@ export class Vessels {
 
   pour(state, next) {
     let change = 0;
-    state.layers = mergeLayers(state.layers.map((layer) => (layer.leaving ? { ...layer, key: null } : layer)), next).map(({ old, next: to }) => {
-      const level = old?.level ?? new Spring(0, FLOW);
+    const layers = mergeLayers(state.layers, next).map(({ old, next: to }) => {
       const target = to?.share ?? 0;
-      change += Math.abs(target - level.target);
-      level.set(target);
-      return { key: (to ?? old).key, color: old?.color ?? to.color, tint: to?.color ?? old.color, level, leaving: !to };
+      change += Math.abs(target - (old?.to ?? 0));
+      // The same object as long as the layer lives: the stream that fills it holds it. One that
+      // goes has no key: the same key drawn again is a new layer.
+      return Object.assign(old ?? { color: to.color, now: 0, from: 0, flow: null, stream: null }, {
+        key: to?.key ?? null, tint: to?.color ?? old.color, to: target, fresh: !old, leaving: !to,
+      });
     });
-    if (change < 0.01) return state.layers.some((l) => l.color.some((c, i) => Math.abs(c - l.tint[i]) > 0.002));
-    if (this.stage.reduced || !this.stage.gpu) {
+    state.layers = layers;
+    if (change < 0.01) {
+      state.moving ||= layers.some((l) => l.color.some((c, i) => Math.abs(c - l.tint[i]) > 0.002));
+      return state.moving;
+    }
+    const size = this.stage.reduced || !this.stage.gpu ? null : this.measure(state.el);
+    if (!size || size.rect[2] < 4 || size.height < 4) {
       this.settle(state);
       return false;
     }
-    // A bigger pour makes bigger waves; a small one still shows.
-    state.slosh = Math.min(Math.max(state.slosh, 0.3 + change / 70), 1);
-    state.lean = -state.lean;
+    if (!state.sim || Math.abs(state.sim.width - size.rect[2]) > 1 || Math.abs(state.sim.height - size.height) > 1) {
+      state.sim = new PourSim(size.rect[2], size.height);
+      for (const l of layers) l.flow = null;
+    }
+    state.time = 0;
+    state.calm = 0;
+    state.moving = true;
+    // A stream still falling ends here: its tail falls in.
+    for (const stream of state.streams) {
+      stream.from -= stream.clock;
+      stream.until = Math.min(stream.until - stream.clock, 0);
+      stream.clock = 0;
+      stream.layer = null;
+    }
+    // What is poured: the new layers; without any, and when none goes, the one that grows most.
+    let falls = layers.filter((l) => l.fresh);
+    const goes = layers.some((l) => l.leaving && l.now > 0.5);
+    if (!falls.length && !goes) {
+      const most = layers.reduce((a, b) => (b.to - b.now > a.to - a.now ? b : a), layers[0]);
+      if (most && most.to - most.now > 2) falls = [most];
+    }
+    const drains = goes && !falls.length;
+    let start = 0.1;
+    for (const l of layers) {
+      l.flow ??= state.sim.layer(l.now);
+      l.from = l.now;
+      l.stream = null;
+      l.lasts = l.leaving || drains ? DRAIN : ROOM; // what fills the room of a layer that goes keeps its pace
+      l.drain = l.leaving ? PLACES[state.turn % PLACES.length] : 0;
+      if (!falls.includes(l)) continue;
+      const share = l.to - l.now;
+      l.lasts = Math.min(Math.max(0.55 + share * 0.014, 0.65), 1.7);
+      l.stream = { layer: l, color: l.tint, at: PLACES[state.turn++ % PLACES.length], from: start, until: Infinity, clock: 0, in: 0, width: Math.min(5 + share * 0.1, 11, size.rect[2] * 0.05) };
+      state.streams.push(l.stream);
+      start += 0.3;
+    }
+    if (goes) state.turn++;
     return true;
   }
 
   settle(state) {
-    state.slosh = 0;
+    state.moving = false;
+    state.streams = [];
+    state.alive = 0;
+    state.sim = null;
     state.layers = state.layers.filter((l) => !l.leaving);
     for (const l of state.layers) {
-      l.level.snap();
+      l.now = l.from = l.to;
       l.color = l.tint;
+      l.flow = l.stream = null;
     }
   }
 
@@ -130,54 +213,116 @@ export class Vessels {
   step(now, dt) {
     let active = false;
     for (const state of this.states.values()) {
-      if (this.stage.reduced || !this.stage.gpu) {
-        this.settle(state);
-        continue;
+      if (this.stage.reduced || !this.stage.gpu) this.settle(state);
+      else if (state.moving) {
+        // A slow frame is several short ones: what falls in must not land in lumps.
+        const parts = Math.ceil(Math.min(dt, 0.1) * 80);
+        for (let i = 0; i < parts && state.moving; i++) this.flow(state, Math.min(dt, 0.1) / parts);
       }
-      let moving = false;
-      for (const l of state.layers) {
-        moving = l.level.step(dt) || moving;
-        const k = 1 - Math.exp(-dt * 7);
-        if (l.color.every((c, i) => Math.abs(c - l.tint[i]) < 0.003)) l.color = l.tint;
-        else {
-          l.color = l.color.map((c, i) => c + (l.tint[i] - c) * k);
-          moving = true;
-        }
-      }
-      state.phase += dt * 5.2;
-      state.slosh *= Math.exp(-dt * SLOSH * (moving ? 1 : 1.8));
-      if (!moving && state.slosh < STILL) this.settle(state);
-      state.moving = moving || state.slosh > 0;
       active = state.moving || active;
     }
     return active;
   }
 
+  /** A short time of a vessel on the move. */
+  flow(state, dt) {
+    const { sim, layers, streams } = state;
+    let tinting = false;
+    for (const l of layers) {
+      const k = 1 - Math.exp(-dt * 7);
+      if (l.color.every((c, i) => Math.abs(c - l.tint[i]) < 0.003)) l.color = l.tint;
+      else {
+        l.color = l.color.map((c, i) => c + (l.tint[i] - c) * k);
+        tinting = true;
+      }
+    }
+    if (!sim) {
+      state.moving = tinting;
+      return;
+    }
+    state.time += dt;
+    let busy = tinting;
+    for (const l of layers) {
+      if (l.stream) continue;
+      const mass = l.from + (l.to - l.from) * smooth(state.time / l.lasts);
+      // One that leaves is drawn out at one place, and what lies on it sinks there.
+      if (l.leaving) sim.add(l.flow, mass - l.now, l.drain * sim.width, sim.width * 0.05);
+      else sim.scale(l.flow, mass);
+      l.now = mass;
+      busy = busy || state.time < l.lasts;
+    }
+    for (const stream of streams) {
+      stream.clock += dt;
+      const x = stream.at * sim.width;
+      const surface = sim.heightAt(layers.map((layer) => layer.flow), x);
+      const gap = Math.max(state.rim ?? 0, 0) + sim.height * (1 - surface / 100);
+      stream.head = fallen(stream.clock - stream.from);
+      stream.tail = fallen(stream.clock - stream.until);
+      stream.lands = stream.head >= gap && stream.tail < gap;
+      const l = stream.layer;
+      if (l && stream.lands) {
+        stream.in += dt;
+        const mass = l.from + (l.to - l.from) * poured(stream.in / l.lasts);
+        sim.add(l.flow, mass - l.now, x, Math.max(stream.width * 1.3, sim.dx));
+        l.now = mass;
+        // The rim closes in time for the last drop to be the last of the layer.
+        if (stream.until === Infinity && stream.in + fallTime(gap) >= l.lasts) stream.until = stream.clock;
+      }
+      // It dents the surface it falls on, most at the first blow.
+      if (stream.lands) sim.press(5 + 9 * Math.exp(-stream.in * 9), x, Math.max(stream.width, sim.dx));
+      stream.gone = stream.tail >= gap;
+      if (stream.gone && l) {
+        sim.scale(l.flow, l.to);
+        l.now = l.to;
+        l.stream = null;
+      }
+    }
+    state.streams = streams.filter((stream) => !stream.gone);
+    busy = busy || state.streams.length > 0;
+    state.calm = busy ? 0 : state.calm + dt;
+    const flows = layers.map((l) => l.flow);
+    sim.step(flows, dt, 1.4);
+    if (state.calm) sim.level(flows, dt, Math.min(state.calm * 5, 9));
+    // How far the surfaces are from flat, px.
+    let rough = 0;
+    for (const l of layers) for (const t of l.flow.t) rough = Math.max(rough, (Math.abs(t - l.now) * sim.height) / 100);
+    state.alive += ((busy ? 1 : clamp01(rough / 5)) - state.alive) * (1 - Math.exp(-dt * 9));
+    if (!busy && rough < LEVEL && state.alive < 0.04) this.settle(state);
+  }
+
   emit(scene) {
     const stage = this.stage;
     for (const state of this.states.values()) {
-      const { el, layers } = state;
+      const { el, layers, sim } = state;
       if (!state.moving || !stage.visible(el)) continue;
-      const [x, y, w, h] = stage.rectOf(el);
-      const style = getComputedStyle(el);
-      const side = (name) => parseFloat(style[name]) || 0;
-      const border = side('borderTopWidth');
-      const inside = [x + side('borderLeftWidth'), y + border, w - side('borderLeftWidth') - side('borderRightWidth'), h - border - side('borderBottomWidth')];
-      if (inside[2] < 4 || inside[3] < 4) continue;
-      const bottom = y + h - side('borderBottomWidth') - side('paddingBottom');
-      const height = bottom - (inside[1] + side('paddingTop'));
-      let filled = 0;
+      const { rect, radius, background, floor, height } = this.measure(el);
+      if (rect[2] < 4 || rect[3] < 4) continue;
+      state.rim = floor - height - rect[1];
+      const n = sim?.n ?? 2;
+      const under = new Float32Array(n);
+      const px = height / 100;
+      const heights = layers.map((l) => {
+        // Close to the rim a wave is held down: it does not leave the vessel.
+        return Float32Array.from({ length: n }, (_, j) => {
+          under[j] += l.flow ? l.flow.t[j] : l.now;
+          const air = floor - under[j] * px - rect[1] - 1;
+          return rect[1] + 1 + (air > 12 ? air : 2 * Math.log1p(Math.exp(air / 2)));
+        });
+      });
+      const at = (surface, x) => surface[Math.min(Math.max(Math.floor(x * n), 0), n - 1)];
       stage.draw('vessel', scene, {
-        el,
-        rect: inside,
-        radius: Math.max(side('borderTopLeftRadius') - border, 0),
-        background: rgb(style.backgroundColor),
-        slosh: state.slosh,
-        phase: state.phase,
-        lean: state.lean,
-        layers: layers.map((l) => {
-          filled = Math.max(filled + l.level.x, 0);
-          return { surface: bottom - clamp01(filled / 100) * height, color: l.color };
+        el, rect, radius, background,
+        alive: state.alive,
+        layers: layers.map((l, i) => ({ surface: heights[i], color: l.color })),
+        streams: state.streams.filter((s) => s.head > 0).map((s) => {
+          const own = layers.findIndex((l) => l.stream === s);
+          return {
+            x: rect[0] + s.at * rect[2], width: s.width, color: s.color,
+            head: rect[1] + s.head, tail: rect[1] + s.tail,
+            surface: at(heights.at(-1), s.at), // where it meets the liquid
+            bed: at(heights[own < 0 ? heights.length - 1 : own], s.at), // and its own layer
+            time: s.clock, landed: s.in,
+          };
         }),
       });
     }

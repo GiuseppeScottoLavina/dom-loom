@@ -66,7 +66,7 @@ export { STRETCH } from './primitives/stretch.js';
 export { SWEEP } from './primitives/sweep.js';
 export { TILT } from './primitives/tilt.js';
 export { TONE } from './primitives/tone.js';
-export { VESSEL } from './primitives/vessel.js';
+export { POUR, VESSEL } from './primitives/vessel.js';
 export { VORTEX } from './primitives/vortex.js';
 export { WATER } from './primitives/water.js';
 export { ZOOM } from './primitives/zoom.js';
