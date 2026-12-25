@@ -10,6 +10,7 @@ import { ROLL } from '../primitives/roll.js';
 import { SHIFT } from '../primitives/shift.js';
 import { primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
+import { canvasOf, encode } from './pixels.js';
 import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
 import { getSkin } from './skin.js';
@@ -1452,15 +1453,13 @@ export class LoomStage extends ElementBase {
     this.#compositor?.requestRender();
   }
 
-  /**
-   * @internal A copy of what the stage shows, or null. A frame is drawn for it, and once more
-   * beside the stage's canvas, which nobody reads (see drawStill in the compositor).
-   */
+  /** @internal A copy of what the stage shows, a 2D canvas, or null. A frame is drawn for it (see drawStill in the compositor). */
   async _still() {
     const canvas = this.#canvas;
     if (!canvas || !this.#compositor?.drawn) return null;
-    const still = await this.#compositor.still();
-    return canvas === this.#canvas ? still : null;
+    const { width, height } = canvas;
+    const pixels = await this.#compositor.pixels(width, height);
+    return pixels && canvas === this.#canvas ? canvasOf(pixels, width, height) : null;
   }
 
   /** @internal Sizes the canvas to its content now (an overlay whose dialog has just opened). */
@@ -1778,24 +1777,20 @@ export class LoomStage extends ElementBase {
       return kept;
     }
     this.#copy = null;
-    const still = await this._still();
-    if (!still || !canvas || canvas !== this.#canvas) return null;
-    const width = Math.min(still.width, Math.max(1, Math.round(canvas.offsetWidth * density)));
-    const height = Math.min(still.height, Math.max(1, Math.round(canvas.offsetHeight * density)));
-    let small = still;
-    if (width < still.width || height < still.height) {
-      small = document.createElement('canvas');
-      small.width = width;
-      small.height = height;
-      small.getContext('2d').drawImage(still, 0, 0, width, height);
-    }
-    // An opaque stage's copy is a JPEG: Safari encodes and decodes it in a fraction of a PNG's time.
-    const data = this.#alphaMode() === 'opaque' ? small.toDataURL('image/jpeg', 0.92) : small.toDataURL();
+    if (!canvas || !this.#compositor?.drawn) return null;
+    const width = Math.min(canvas.width, Math.max(1, Math.round(canvas.offsetWidth * density)));
+    const height = Math.min(canvas.height, Math.max(1, Math.round(canvas.offsetHeight * density)));
+    const opaque = this.#alphaMode() === 'opaque';
+    const pixels = await this.#compositor.pixels(width, height);
+    if (!pixels || canvas !== this.#canvas) return null;
+    // The frame drawn for the copy is the last one that counts.
+    const copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, image: null };
+    const data = await encode(pixels, width, height, opaque);
+    if (!data || canvas !== this.#canvas) return null;
     const image = new Image();
     image.decoding = 'sync';
     image.src = `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image decoding="sync" width="${width}" height="${height}" href="${data}"/></svg>`)}`;
-    // The frame drawn for the copy is the last one that counts.
-    const copy = { canvas, news: this.#news, density, version: this.#compositor?.sourceVersion, width: canvas.width, height: canvas.height, image };
+    copy.image = image;
     await image.decode().catch(() => {});
     if (canvas !== this.#canvas) return null;
     this.#copy = copy;
@@ -2292,7 +2287,7 @@ export class LoomStage extends ElementBase {
     const covers = waiting.length ? await this.#coversOf(waiting) : [];
     this.#deactivatePage();
     // Not awaited: the page is the visitor's again.
-    if (covers.length && this.isConnected) this.#coverUntilDrawn(covers, waiting);
+    if (covers.length) this.#coverUntilDrawn(covers, waiting);
     for (const stage of eager) if (!waiting.includes(stage) || !covers.length) void stage.ready;
   }
 
@@ -2302,36 +2297,41 @@ export class LoomStage extends ElementBase {
    * transition's density, which may be lower than the screen's).
    */
   async #coversOf(stages) {
-    const still = await this._still();
     const canvas = this.#canvas;
-    if (!still || !canvas) return [];
+    if (!canvas || !this.#compositor?.drawn) return [];
     const frame = canvas.getBoundingClientRect();
-    const sx = still.width / frame.width;
-    const sy = still.height / frame.height;
-    const covers = [];
+    const sx = canvas.width / frame.width;
+    const sy = canvas.height / frame.height;
+    const parts = [];
     for (const stage of stages) {
       const r = stage.getBoundingClientRect();
-      const left = Math.max(frame.left, r.left - COVER_MARGIN);
-      const top = Math.max(frame.top, r.top - COVER_MARGIN);
-      const right = Math.min(frame.right, r.right + COVER_MARGIN);
-      const bottom = Math.min(frame.bottom, r.bottom + COVER_MARGIN);
-      if (right <= left || bottom <= top) continue;
+      // In whole pixels of the picture: each is copied as it is.
+      const x = Math.max(0, Math.floor((r.left - COVER_MARGIN - frame.left) * sx));
+      const y = Math.max(0, Math.floor((r.top - COVER_MARGIN - frame.top) * sy));
+      const width = Math.min(canvas.width, Math.ceil((r.right + COVER_MARGIN - frame.left) * sx)) - x;
+      const height = Math.min(canvas.height, Math.ceil((r.bottom + COVER_MARGIN - frame.top) * sy)) - y;
+      if (width <= 0 || height <= 0) continue;
       const cover = document.createElement('canvas');
-      cover.width = Math.max(1, Math.round((right - left) * sx));
-      cover.height = Math.max(1, Math.round((bottom - top) * sy));
-      cover.getContext('2d').drawImage(still, (left - frame.left) * sx, (top - frame.top) * sy, cover.width, cover.height, 0, 0, cover.width, cover.height);
-      Object.assign(cover.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
-      covers.push(cover);
+      cover.className = 'loom-cover';
+      cover.setAttribute('aria-hidden', 'true');
+      cover.width = width;
+      cover.height = height;
+      Object.assign(cover.style, { left: `${frame.left + x / sx}px`, top: `${frame.top + y / sy}px`, width: `${width / sx}px`, height: `${height / sy}px` });
+      parts.push({ canvas: cover, x, y });
     }
-    return covers;
+    if (!parts.length) return [];
+    // In the page before they are drawn: in Safari a WebGPU canvas at rest loses what it shows when it is moved.
+    const covers = parts.map((part) => part.canvas);
+    this.append(...covers);
+    const drawn = await this.#compositor.show(parts);
+    // On screen before the view goes back to the page, which is a long frame of its own.
+    if (drawn) await afterLiveFrame();
+    if (drawn && canvas === this.#canvas && this.isConnected) return covers;
+    for (const cover of covers) cover.remove();
+    return [];
   }
 
   async #coverUntilDrawn(covers, waiting) {
-    for (const cover of covers) {
-      cover.className = 'loom-cover';
-      cover.setAttribute('aria-hidden', 'true');
-      this.append(cover);
-    }
     const { scrollY: shownAt } = window;
     const done = new AbortController();
     // The line of light passes over each stage as its cover goes; not when another transition of

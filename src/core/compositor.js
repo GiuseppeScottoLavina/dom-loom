@@ -1,3 +1,4 @@
+import { straighten } from './pixels.js';
 import { overlays } from './overlays.js';
 import { mapOpening, mapThrough } from './mapper.js';
 import { mapperTables, primitives } from './primitives.js';
@@ -252,30 +253,65 @@ export function createCompositor(runtime, stage) {
       }
 
       /**
-       * The frame being drawn, once more in a canvas of its own, as a 2D canvas (null without a
-       * second WebGPU context). Not read from the stage's canvas: in Safari a WebGPU canvas that
-       * is drawn and read in one task shows the next of its buffers instead, with an older
-       * picture or nothing, until it is drawn again (filmed on iPadOS 27.2).
+       * The frame being drawn, once more in a texture of its own, for those who asked for it.
+       * Not read from the stage's canvas: in Safari a WebGPU canvas that is drawn and read in one
+       * task shows the next of its buffers instead, with an older picture or nothing, until it is
+       * drawn again (filmed on iPadOS 27.2). Nor from any canvas: Safari holds the page until the
+       * GPU has finished (13 to 38 ms on an iPad Pro M1).
        */
       function drawStill(frame, clearValue) {
-        const doc = stage.ownerDocument;
-        const scratch = doc.createElement('canvas');
-        scratch.width = frame.width;
-        scratch.height = frame.height;
-        const target = scratch.getContext('webgpu');
-        if (!target) return null;
-        target.configure({ device, format, alphaMode: context.alphaMode ?? 'opaque' });
-        // An encoder of its own: the picture must be there before this task ends.
+        const { width, height } = frame;
+        const texture = device.createTexture({
+          label: 'domloom-still',
+          size: [width, height],
+          format,
+          usage: TexUsage.RENDER_ATTACHMENT | TexUsage.COPY_SRC | TexUsage.TEXTURE_BINDING,
+        });
+        // An encoder of its own: the page may change before the host submits the frame's.
         const encoder = device.createCommandEncoder({ label: 'domloom-still' });
-        drawScene(encoder, target.getCurrentTexture().createView(), clearValue, frame);
+        drawScene(encoder, texture.createView(), clearValue, frame);
+        const waiters = [...stillRequests];
+        const taken = waiters.map((waiter) => waiter.take(encoder, texture));
         device.queue.submit([encoder.finish()]);
-        const still = doc.createElement('canvas');
-        still.width = frame.width;
-        still.height = frame.height;
-        still.getContext('2d').drawImage(scratch, 0, 0);
-        target.unconfigure();
-        scratch.width = scratch.height = 1;
-        return still;
+        waiters.forEach((waiter, i) => waiter.finish(taken[i]));
+        texture.destroy();
+      }
+
+      /** Copies the frame's pixels, scaled to a size, into a buffer. Returns what reads it once the GPU has drawn. */
+      function readBack(encoder, texture, width, height) {
+        const small = device.createTexture({
+          label: 'domloom-pixels',
+          size: [width, height],
+          format: 'rgba8unorm',
+          usage: TexUsage.RENDER_ATTACHMENT | TexUsage.COPY_SRC,
+        });
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view: small.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }],
+        });
+        pass.setPipeline(blit);
+        pass.setBindGroup(0, device.createBindGroup({
+          layout: blit.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: sampler }, { binding: 1, resource: texture.createView() }],
+        }));
+        pass.draw(3);
+        pass.end();
+        const row = Math.ceil(width * 4 / 256) * 256; // WebGPU's rule for a row of a buffer
+        const buffer = device.createBuffer({ label: 'domloom-pixels', size: row * height, usage: GPUUsage.COPY_DST | GPUUsage.MAP_READ });
+        encoder.copyTextureToBuffer({ texture: small }, { buffer, bytesPerRow: row }, [width, height]);
+        return async () => {
+          small.destroy();
+          try {
+            await buffer.mapAsync(globalThis.GPUMapMode.READ);
+            const mapped = new Uint8Array(buffer.getMappedRange());
+            const data = new Uint8ClampedArray(width * height * 4);
+            for (let y = 0; y < height; y++) data.set(mapped.subarray(y * row, y * row + width * 4), y * width * 4);
+            return straighten(data, (context.alphaMode ?? 'opaque') === 'opaque');
+          } catch {
+            return null; // the device is lost
+          } finally {
+            buffer.destroy();
+          }
+        };
       }
 
       function drawScene(encoder, view, clearValue, frame) {
@@ -357,12 +393,13 @@ export function createCompositor(runtime, stage) {
 
       // An offscreen host may never draw the requested picture. Clear timers
       // and abort handlers on every exit, including teardown and supersession.
-      function waitForFrame(queue, version, timeoutMs, signal, height) {
+      function waitForFrame(queue, version, timeoutMs, signal, height, take) {
         if (destroyed || signal?.aborted) return Promise.resolve(false);
         return new Promise((resolve) => {
           const waiter = {
             version,
             height,
+            take,
             finish(value) {
               clearTimeout(timer);
               signal?.removeEventListener('abort', abort);
@@ -395,9 +432,31 @@ export function createCompositor(runtime, stage) {
           if (sourceVersion > version && fits(height) && !destroyed && !signal?.aborted) return Promise.resolve(true);
           return waitForFrame(versionWaiters, version, timeoutMs, signal, height);
         },
-        /** Draws a frame, and resolves with a copy of it, a 2D canvas; null without one. */
-        async still(timeoutMs = 250) {
-          return (await waitForFrame(stillRequests, null, timeoutMs)) || null;
+        /**
+         * Draws a frame, and resolves with its pixels at a size (RGBA, for an ImageData); null without
+         * them. The page goes on while the GPU draws them and hands them over.
+         */
+        async pixels(width, height, timeoutMs = 250) {
+          const read = await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined,
+            (encoder, texture) => readBack(encoder, texture, width, height));
+          return read ? read() : null;
+        },
+        /**
+         * Draws a frame, and shows parts of it in canvases of the page: `parts` are
+         * `{ canvas, x, y }`, in the frame's pixels, each as large as its canvas. Resolves with
+         * whether it did. The pixels never leave the GPU.
+         */
+        async show(parts, timeoutMs = 250) {
+          return Boolean(await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined, (encoder, texture) => {
+            for (const { canvas, x, y } of parts) {
+              const { width, height } = canvas;
+              const target = x + width <= texture.width && y + height <= texture.height && canvas.getContext('webgpu');
+              if (!target) return false;
+              target.configure({ device, format, alphaMode: context.alphaMode ?? 'opaque', usage: TexUsage.RENDER_ATTACHMENT | TexUsage.COPY_DST });
+              encoder.copyTextureToTexture({ texture, origin: [x, y] }, { texture: target.getCurrentTexture() }, [width, height]);
+            }
+            return true;
+          }));
         },
         /** The vertical scale the host gives the content, to fit a picture of another height to the canvas. */
         get fill() {
@@ -545,10 +604,7 @@ export function createCompositor(runtime, stage) {
           if (stillRequests.size && frame.sourceReady) {
             // The ghost of this frame is in the host's encoder, not submitted yet: the next one.
             if (captures) context.requestRender();
-            else {
-              const still = drawStill(frame, clearValue);
-              for (const waiter of stillRequests) waiter.finish(still);
-            }
+            else drawStill(frame, clearValue);
           }
           // The host submits this encoder before any later upload, so the ghost holds
           // this picture even if the page changes right after these promises resolve.

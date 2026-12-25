@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { definePlugin, NO_TARGET } from '@giuseppe-scotto-lavina/html-in-canvas-polyfill/effects';
 import { createCompositor, createPace } from '../src/core/compositor.js';
+import { straighten } from '../src/core/pixels.js';
 import { definePrimitive } from '../src/core/primitives.js';
 import { sharedDevice } from '../src/core/runtime.js';
 import { FIELD_COLS, FIELD_ROWS, ITEM_FLOATS, Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
@@ -9,8 +10,9 @@ import { GHOST } from '../src/primitives/ghost.js';
 import { SHIFT } from '../src/primitives/shift.js';
 
 // The presenter supplies these WebGPU constants in the browser.
-globalThis.GPUBufferUsage ??= { UNIFORM: 1, STORAGE: 2, COPY_DST: 4 };
-globalThis.GPUTextureUsage ??= { TEXTURE_BINDING: 1, RENDER_ATTACHMENT: 2 };
+globalThis.GPUBufferUsage ??= { UNIFORM: 1, STORAGE: 2, COPY_DST: 4, MAP_READ: 8 };
+globalThis.GPUMapMode ??= { READ: 1 };
+globalThis.GPUTextureUsage ??= { TEXTURE_BINDING: 1, RENDER_ATTACHMENT: 2, COPY_SRC: 4, COPY_DST: 8 };
 
 function gpu(limits = { maxBufferSize: 268435456, maxStorageBufferBindingSize: 134217728 }) {
   const log = { pipelines: [], layouts: [], groups: [], textures: [], writes: [], submits: [], copies: [] };
@@ -28,16 +30,32 @@ function gpu(limits = { maxBufferSize: 268435456, maxStorageBufferBindingSize: 1
     createShaderModule(desc) { return desc; },
     createSampler(desc) { return desc; },
     createTexture({ size: [width, height], label }) {
-      const texture = { width, height, label, views: 0, createView() { this.views++; return {}; }, destroy() {} };
+      const texture = { width, height, label, views: 0, destroyed: false, createView() { this.views++; return {}; }, destroy() { this.destroyed = true; } };
       log.textures.push(texture);
       return texture;
     },
     createCommandEncoder({ label } = {}) {
-      return { label, beginRenderPass: pass, finish() { return { label }; } };
+      return {
+        label,
+        beginRenderPass: pass,
+        copyTextureToTexture(from, to, size) { log.copies.push({ from, to, size }); },
+        // Each row says which one it is.
+        copyTextureToBuffer(from, { buffer, bytesPerRow }, [, height]) {
+          for (let y = 0; y < height; y++) buffer.bytes.fill(y, y * bytesPerRow, (y + 1) * bytesPerRow);
+        },
+        finish() { return { label }; },
+      };
     },
     createBuffer(desc) {
       assert.ok(desc.size <= limits.maxBufferSize);
-      return { ...desc, destroyed: false, destroy() { this.destroyed = true; } };
+      return {
+        ...desc,
+        bytes: new Uint8Array(desc.label === 'domloom-pixels' ? desc.size : 0),
+        async mapAsync() {},
+        getMappedRange() { return this.bytes.buffer; },
+        destroyed: false,
+        destroy() { this.destroyed = true; },
+      };
     },
     queue: {
       writeBuffer(buffer, offset, data, start = 0, size = data.length - start) {
@@ -218,39 +236,45 @@ test('a polyfill picture maps through its fill scale and remains finite at zero 
   instance.destroy();
 });
 
-test('a still copies the drawn frame from its own WebGPU canvas, never by reading the visible stage canvas', async () => {
+test('the pixels of a frame are drawn apart and read without waiting, never from a canvas', async () => {
   const device = gpu();
-  const stage = stageFixture();
-  const visible = { id: 'visible-stage-canvas' };
-  const canvases = [];
-  stage.canvas = visible;
-  stage.ownerDocument = {
-    createElement(name) {
-      assert.equal(name, 'canvas');
-      const canvas = {
-        width: 0, height: 0,
-        getContext(kind) {
-          if (kind === 'webgpu') return {
-            configure() {},
-            getCurrentTexture() { return { createView() { return {}; } }; },
-            unconfigure() {},
-          };
-          return { drawImage(source) { device.log.copies.push({ target: canvas, source }); } };
-        },
-      };
-      canvases.push(canvas);
-      return canvas;
-    },
-  };
-  const { instance, draw } = await mount(device, stage);
-  const stillPromise = stage.compositor.still();
+  const { instance, draw, stage } = await mount(device);
+  const pending = stage.compositor.pixels(50, 40);
   draw();
-  const still = await stillPromise;
-  assert.equal(still, canvases[1]);
-  assert.deepEqual(device.log.copies, [{ target: canvases[1], source: canvases[0] }]);
-  assert.notEqual(device.log.copies[0].source, visible);
+  const data = await pending;
+  assert.equal(data.length, 50 * 40 * 4);
+  // The rows of a WebGPU buffer are padded: each lands where its picture has it, opaque.
+  assert.deepEqual([...data.subarray(0, 4)], [0, 0, 0, 255]);
+  assert.deepEqual([...data.subarray(39 * 200, 39 * 200 + 4)], [39, 39, 39, 255]);
   assert.deepEqual(device.log.submits, [{ label: 'domloom-still' }]);
+  assert.deepEqual(device.log.textures.slice(-2).map((t) => [t.label, t.width, t.height, t.destroyed]),
+    [['domloom-still', 100, 100, true], ['domloom-pixels', 50, 40, true]]);
   instance.destroy();
+});
+
+test('parts of a frame are shown in canvases on the GPU, and not past its edges', async () => {
+  const device = gpu();
+  const { instance, draw, stage } = await mount(device);
+  const shown = [];
+  const canvas = (width, height) => ({
+    width, height,
+    getContext: (kind) => kind === 'webgpu' && { configure: (options) => shown.push(options.usage), getCurrentTexture: () => ({ of: width }) },
+  });
+  const good = stage.compositor.show([{ canvas: canvas(30, 20), x: 70, y: 80 }]);
+  draw();
+  assert.equal(await good, true);
+  assert.deepEqual(device.log.copies.map((c) => [c.from.origin, c.to.texture.of, c.size]), [[[70, 80], 30, [30, 20]]]);
+  assert.equal(shown.length, 1);
+  const bad = stage.compositor.show([{ canvas: canvas(30, 20), x: 71, y: 80 }]);
+  draw();
+  assert.equal(await bad, false);
+  assert.equal(device.log.copies.length, 1);
+  instance.destroy();
+});
+
+test('a see-through picture is given back its own colours', () => {
+  assert.deepEqual([...straighten(new Uint8ClampedArray([64, 32, 0, 128, 9, 8, 7, 255, 0, 0, 0, 0]), false)], [128, 64, 0, 128, 9, 8, 7, 255, 0, 0, 0, 0]);
+  assert.deepEqual([...straighten(new Uint8ClampedArray([64, 32, 0, 128]), true)], [64, 32, 0, 255]);
 });
 
 test('a fresh compositor uploads its own copy of an active displacement field after recovery', async () => {
