@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -113,21 +117,49 @@
         transition has ended.
       </p>
       <section class="example" id="cut-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <form>
-              <h3 data-morph="title">Choose a class</h3>
-              <label><input type="radio" name="class" value="Ranger" checked> Ranger</label>
-              <label><input type="radio" name="class" value="Warden"> Warden</label>
-              <button data-morph="action">Ready</button>
-            </form>
-            <section hidden>
-              <h3 data-morph="title">Ready</h3>
-              <p>Class: <strong></strong></p>
-              <button type="button" data-morph="action">Change class</button>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <form>
+    <h3 data-morph="title">Choose a class</h3>
+    <label><input type="radio" name="class" value="Ranger" checked> Ranger</label>
+    <label><input type="radio" name="class" value="Warden"> Warden</label>
+    <button data-morph="action">Ready</button>
+  </form>
+  <section hidden>
+    <h3 data-morph="title">Ready</h3>
+    <p>Class: <strong></strong></p>
+    <button type="button" data-morph="action">Change class</button>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"title"</span><span class="tok-punct">&gt;</span>Choose a class<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"class"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Ranger"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Ranger<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"class"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Warden"</span><span class="tok-punct">&gt;</span> Warden<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"action"</span><span class="tok-punct">&gt;</span>Ready<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">hidden</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"title"</span><span class="tok-punct">&gt;</span>Ready<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Class: <span class="tok-punct">&lt;</span><span class="tok-tag">strong</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">strong</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"action"</span><span class="tok-punct">&gt;</span>Change class<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#cut-example loom-stage'</span>);
+<span class="tok-key">const</span> form = stage.querySelector(<span class="tok-string">'form'</span>);
+<span class="tok-key">const</span> ready = stage.querySelector(<span class="tok-string">'section'</span>);
+form.addEventListener(<span class="tok-string">'submit'</span>, <span class="tok-key">async</span> (event) =&gt; {
+  event.preventDefault();
+  <span class="tok-key">await</span> stage.transition(() =&gt; {
+    ready.querySelector(<span class="tok-string">'strong'</span>).textContent = form.elements.<span class="tok-key">class</span>.value;
+    form.hidden = <span class="tok-key">true</span>;
+    ready.hidden = <span class="tok-key">false</span>;
+  });
+});
+ready.querySelector(<span class="tok-string">'button'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  stage.transition(() =&gt; {
+    ready.hidden = <span class="tok-key">true</span>;
+    form.hidden = <span class="tok-key">false</span>;
+  }, { direction: -<span class="tok-num">1</span> });
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#cut-example loom-stage');
           const form = stage.querySelector('form');
@@ -160,18 +192,42 @@
         and after the update. The rest of the stage stays still. A scoped cut does not match <code class="short">data-morph</code> keys.
       </p>
       <section class="example" id="scope-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <h3>Codex</h3>
-            <article>
-              <p><strong>Entry 1</strong> · The ferries run at night, and only by the harbour lights.</p>
-            </article>
-            <div>
-              <button type="button" data-move="-1">Previous</button>
-              <button type="button" data-move="1">Next</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <h3>Codex</h3>
+  <article>
+    <p><strong>Entry 1</strong> · The ferries run at night, and only by the harbour lights.</p>
+  </article>
+  <div>
+    <button type="button" data-move="-1">Previous</button>
+    <button type="button" data-move="1">Next</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Codex<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">strong</span><span class="tok-punct">&gt;</span>Entry 1<span class="tok-punct">&lt;/</span><span class="tok-tag">strong</span><span class="tok-punct">&gt;</span> · The ferries run at night, and only by the harbour lights.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-move</span>=<span class="tok-string">"-1"</span><span class="tok-punct">&gt;</span>Previous<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-move</span>=<span class="tok-string">"1"</span><span class="tok-punct">&gt;</span>Next<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#scope-example loom-stage'</span>);
+<span class="tok-key">const</span> article = stage.querySelector(<span class="tok-string">'article'</span>);
+<span class="tok-key">const</span> entries = [
+  <span class="tok-string">'The ferries run at night, and only by the harbour lights.'</span>,
+  <span class="tok-string">'The lighthouse keeper keeps a ledger of every ship that never came back.'</span>,
+  <span class="tok-string">'Below the pier there is a door that only opens at low tide.'</span>,
+];
+<span class="tok-key">let</span> at = <span class="tok-num">0</span>;
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> step = Number(event.target.closest(<span class="tok-string">'button'</span>)?.dataset.move);
+  <span class="tok-key">if</span> (!step) <span class="tok-key">return</span>;
+  at = (at + step + entries.length) % entries.length;
+  stage.transition(() =&gt; {
+    article.innerHTML = <span class="tok-string">`&lt;p&gt;&lt;strong&gt;Entry ${at + 1}&lt;/strong&gt; · ${entries[at]}&lt;/p&gt;`</span>;
+  }, { scope: article, direction: step });
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#scope-example loom-stage');
           const article = stage.querySelector('article');
@@ -203,17 +259,31 @@
         by block.
       </p>
       <section class="example" id="reorder-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <ol>
-              <li>Ivy · 48,200</li>
-              <li>Bram · 122,900</li>
-              <li>Osei · 9,100</li>
-              <li>Lumi · 87,450</li>
-            </ol>
-            <button type="button">Shuffle</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <ol>
+    <li>Ivy · 48,200</li>
+    <li>Bram · 122,900</li>
+    <li>Osei · 9,100</li>
+    <li>Lumi · 87,450</li>
+  </ol>
+  <button type="button">Shuffle</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Ivy · 48,200<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Bram · 122,900<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Osei · 9,100<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Lumi · 87,450<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Shuffle<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#reorder-example loom-stage'</span>);
+<span class="tok-key">const</span> list = stage.querySelector(<span class="tok-string">'ol'</span>);
+stage.querySelector(<span class="tok-string">'button'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  <span class="tok-key">const</span> rows = [...list.children];
+  <span class="tok-key">const</span> shuffled = rows.slice().sort(() =&gt; Math.random() - <span class="tok-num">0.5</span>);
+  stage.transition(() =&gt; list.append(...shuffled), { morph: rows, cut: <span class="tok-key">false</span> });
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#reorder-example loom-stage');
           const list = stage.querySelector('ol');
@@ -235,18 +305,37 @@
         <code class="short">dom-loom/melt</code>; without them the name is unknown and the blade is used.
       </p>
       <section class="example" id="styles-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <article>
-              <h3>Chapter 1</h3>
-              <p>The tide went out further than anyone remembered, and the old road came up out of the sand.</p>
-            </article>
-            <div>
-              <button type="button" data-style="curl">Turn the page</button>
-              <button type="button" data-style="melt">Melt it</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <article>
+    <h3>Chapter 1</h3>
+    <p>The tide went out further than anyone remembered, and the old road came up out of the sand.</p>
+  </article>
+  <div>
+    <button type="button" data-style="curl">Turn the page</button>
+    <button type="button" data-style="melt">Melt it</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Chapter 1<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>The tide went out further than anyone remembered, and the old road came up out of the sand.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-style</span>=<span class="tok-string">"curl"</span><span class="tok-punct">&gt;</span>Turn the page<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-style</span>=<span class="tok-string">"melt"</span><span class="tok-punct">&gt;</span>Melt it<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#styles-example loom-stage'</span>);
+<span class="tok-key">const</span> article = stage.querySelector(<span class="tok-string">'article'</span>);
+<span class="tok-key">let</span> chapter = <span class="tok-num">1</span>;
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> style = event.target.closest(<span class="tok-string">'button'</span>)?.dataset.style;
+  <span class="tok-key">if</span> (!style) <span class="tok-key">return</span>;
+  chapter += <span class="tok-num">1</span>;
+  stage.transition(() =&gt; {
+    article.querySelector(<span class="tok-string">'h3'</span>).textContent = <span class="tok-string">`Chapter ${chapter}`</span>;
+  }, { style });
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#styles-example loom-stage');
           const article = stage.querySelector('article');
@@ -278,22 +367,56 @@
         <code class="short">stage.discard(card)</code> does it for a removal.
       </p>
       <section class="example" id="page-example">
-        <script type="text/html">
-          <nav aria-label="Views" class="page-nav">
-            <button type="button" data-view="0" aria-current="page">Lab</button>
-            <button type="button" data-view="1">Recipes</button>
-            <button type="button" data-view="2">Stock</button>
-          </nav>
-          <loom-stage page>
-            <section>
-              <h3 data-morph="title">Lab</h3>
-              <p>Weigh the dry mix, then the eggs.</p>
-              <loom-stage loading="lazy">
-                <label><input type="checkbox" role="switch" checked> Night mix</label>
-              </loom-stage>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><nav aria-label="Views" class="page-nav">
+  <button type="button" data-view="0" aria-current="page">Lab</button>
+  <button type="button" data-view="1">Recipes</button>
+  <button type="button" data-view="2">Stock</button>
+</nav>
+<loom-stage page>
+  <section>
+    <h3 data-morph="title">Lab</h3>
+    <p>Weigh the dry mix, then the eggs.</p>
+    <loom-stage loading="lazy">
+      <label><input type="checkbox" role="switch" checked> Night mix</label>
+    </loom-stage>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">nav</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Views"</span> <span class="tok-attr">class</span>=<span class="tok-string">"page-nav"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-view</span>=<span class="tok-string">"0"</span> <span class="tok-attr">aria-current</span>=<span class="tok-string">"page"</span><span class="tok-punct">&gt;</span>Lab<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-view</span>=<span class="tok-string">"1"</span><span class="tok-punct">&gt;</span>Recipes<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-view</span>=<span class="tok-string">"2"</span><span class="tok-punct">&gt;</span>Stock<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">nav</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">page</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"title"</span><span class="tok-punct">&gt;</span>Lab<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Weigh the dry mix, then the eggs.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"checkbox"</span> <span class="tok-attr">role</span>=<span class="tok-string">"switch"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Night mix<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#page-example .page-nav { display: flex; gap: 8px; }
+#page-example loom-stage[page] { min-height: 160px; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> views = [
+  <span class="tok-string">'&lt;h3 data-morph="title"&gt;Lab&lt;/h3&gt;&lt;p&gt;Weigh the dry mix, then the eggs.&lt;/p&gt;&lt;loom-stage loading="lazy"&gt;&lt;label&gt;&lt;input type="checkbox" role="switch" checked&gt; Night mix&lt;/label&gt;&lt;/loom-stage&gt;'</span>,
+  <span class="tok-string">'&lt;h3 data-morph="title"&gt;Recipes&lt;/h3&gt;&lt;p&gt;Twelve recipes in the book. Tiger nut is the last one tried.&lt;/p&gt;'</span>,
+  <span class="tok-string">'&lt;p&gt;Forty raw materials.&lt;/p&gt;&lt;h3 data-morph="title"&gt;Stock&lt;/h3&gt;&lt;p&gt;Fishmeal runs low.&lt;/p&gt;'</span>,
+];
+<span class="tok-key">const</span> nav = document.querySelector(<span class="tok-string">'#page-example .page-nav'</span>);
+<span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#page-example loom-stage[page]'</span>);
+<span class="tok-key">let</span> current = <span class="tok-num">0</span>;
+nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> button = event.target.closest(<span class="tok-string">'button'</span>);
+  <span class="tok-key">if</span> (!button) <span class="tok-key">return</span>;
+  <span class="tok-key">const</span> next = Number(button.dataset.view);
+  <span class="tok-key">if</span> (next === current) <span class="tok-key">return</span>;
+  <span class="tok-key">const</span> direction = next &gt; current ? <span class="tok-num">1</span> : -<span class="tok-num">1</span>;
+  current = next;
+  <span class="tok-key">for</span> (<span class="tok-key">const</span> b <span class="tok-key">of</span> nav.querySelectorAll(<span class="tok-string">'button'</span>)) b.toggleAttribute(<span class="tok-string">'aria-current'</span>, b === button);
+  stage.transition(() =&gt; {
+    stage.querySelector(<span class="tok-string">'section'</span>).innerHTML = views[next];
+  }, { style: <span class="tok-string">'curl'</span>, direction });
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const views = [
             '<h3 data-morph="title">Lab</h3><p>Weigh the dry mix, then the eggs.</p><loom-stage loading="lazy"><label><input type="checkbox" role="switch" checked> Night mix</label></loom-stage>',
@@ -332,20 +455,45 @@
         has an element you just added assemble block by block.
       </p>
       <section class="example" id="discard-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <ul>
-              <li>Quest: the drowned bell</li>
-              <li>Quest: the salt road</li>
-              <li>Quest: the night ferry</li>
-            </ul>
-            <div>
-              <button type="button" data-do="crumble">Abandon the first</button>
-              <button type="button" data-do="shatter">Shatter the first</button>
-              <button type="button" data-do="add">New quest</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <ul>
+    <li>Quest: the drowned bell</li>
+    <li>Quest: the salt road</li>
+    <li>Quest: the night ferry</li>
+  </ul>
+  <div>
+    <button type="button" data-do="crumble">Abandon the first</button>
+    <button type="button" data-do="shatter">Shatter the first</button>
+    <button type="button" data-do="add">New quest</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Quest: the drowned bell<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Quest: the salt road<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Quest: the night ferry<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"crumble"</span><span class="tok-punct">&gt;</span>Abandon the first<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"shatter"</span><span class="tok-punct">&gt;</span>Shatter the first<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"add"</span><span class="tok-punct">&gt;</span>New quest<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#discard-example loom-stage'</span>);
+<span class="tok-key">const</span> list = stage.querySelector(<span class="tok-string">'ul'</span>);
+<span class="tok-key">let</span> count = <span class="tok-num">0</span>;
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> action = event.target.closest(<span class="tok-string">'button'</span>)?.dataset.do;
+  <span class="tok-key">const</span> first = list.firstElementChild;
+  <span class="tok-key">if</span> (action === <span class="tok-string">'crumble'</span> &amp;&amp; first) stage.discard(first);
+  <span class="tok-key">if</span> (action === <span class="tok-string">'shatter'</span> &amp;&amp; first) stage.discard(first, <span class="tok-key">undefined</span>, { exit: <span class="tok-string">'shatter'</span> });
+  <span class="tok-key">if</span> (action === <span class="tok-string">'add'</span>) {
+    <span class="tok-key">const</span> item = document.createElement(<span class="tok-string">'li'</span>);
+    item.textContent = <span class="tok-string">`Quest: rumour ${++count}`</span>;
+    list.append(item);
+    stage.reveal(item);
+  }
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#discard-example loom-stage');
           const list = stage.querySelector('ul');

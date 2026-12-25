@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -106,14 +110,10 @@
       </p>
 
       <h2 id="install">Install <a class="anchor" href="#install" aria-label="Link to “Install”">#</a></h2>
-      <pre data-lang="sh">
-        npm install dom-loom
-      </pre>
+      <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre><code>npm install dom-loom</code></pre></figure>
       <p>Import the stylesheet and the library once, in your app’s entry module:</p>
-      <pre data-lang="js">
-        import 'dom-loom/style.css';
-        import 'dom-loom';
-      </pre>
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> <span class="tok-string">'dom-loom/style.css'</span>;
+<span class="tok-key">import</span> <span class="tok-string">'dom-loom'</span>;</code></pre></figure>
       <p>
         <code class="short">dom-loom</code> brings every component; <a href="#only-what-you-use">you can import fewer</a>.
         Serve the page from <code class="short">localhost</code> or HTTPS: WebGPU needs a secure context.
@@ -125,19 +125,33 @@
         is the HTML you already know: DomLoom recognises the standard elements inside a stage.
       </p>
       <section class="example" id="first">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <form>
-              <label>Callsign <input name="callsign" required></label>
-              <label><input type="radio" name="role" value="scout" checked> Scout</label>
-              <label><input type="radio" name="role" value="medic"> Medic</label>
-              <input type="range" name="altitude" min="300" max="3000" aria-label="Altitude">
-              <label><input type="checkbox" role="switch" name="nv"> Night vision</label>
-              <button hold="900ms">Deploy</button>
-              <output></output>
-            </form>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <form>
+    <label>Callsign <input name="callsign" required></label>
+    <label><input type="radio" name="role" value="scout" checked> Scout</label>
+    <label><input type="radio" name="role" value="medic"> Medic</label>
+    <input type="range" name="altitude" min="300" max="3000" aria-label="Altitude">
+    <label><input type="checkbox" role="switch" name="nv"> Night vision</label>
+    <button hold="900ms">Deploy</button>
+    <output></output>
+  </form>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Callsign <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">name</span>=<span class="tok-string">"callsign"</span> <span class="tok-attr">required</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"role"</span> <span class="tok-attr">value</span>=<span class="tok-string">"scout"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Scout<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"role"</span> <span class="tok-attr">value</span>=<span class="tok-string">"medic"</span><span class="tok-punct">&gt;</span> Medic<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"range"</span> <span class="tok-attr">name</span>=<span class="tok-string">"altitude"</span> <span class="tok-attr">min</span>=<span class="tok-string">"300"</span> <span class="tok-attr">max</span>=<span class="tok-string">"3000"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Altitude"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"checkbox"</span> <span class="tok-attr">role</span>=<span class="tok-string">"switch"</span> <span class="tok-attr">name</span>=<span class="tok-string">"nv"</span><span class="tok-punct">&gt;</span> Night vision<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">hold</span>=<span class="tok-string">"900ms"</span><span class="tok-punct">&gt;</span>Deploy<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> form = document.querySelector(<span class="tok-string">'#first form'</span>);
+form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; {
+  event.preventDefault();
+  form.querySelector(<span class="tok-string">'output'</span>).value = <span class="tok-string">`Deployed: ${form.elements.callsign.value}`</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const form = document.querySelector('#first form');
           form.addEventListener('submit', (event) => {
@@ -185,11 +199,20 @@
         If the compositor fails, the stage fires <code class="short">loom-fallback</code> and goes back to plain HTML.
       </p>
       <section class="example" id="path">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <p>This stage runs on <output>…</output></p>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <p>This stage runs on <output>…</output></p>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>This stage runs on <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>…<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#path loom-stage'</span>);
+<span class="tok-key">const</span> out = stage.querySelector(<span class="tok-string">'output'</span>);
+stage.ready.then((renderer) =&gt; {
+  out.value = renderer === <span class="tok-string">'webgpu'</span> ? <span class="tok-string">`WebGPU, ${stage.dataset.mode} HTML-in-Canvas`</span> : <span class="tok-string">'plain HTML (no WebGPU)'</span>;
+});
+stage.addEventListener(<span class="tok-string">'loom-fallback'</span>, (event) =&gt; {
+  out.value = <span class="tok-string">`plain HTML (${event.detail.error?.message ?? 'the GPU failed'})`</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#path loom-stage');
           const out = stage.querySelector('output');
@@ -222,21 +245,21 @@
         </tbody>
       </table>
       <p>A nav in a header 70 pixels tall keeps the header’s height and colour:</p>
-      <pre data-lang="html">
-        &lt;header style="display: flex; height: 70px"&gt;
-          &lt;loom-stage bare fill&gt;
-            &lt;nav aria-label="Main" current="line"&gt;…&lt;/nav&gt;
-          &lt;/loom-stage&gt;
-        &lt;/header&gt;
-      </pre>
+      <figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">header</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex; <span class="tok-attr">height:</span> 70px"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">bare</span> <span class="tok-attr">fill</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">nav</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Main"</span> <span class="tok-attr">current</span>=<span class="tok-string">"line"</span><span class="tok-punct">&gt;</span>…<span class="tok-punct">&lt;/</span><span class="tok-tag">nav</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">header</span><span class="tok-punct">&gt;</span></code></pre></figure>
       <p>These are boolean attributes: to turn one off, remove it. Try the sound:</p>
       <section class="example" id="sound">
-        <script type="text/html">
-          <loom-stage sound loading="lazy">
-            <label><input type="checkbox" role="switch"> Comms</label>
-            <button type="button">Ping</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage sound loading="lazy">
+  <label><input type="checkbox" role="switch"> Comms</label>
+  <button type="button">Ping</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">sound</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"checkbox"</span> <span class="tok-attr">role</span>=<span class="tok-string">"switch"</span><span class="tok-punct">&gt;</span> Comms<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Ping<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Turn your volume up, then flip the switch and press Ping.</p>
       </section>
 
@@ -248,31 +271,25 @@
         <code class="short">defineStrings</code> adds a language, or changes some of its words, before the stages start.
         A label or a description the page sets itself always wins.
       </p>
-      <pre data-lang="js">
-        import { defineStrings } from 'dom-loom';
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { defineStrings } <span class="tok-key">from</span> <span class="tok-string">'dom-loom'</span>;
 
-        defineStrings('de', {
-          remove: (label) =&gt; `${label} entfernen`,
-          dismiss: 'Schließen',
-        });
-      </pre>
+defineStrings(<span class="tok-string">'de'</span>, {
+  remove: (label) =&gt; <span class="tok-string">`${label} entfernen`</span>,
+  dismiss: <span class="tok-string">'Schließen'</span>,
+});</code></pre></figure>
 
       <h2 id="only-what-you-use">Import only what you use <a class="anchor" href="#only-what-you-use" aria-label="Link to “Import only what you use”">#</a></h2>
       <p>
         Each component brings its behaviour, its drawing in the default skin and the compositor primitives it
         needs, and the shader is built from those primitives only. Import the core and the components you use:
       </p>
-      <pre data-lang="js">
-        import 'dom-loom/core';     // &lt;loom-stage&gt;, transitions, buttons and hold, the focus reticle
-        import 'dom-loom/forms';    // choices, ranges, text fields, numbers
-        import 'dom-loom/tabs';
-      </pre>
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> <span class="tok-string">'dom-loom/core'</span>;     <span class="tok-comment">// &lt;loom-stage&gt;, transitions, buttons and hold, the focus reticle</span>
+<span class="tok-key">import</span> <span class="tok-string">'dom-loom/forms'</span>;    <span class="tok-comment">// choices, ranges, text fields, numbers</span>
+<span class="tok-key">import</span> <span class="tok-string">'dom-loom/tabs'</span>;</code></pre></figure>
       <p>And the stylesheets of what you use, instead of <code class="short">dom-loom/style.css</code>:</p>
-      <pre data-lang="css">
-        @import 'dom-loom/base.css';
-        @import 'dom-loom/skins/holo/base.css';   /* standard HTML */
-        @import 'dom-loom/skins/holo/toast.css';  /* and the attribute components you use */
-      </pre>
+      <figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>@import 'dom-loom/base.css';
+@import 'dom-loom/skins/holo/base.css';   /* standard HTML */
+@import 'dom-loom/skins/holo/toast.css';  /* and the attribute components you use */</code></pre></figure>
       <p>
         A component imported later, from a lazy chunk, joins the stages already running. The polyfill is
         loaded by the first stage that needs it, in its own chunk; on Chrome’s own HTML-in-Canvas its core is

@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -110,16 +114,22 @@
         skin its foil lights up the edges of the content as it turns. Its buttons still work where they are drawn.
       </p>
       <section class="example" id="tilt-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <article tilt>
-              <p class="loom-caption">Legendary</p>
-              <h3>Storm Lantern</h3>
-              <p>+12 light radius · Never goes out in the rain.</p>
-              <button type="button">Equip</button>
-            </article>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <article tilt>
+    <p class="loom-caption">Legendary</p>
+    <h3>Storm Lantern</h3>
+    <p>+12 light radius · Never goes out in the rain.</p>
+    <button type="button">Equip</button>
+  </article>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">article</span> <span class="tok-attr">tilt</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-caption"</span><span class="tok-punct">&gt;</span>Legendary<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Storm Lantern<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>+12 light radius · Never goes out in the rain.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Equip<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Move over the card slowly, then press Equip while it is turned.</p>
       </section>
 
@@ -130,20 +140,32 @@
         moves it curves like film, the more the faster. Touch and the trackpad scroll it as usual.
       </p>
       <section class="example" id="carousel-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div carousel id="levels" aria-label="Levels">
-              <article><h3>Harbour</h3><p>Night · Rain</p></article>
-              <article><h3>Dunes</h3><p>Noon · Wind</p></article>
-              <article><h3>Foundry</h3><p>Dusk · Sparks</p></article>
-              <article><h3>Glacier</h3><p>Dawn · Snow</p></article>
-            </div>
-            <div>
-              <button type="button" aria-controls="levels" data-step="-1" aria-label="Previous level">‹</button>
-              <button type="button" aria-controls="levels" data-step="1" aria-label="Next level">›</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div carousel id="levels" aria-label="Levels">
+    <article><h3>Harbour</h3><p>Night · Rain</p></article>
+    <article><h3>Dunes</h3><p>Noon · Wind</p></article>
+    <article><h3>Foundry</h3><p>Dusk · Sparks</p></article>
+    <article><h3>Glacier</h3><p>Dawn · Snow</p></article>
+  </div>
+  <div>
+    <button type="button" aria-controls="levels" data-step="-1" aria-label="Previous level">‹</button>
+    <button type="button" aria-controls="levels" data-step="1" aria-label="Next level">›</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">carousel</span> <span class="tok-attr">id</span>=<span class="tok-string">"levels"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Levels"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Harbour<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Night · Rain<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Dunes<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Noon · Wind<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Foundry<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Dusk · Sparks<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Glacier<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Dawn · Snow<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">article</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"levels"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"-1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Previous level"</span><span class="tok-punct">&gt;</span>‹<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"levels"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Next level"</span><span class="tok-punct">&gt;</span>›<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#levels { gap: 12px; }
+#levels &gt; article { width: 220px; padding: 16px; border: 1px solid #2b3766; }</code></pre></figure></div>
         <style class="example-css">
           #levels { gap: 12px; }
           #levels > article { width: 220px; padding: 16px; border: 1px solid #2b3766; }
@@ -159,19 +181,28 @@
         percent. Pulled past a limit, the panes stretch like rubber and spring back.
       </p>
       <section class="example" id="split-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div split>
-              <ul aria-label="Party">
-                <li>Ivy · Ranger</li>
-                <li>Bram · Warden</li>
-                <li>Osei · Scout</li>
-              </ul>
-              <hr aria-label="Resize the panes" aria-valuemin="25" aria-valuemax="75" aria-valuenow="40">
-              <p>Bram held the bridge while the others crossed. Osei found the second key in the reeds.</p>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div split>
+    <ul aria-label="Party">
+      <li>Ivy · Ranger</li>
+      <li>Bram · Warden</li>
+      <li>Osei · Scout</li>
+    </ul>
+    <hr aria-label="Resize the panes" aria-valuemin="25" aria-valuemax="75" aria-valuenow="40">
+    <p>Bram held the bridge while the others crossed. Osei found the second key in the reeds.</p>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">split</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Party"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Ivy · Ranger<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Bram · Warden<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Osei · Scout<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">hr</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Resize <span class="tok-attr">the</span> panes"</span> <span class="tok-attr">aria-valuemin</span>=<span class="tok-string">"25"</span> <span class="tok-attr">aria-valuemax</span>=<span class="tok-string">"75"</span> <span class="tok-attr">aria-valuenow</span>=<span class="tok-string">"40"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Bram held the bridge while the others crossed. Osei found the second key in the reeds.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Pull the splitter all the way to one side and let go. Focus it with Tab and press Home.</p>
       </section>
 
@@ -183,16 +214,23 @@
         touch, press and hold shows the glass above the finger; a plain tap is left alone.
       </p>
       <section class="example" id="loupe-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div loupe="3" loupe-size="180">
-              <p class="fine">Patch 2.4 · Rangers draw 6% faster · Wardens block 2 more hits · Lanterns last until dawn ·
-                The ferry leaves at 04:12, 04:40 and 05:08 · Dune wind shifts every 90 seconds · The foundry gate opens
-                when all three valves are shut · Glacier ice holds two players, not three.</p>
-              <button type="button">Read the full notes</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div loupe="3" loupe-size="180">
+    <p class="fine">Patch 2.4 · Rangers draw 6% faster · Wardens block 2 more hits · Lanterns last until dawn ·
+      The ferry leaves at 04:12, 04:40 and 05:08 · Dune wind shifts every 90 seconds · The foundry gate opens
+      when all three valves are shut · Glacier ice holds two players, not three.</p>
+    <button type="button">Read the full notes</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">loupe</span>=<span class="tok-string">"3"</span> <span class="tok-attr">loupe-size</span>=<span class="tok-string">"180"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">class</span>=<span class="tok-string">"fine"</span><span class="tok-punct">&gt;</span>Patch 2.4 · Rangers draw 6% faster · Wardens block 2 more hits · Lanterns last until dawn ·
+      The ferry leaves at 04:12, 04:40 and 05:08 · Dune wind shifts every 90 seconds · The foundry gate opens
+      when all three valves are shut · Glacier ice holds two players, not three.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Read the full notes<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.fine { max-width: 30em; font-size: 9px; line-height: 1.5; }</code></pre></figure></div>
         <style class="example-css">
           .fine { max-width: 30em; font-size: 9px; line-height: 1.5; }
         </style>
@@ -205,15 +243,21 @@
         <code class="short">lit="0.6"</code> sets the intensity (1 by default). It moves no pixel, so the inputs inside keep working as usual.
       </p>
       <section class="example" id="lit-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <section lit>
-              <h3>Vault 7</h3>
-              <p>Combination: three numbers between 0 and 99.</p>
-              <label>First number <input type="number" min="0" max="99" value="42"></label>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <section lit>
+    <h3>Vault 7</h3>
+    <p>Combination: three numbers between 0 and 99.</p>
+    <label>First number <input type="number" min="0" max="99" value="42"></label>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">lit</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Vault 7<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Combination: three numbers between 0 and 99.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>First number <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"number"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"99"</span> <span class="tok-attr">value</span>=<span class="tok-string">"42"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>[lit] { padding: 18px; border: 1px solid #2b3766; }</code></pre></figure></div>
         <style class="example-css">
           [lit] { padding: 18px; border: 1px solid #2b3766; }
         </style>
@@ -228,15 +272,20 @@
         finger stirs sideways and still scrolls and zooms the page.
       </p>
       <section class="example" id="fluid-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <section fluid>
-              <h3>Depth gauge</h3>
-              <p>Current 18 m · Max 31 m · Water 11 °C</p>
-              <button type="button">Surface</button>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <section fluid>
+    <h3>Depth gauge</h3>
+    <p>Current 18 m · Max 31 m · Water 11 °C</p>
+    <button type="button">Surface</button>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">fluid</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Depth gauge<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Current 18 m · Max 31 m · Water 11 °C<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Surface<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Drag across the panel and watch it settle. Click Surface while the water still moves.</p>
       </section>
 
@@ -250,15 +299,21 @@
         same element lets the pointer stir it too.
       </p>
       <section class="example" id="water-example">
-        <script type="text/html">
-          <loom-stage loading="lazy" fps="30">
-            <section class="lake" water fluid>
-              <h3>Lake Orta</h3>
-              <p>Depth 12 m · Water 9 °C</p>
-              <button type="button">Dive</button>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy" fps="30">
+  <section class="lake" water fluid>
+    <h3>Lake Orta</h3>
+    <p>Depth 12 m · Water 9 °C</p>
+    <button type="button">Dive</button>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span> <span class="tok-attr">fps</span>=<span class="tok-string">"30"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">class</span>=<span class="tok-string">"lake"</span> <span class="tok-attr">water</span> <span class="tok-attr">fluid</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Lake Orta<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Depth 12 m · Water 9 °C<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Dive<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.lake { padding: 26px; background: linear-gradient(110deg, #0f2a3a, #2f6a6a 60%, #7a6a3c); }</code></pre></figure></div>
         <style class="example-css">
           .lake { padding: 26px; background: linear-gradient(110deg, #0f2a3a, #2f6a6a 60%, #7a6a3c); }
         </style>
@@ -273,16 +328,36 @@
         the vessel is a picture of them.
       </p>
       <section class="example" id="vessel-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div vessel="mix" aria-hidden="true">
-              <i data-key="flour" style="--share: 60; background: #e4af58"></i>
-              <i data-key="milk" style="--share: 40; background: #8ea37b"></i>
-            </div>
-            <p id="mix-text">Flour 60 % · Milk 40 %</p>
-            <button type="button" id="mix-eggs">Add eggs</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div vessel="mix" aria-hidden="true">
+    <i data-key="flour" style="--share: 60; background: #e4af58"></i>
+    <i data-key="milk" style="--share: 40; background: #8ea37b"></i>
+  </div>
+  <p id="mix-text">Flour 60 % · Milk 40 %</p>
+  <button type="button" id="mix-eggs">Add eggs</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">vessel</span>=<span class="tok-string">"mix"</span> <span class="tok-attr">aria-hidden</span>=<span class="tok-string">"true"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">i</span> <span class="tok-attr">data-key</span>=<span class="tok-string">"flour"</span> <span class="tok-attr">style</span>=<span class="tok-string">"--share: 60; <span class="tok-attr">background:</span> #e4af58"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">i</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">i</span> <span class="tok-attr">data-key</span>=<span class="tok-string">"milk"</span> <span class="tok-attr">style</span>=<span class="tok-string">"--share: 40; <span class="tok-attr">background:</span> #8ea37b"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">i</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">id</span>=<span class="tok-string">"mix-text"</span><span class="tok-punct">&gt;</span>Flour 60 % · Milk 40 %<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"mix-eggs"</span><span class="tok-punct">&gt;</span>Add eggs<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> eggs = document.querySelector(<span class="tok-string">'#mix-eggs'</span>);
+<span class="tok-key">const</span> draw = (layers) =&gt; {
+  document.querySelector(<span class="tok-string">'[vessel]'</span>).innerHTML = layers
+    .map(([key, , share, color]) =&gt; <span class="tok-string">`&lt;i data-key="${key}" style="--share: ${share}; background: ${color}"&gt;&lt;/i&gt;`</span>)
+    .join(<span class="tok-string">''</span>);
+  document.querySelector(<span class="tok-string">'#mix-text'</span>).textContent = layers.map(([, name, share]) =&gt; <span class="tok-string">`${name} ${share} %`</span>).join(<span class="tok-string">' · '</span>);
+};
+<span class="tok-key">const</span> flour = (share) =&gt; [<span class="tok-string">'flour'</span>, <span class="tok-string">'Flour'</span>, share, <span class="tok-string">'#e4af58'</span>];
+<span class="tok-key">const</span> milk = (share) =&gt; [<span class="tok-string">'milk'</span>, <span class="tok-string">'Milk'</span>, share, <span class="tok-string">'#8ea37b'</span>];
+eggs.addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  <span class="tok-key">const</span> add = eggs.textContent === <span class="tok-string">'Add eggs'</span>;
+  draw(add ? [flour(<span class="tok-num">45</span>), [<span class="tok-string">'eggs'</span>, <span class="tok-string">'Eggs'</span>, <span class="tok-num">25</span>, <span class="tok-string">'#ce7854'</span>], milk(<span class="tok-num">30</span>)] : [flour(<span class="tok-num">60</span>), milk(<span class="tok-num">40</span>)]);
+  eggs.textContent = add ? <span class="tok-string">'Take them out'</span> : <span class="tok-string">'Add eggs'</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const eggs = document.querySelector('#mix-eggs');
           const draw = (layers) => {

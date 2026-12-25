@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -106,48 +110,46 @@
         <code>useLoomEvent(ref, type, handler)</code> listens to DomLoom’s events. Here React owns the rows, so the
         component cancels DomLoom’s sort and sorts its state, while the rows fly:
       </p>
-      <pre data-lang="js">
-        import { useRef, useState } from 'react';
-        import { LoomStage, useLoomEvent, useLoomTransition } from 'dom-loom/react';
-        import 'dom-loom/style.css';
-        import 'dom-loom/table';
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { useRef, useState } <span class="tok-key">from</span> <span class="tok-string">'react'</span>;
+<span class="tok-key">import</span> { LoomStage, useLoomEvent, useLoomTransition } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/react'</span>;
+<span class="tok-key">import</span> <span class="tok-string">'dom-loom/style.css'</span>;
+<span class="tok-key">import</span> <span class="tok-string">'dom-loom/table'</span>;
 
-        const PLAYERS = [['Ivy', 12], ['Bram', 31], ['Osei', 7]];
+<span class="tok-key">const</span> PLAYERS = [[<span class="tok-string">'Ivy'</span>, <span class="tok-num">12</span>], [<span class="tok-string">'Bram'</span>, <span class="tok-num">31</span>], [<span class="tok-string">'Osei'</span>, <span class="tok-num">7</span>]];
 
-        export function Roster() {
-          const stage = useRef(null);
-          const [players, setPlayers] = useState(PLAYERS);
-          const [sort, setSort] = useState(null);
-          const transition = useLoomTransition(stage);
+<span class="tok-key">export</span> <span class="tok-key">function</span> Roster() {
+  <span class="tok-key">const</span> stage = useRef(<span class="tok-key">null</span>);
+  <span class="tok-key">const</span> [players, setPlayers] = useState(PLAYERS);
+  <span class="tok-key">const</span> [sort, setSort] = useState(<span class="tok-key">null</span>);
+  <span class="tok-key">const</span> transition = useLoomTransition(stage);
 
-          useLoomEvent(stage, 'loom-sort', (event) =&gt; {
-            event.preventDefault();
-            const { column, direction } = event.detail;
-            const sign = direction === 'ascending' ? 1 : -1;
-            const rows = [...stage.current.querySelectorAll('tbody tr')]; // before the update
-            transition(() =&gt; {
-              setSort({ column, direction });
-              setPlayers((list) =&gt; [...list].sort((a, b) =&gt; (a[column] &gt; b[column] ? sign : a[column] &lt; b[column] ? -sign : 0)));
-            }, { morph: rows, cut: false });
-          });
+  useLoomEvent(stage, <span class="tok-string">'loom-sort'</span>, (event) =&gt; {
+    event.preventDefault();
+    <span class="tok-key">const</span> { column, direction } = event.detail;
+    <span class="tok-key">const</span> sign = direction === <span class="tok-string">'ascending'</span> ? <span class="tok-num">1</span> : -<span class="tok-num">1</span>;
+    <span class="tok-key">const</span> rows = [...stage.current.querySelectorAll(<span class="tok-string">'tbody tr'</span>)]; <span class="tok-comment">// before the update</span>
+    transition(() =&gt; {
+      setSort({ column, direction });
+      setPlayers((list) =&gt; [...list].sort((a, b) =&gt; (a[column] &gt; b[column] ? sign : a[column] &lt; b[column] ? -sign : <span class="tok-num">0</span>)));
+    }, { morph: rows, cut: <span class="tok-key">false</span> });
+  });
 
-          return (
-            &lt;LoomStage ref={stage} sound&gt;
-              &lt;table sortable=""&gt;
-                &lt;thead&gt;
-                  &lt;tr&gt;
-                    &lt;th aria-sort={sort?.column === 0 ? sort.direction : undefined}&gt;Player&lt;/th&gt;
-                    &lt;th aria-sort={sort?.column === 1 ? sort.direction : undefined}&gt;Level&lt;/th&gt;
-                  &lt;/tr&gt;
-                &lt;/thead&gt;
-                &lt;tbody&gt;
-                  {players.map(([name, level]) =&gt; &lt;tr key={name}&gt;&lt;td&gt;{name}&lt;/td&gt;&lt;td&gt;{level}&lt;/td&gt;&lt;/tr&gt;)}
-                &lt;/tbody&gt;
-              &lt;/table&gt;
-            &lt;/LoomStage&gt;
-          );
-        }
-      </pre>
+  <span class="tok-key">return</span> (
+    &lt;LoomStage ref={stage} sound&gt;
+      &lt;table sortable=<span class="tok-string">""</span>&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;
+            &lt;th aria-sort={sort?.column === <span class="tok-num">0</span> ? sort.direction : <span class="tok-key">undefined</span>}&gt;Player&lt;/th&gt;
+            &lt;th aria-sort={sort?.column === <span class="tok-num">1</span> ? sort.direction : <span class="tok-key">undefined</span>}&gt;Level&lt;/th&gt;
+          &lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody&gt;
+          {players.map(([name, level]) =&gt; &lt;tr key={name}&gt;&lt;td&gt;{name}&lt;/td&gt;&lt;td&gt;{level}&lt;/td&gt;&lt;/tr&gt;)}
+        &lt;/tbody&gt;
+      &lt;/table&gt;
+    &lt;/LoomStage&gt;
+  );
+}</code></pre></figure>
       <p>
         A removal works the same way: cancel <code class="short">loom-remove</code>, then call
         <code>discard(event.target, () =&gt; setItems(…))</code> from <code class="short">useLoomDiscard</code>; pass
@@ -163,38 +165,34 @@
         <code class="short">useLoomStage(ref)</code> gives <code class="short">transition</code> and <code class="short">discard</code>, which wait for Vue’s next tick
         inside the cut.
       </p>
-      <pre data-lang="js">
-        // vite.config.js
-        import vue from '@vitejs/plugin-vue';
-        import { isCustomElement } from 'dom-loom/vue';
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-comment">// vite.config.js</span>
+<span class="tok-key">import</span> vue <span class="tok-key">from</span> <span class="tok-string">'@vitejs/plugin-vue'</span>;
+<span class="tok-key">import</span> { isCustomElement } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/vue'</span>;
 
-        export default { plugins: [vue({ template: { compilerOptions: { isCustomElement } } })] };
-      </pre>
-      <pre data-lang="html">
-        &lt;script setup&gt;
-        import { ref } from 'vue';
-        import { useLoomStage } from 'dom-loom/vue';
-        import 'dom-loom/core';
-        import 'dom-loom/style.css';
+<span class="tok-key">export</span> default { plugins: [vue({ template: { compilerOptions: { isCustomElement } } })] };</code></pre></figure>
+      <figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">script</span> <span class="tok-attr">setup</span><span class="tok-punct">&gt;</span>
+import { ref } from 'vue';
+import { useLoomStage } from 'dom-loom/vue';
+import 'dom-loom/core';
+import 'dom-loom/style.css';
 
-        const stage = ref(null);
-        const boarding = ref(false);
-        const { transition } = useLoomStage(stage);
-        function changeStatus() {
-          return transition(() =&gt; { boarding.value = !boarding.value; });
-        }
-        &lt;/script&gt;
+const stage = ref(null);
+const boarding = ref(false);
+const { transition } = useLoomStage(stage);
+function changeStatus() {
+  return transition(() =&gt; { boarding.value = !boarding.value; });
+}
+<span class="tok-punct">&lt;/</span><span class="tok-tag">script</span><span class="tok-punct">&gt;</span>
 
-        &lt;template&gt;
-          &lt;loom-stage ref="stage"&gt;
-            &lt;section&gt;
-              &lt;h2 v-if="boarding" data-morph="flight"&gt;Boarding now&lt;/h2&gt;
-              &lt;p v-else data-morph="flight"&gt;Awaiting boarding&lt;/p&gt;
-              &lt;button type="button" @click="changeStatus"&gt;Change boarding status&lt;/button&gt;
-            &lt;/section&gt;
-          &lt;/loom-stage&gt;
-        &lt;/template&gt;
-      </pre>
+<span class="tok-punct">&lt;</span><span class="tok-tag">template</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">ref</span>=<span class="tok-string">"stage"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">h2</span> <span class="tok-attr">v-if</span>=<span class="tok-string">"boarding"</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"flight"</span><span class="tok-punct">&gt;</span>Boarding now<span class="tok-punct">&lt;/</span><span class="tok-tag">h2</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">v-else</span> <span class="tok-attr">data-morph</span>=<span class="tok-string">"flight"</span><span class="tok-punct">&gt;</span>Awaiting boarding<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> @<span class="tok-attr">click</span>=<span class="tok-string">"changeStatus"</span><span class="tok-punct">&gt;</span>Change boarding status<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">template</span><span class="tok-punct">&gt;</span></code></pre></figure>
       <p>For a state-owned removal, listen with <code class="short">@loom-remove.prevent</code> and call <code class="short">discard(item, update)</code>.</p>
 
       <h2 id="others">Svelte, Solid, Angular <a class="anchor" href="#others" aria-label="Link to “Svelte, Solid, Angular”">#</a></h2>
@@ -202,14 +200,12 @@
         Use the element directly (Angular needs <code class="short">CUSTOM_ELEMENTS_SCHEMA</code>), and make the transition’s callback
         wait for the framework to commit its DOM before it returns, as Svelte’s <code class="short">tick()</code> does:
       </p>
-      <pre data-lang="js">
-        import { tick } from 'svelte';
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { tick } <span class="tok-key">from</span> <span class="tok-string">'svelte'</span>;
 
-        await stage.transition(async () =&gt; {
-          showReceipt = true;
-          await tick();
-        });
-      </pre>
+<span class="tok-key">await</span> stage.transition(<span class="tok-key">async</span> () =&gt; {
+  showReceipt = <span class="tok-key">true</span>;
+  <span class="tok-key">await</span> tick();
+});</code></pre></figure>
       <p>
         With server rendering, let the stage enhance the content on the client, after hydration: the stage moves its
         content into a source wrapper when it connects. TypeScript types ship with the package.

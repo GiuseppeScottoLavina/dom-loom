@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -111,19 +115,40 @@
         <code class="short">optimum</code>, as HTML defines them. A <code class="short">&lt;progress&gt;</code> without a value sweeps; reaching the end flashes.
       </p>
       <section class="example" id="bars-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label for="hp">Health</label>
-            <meter id="hp" min="0" max="100" low="30" high="60" optimum="100" value="80">80 of 100</meter>
-            <label for="sync">Sync</label>
-            <progress id="sync" max="100" value="0">Not synced</progress>
-            <div>
-              <button type="button" data-action="hit">Take a hit</button>
-              <button type="button" data-action="heal">Heal</button>
-              <button type="button" data-action="sync">Sync save</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label for="hp">Health</label>
+  <meter id="hp" min="0" max="100" low="30" high="60" optimum="100" value="80">80 of 100</meter>
+  <label for="sync">Sync</label>
+  <progress id="sync" max="100" value="0">Not synced</progress>
+  <div>
+    <button type="button" data-action="hit">Take a hit</button>
+    <button type="button" data-action="heal">Heal</button>
+    <button type="button" data-action="sync">Sync save</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"hp"</span><span class="tok-punct">&gt;</span>Health<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">meter</span> <span class="tok-attr">id</span>=<span class="tok-string">"hp"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"100"</span> <span class="tok-attr">low</span>=<span class="tok-string">"30"</span> <span class="tok-attr">high</span>=<span class="tok-string">"60"</span> <span class="tok-attr">optimum</span>=<span class="tok-string">"100"</span> <span class="tok-attr">value</span>=<span class="tok-string">"80"</span><span class="tok-punct">&gt;</span>80 of 100<span class="tok-punct">&lt;/</span><span class="tok-tag">meter</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"sync"</span><span class="tok-punct">&gt;</span>Sync<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">progress</span> <span class="tok-attr">id</span>=<span class="tok-string">"sync"</span> <span class="tok-attr">max</span>=<span class="tok-string">"100"</span> <span class="tok-attr">value</span>=<span class="tok-string">"0"</span><span class="tok-punct">&gt;</span>Not synced<span class="tok-punct">&lt;/</span><span class="tok-tag">progress</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"hit"</span><span class="tok-punct">&gt;</span>Take a hit<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"heal"</span><span class="tok-punct">&gt;</span>Heal<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"sync"</span><span class="tok-punct">&gt;</span>Sync save<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#bars-example loom-stage'</span>);
+<span class="tok-key">const</span> hp = stage.querySelector(<span class="tok-string">'#hp'</span>);
+<span class="tok-key">const</span> sync = stage.querySelector(<span class="tok-string">'#sync'</span>);
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> action = event.target.closest(<span class="tok-string">'button'</span>)?.dataset.action;
+  <span class="tok-key">if</span> (action === <span class="tok-string">'hit'</span>) hp.value = Math.max(<span class="tok-num">0</span>, hp.value - <span class="tok-num">22</span>);
+  <span class="tok-key">if</span> (action === <span class="tok-string">'heal'</span>) hp.value = Math.min(<span class="tok-num">100</span>, hp.value + <span class="tok-num">30</span>);
+  <span class="tok-key">if</span> (action === <span class="tok-string">'sync'</span>) {
+    sync.removeAttribute(<span class="tok-string">'value'</span>); <span class="tok-comment">// no value: it sweeps</span>
+    setTimeout(() =&gt; (sync.value = <span class="tok-num">100</span>), <span class="tok-num">1500</span>); <span class="tok-comment">// then it fills and flashes</span>
+  }
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#bars-example loom-stage');
           const hp = stage.querySelector('#hp');
@@ -145,12 +170,18 @@
         trail, gain preview, segments and sweep.
       </p>
       <section class="example" id="ring-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <meter ring id="signal" min="0" max="5" low="2" high="3" optimum="5" value="4" segments="5" aria-label="Signal">4 of 5</meter>
-            <button type="button">Lose signal</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <meter ring id="signal" min="0" max="5" low="2" high="3" optimum="5" value="4" segments="5" aria-label="Signal">4 of 5</meter>
+  <button type="button">Lose signal</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">meter</span> <span class="tok-attr">ring</span> <span class="tok-attr">id</span>=<span class="tok-string">"signal"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"5"</span> <span class="tok-attr">low</span>=<span class="tok-string">"2"</span> <span class="tok-attr">high</span>=<span class="tok-string">"3"</span> <span class="tok-attr">optimum</span>=<span class="tok-string">"5"</span> <span class="tok-attr">value</span>=<span class="tok-string">"4"</span> <span class="tok-attr">segments</span>=<span class="tok-string">"5"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Signal"</span><span class="tok-punct">&gt;</span>4 of 5<span class="tok-punct">&lt;/</span><span class="tok-tag">meter</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Lose signal<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> signal = document.querySelector(<span class="tok-string">'#ring-example meter'</span>);
+document.querySelector(<span class="tok-string">'#ring-example button'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  signal.value = signal.value &gt; <span class="tok-num">0</span> ? signal.value - <span class="tok-num">1</span> : <span class="tok-num">5</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const signal = document.querySelector('#ring-example meter');
           document.querySelector('#ring-example button').addEventListener('click', () => {
@@ -167,24 +198,38 @@
         <code class="short">aria-controls</code>, and each panel <code class="short">role="tabpanel"</code> and <code class="short">aria-labelledby</code>.
       </p>
       <section class="example" id="tabs-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div role="tablist" aria-label="Character">
-              <button type="button" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="true">Stats</button>
-              <button type="button" role="tab" id="tab-gear" aria-controls="panel-gear">Gear</button>
-              <button type="button" role="tab" id="tab-lore" aria-controls="panel-lore">Lore</button>
-            </div>
-            <section role="tabpanel" id="panel-stats" aria-labelledby="tab-stats">
-              <p>Strength 14 · Agility 18 · Will 11</p>
-            </section>
-            <section role="tabpanel" id="panel-gear" aria-labelledby="tab-gear" hidden>
-              <p>Grapnel, flare gun, two med kits.</p>
-            </section>
-            <section role="tabpanel" id="panel-lore" aria-labelledby="tab-lore" hidden>
-              <p>Raised on the night ferries, she knows every harbour by its lights.</p>
-            </section>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div role="tablist" aria-label="Character">
+    <button type="button" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="true">Stats</button>
+    <button type="button" role="tab" id="tab-gear" aria-controls="panel-gear">Gear</button>
+    <button type="button" role="tab" id="tab-lore" aria-controls="panel-lore">Lore</button>
+  </div>
+  <section role="tabpanel" id="panel-stats" aria-labelledby="tab-stats">
+    <p>Strength 14 · Agility 18 · Will 11</p>
+  </section>
+  <section role="tabpanel" id="panel-gear" aria-labelledby="tab-gear" hidden>
+    <p>Grapnel, flare gun, two med kits.</p>
+  </section>
+  <section role="tabpanel" id="panel-lore" aria-labelledby="tab-lore" hidden>
+    <p>Raised on the night ferries, she knows every harbour by its lights.</p>
+  </section>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">role</span>=<span class="tok-string">"tablist"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Character"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"tab"</span> <span class="tok-attr">id</span>=<span class="tok-string">"tab-stats"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"panel-stats"</span> <span class="tok-attr">aria-selected</span>=<span class="tok-string">"true"</span><span class="tok-punct">&gt;</span>Stats<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"tab"</span> <span class="tok-attr">id</span>=<span class="tok-string">"tab-gear"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"panel-gear"</span><span class="tok-punct">&gt;</span>Gear<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"tab"</span> <span class="tok-attr">id</span>=<span class="tok-string">"tab-lore"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"panel-lore"</span><span class="tok-punct">&gt;</span>Lore<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">role</span>=<span class="tok-string">"tabpanel"</span> <span class="tok-attr">id</span>=<span class="tok-string">"panel-stats"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"tab-stats"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Strength 14 · Agility 18 · Will 11<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">role</span>=<span class="tok-string">"tabpanel"</span> <span class="tok-attr">id</span>=<span class="tok-string">"panel-gear"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"tab-gear"</span> <span class="tok-attr">hidden</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Grapnel, flare gun, two med kits.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">section</span> <span class="tok-attr">role</span>=<span class="tok-string">"tabpanel"</span> <span class="tok-attr">id</span>=<span class="tok-string">"panel-lore"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"tab-lore"</span> <span class="tok-attr">hidden</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Raised on the night ferries, she knows every harbour by its lights.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">section</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Click Lore, then Stats: the cut runs the way you move. Focus a tab and use the arrow keys.</p>
       </section>
 
@@ -195,19 +240,28 @@
         <code class="short">name</code> (an exclusive accordion) switch with a cut.
       </p>
       <section class="example" id="details-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <details name="quest" open>
-              <summary>Find the lighthouse keeper</summary>
-              <p>He was last seen on the north pier at dusk, carrying a lamp that was not lit.</p>
-            </details>
-            <details name="quest">
-              <summary>Repair the foghorn</summary>
-              <p>Three valves, one wrench, and a storm due before midnight.</p>
-            </details>
-            <p>Rewards are paid at the harbour office.</p>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <details name="quest" open>
+    <summary>Find the lighthouse keeper</summary>
+    <p>He was last seen on the north pier at dusk, carrying a lamp that was not lit.</p>
+  </details>
+  <details name="quest">
+    <summary>Repair the foghorn</summary>
+    <p>Three valves, one wrench, and a storm due before midnight.</p>
+  </details>
+  <p>Rewards are paid at the harbour office.</p>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">details</span> <span class="tok-attr">name</span>=<span class="tok-string">"quest"</span> <span class="tok-attr">open</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">summary</span><span class="tok-punct">&gt;</span>Find the lighthouse keeper<span class="tok-punct">&lt;/</span><span class="tok-tag">summary</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>He was last seen on the north pier at dusk, carrying a lamp that was not lit.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">details</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">details</span> <span class="tok-attr">name</span>=<span class="tok-string">"quest"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">summary</span><span class="tok-punct">&gt;</span>Repair the foghorn<span class="tok-punct">&lt;/</span><span class="tok-tag">summary</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Three valves, one wrench, and a storm due before midnight.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">details</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Rewards are paid at the harbour office.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Open Repair the foghorn: the first one closes, and the line below moves with them.</p>
       </section>
 
@@ -220,22 +274,39 @@
         <code class="short">loom-sorted</code> once the rows are in order.
       </p>
       <section class="example" id="table-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <table sortable>
-              <thead>
-                <tr><th>Player</th><th>Level</th><th>Score</th><th nosort>Status</th></tr>
-              </thead>
-              <tbody>
-                <tr><td>Ivy</td><td>12</td><td data-value="48200">48,200</td><td>Online</td></tr>
-                <tr><td>Bram</td><td>31</td><td data-value="122900">122,900</td><td>Away</td></tr>
-                <tr><td>Osei</td><td>7</td><td data-value="9100">9,100</td><td>Online</td></tr>
-                <tr><td>Lumi</td><td>24</td><td data-value="87450">87,450</td><td>Offline</td></tr>
-              </tbody>
-            </table>
-            <output>Click a header to sort.</output>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <table sortable>
+    <thead>
+      <tr><th>Player</th><th>Level</th><th>Score</th><th nosort>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Ivy</td><td>12</td><td data-value="48200">48,200</td><td>Online</td></tr>
+      <tr><td>Bram</td><td>31</td><td data-value="122900">122,900</td><td>Away</td></tr>
+      <tr><td>Osei</td><td>7</td><td data-value="9100">9,100</td><td>Online</td></tr>
+      <tr><td>Lumi</td><td>24</td><td data-value="87450">87,450</td><td>Offline</td></tr>
+    </tbody>
+  </table>
+  <output>Click a header to sort.</output>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">table</span> <span class="tok-attr">sortable</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">thead</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span>Player<span class="tok-punct">&lt;/</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span>Level<span class="tok-punct">&lt;/</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span>Score<span class="tok-punct">&lt;/</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">th</span> <span class="tok-attr">nosort</span><span class="tok-punct">&gt;</span>Status<span class="tok-punct">&lt;/</span><span class="tok-tag">th</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">thead</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">tbody</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Ivy<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>12<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span> <span class="tok-attr">data-value</span>=<span class="tok-string">"48200"</span><span class="tok-punct">&gt;</span>48,200<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Online<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Bram<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>31<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span> <span class="tok-attr">data-value</span>=<span class="tok-string">"122900"</span><span class="tok-punct">&gt;</span>122,900<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Away<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Osei<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>7<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span> <span class="tok-attr">data-value</span>=<span class="tok-string">"9100"</span><span class="tok-punct">&gt;</span>9,100<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Online<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Lumi<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>24<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span> <span class="tok-attr">data-value</span>=<span class="tok-string">"87450"</span><span class="tok-punct">&gt;</span>87,450<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span>Offline<span class="tok-punct">&lt;/</span><span class="tok-tag">td</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">tr</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">tbody</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">table</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>Click a header to sort.<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> table = document.querySelector(<span class="tok-string">'#table-example table'</span>);
+table.addEventListener(<span class="tok-string">'loom-sorted'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> { header, direction } = event.detail;
+  table.nextElementSibling.value = <span class="tok-string">`Sorted by ${header.textContent.trim()}, ${direction}.`</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const table = document.querySelector('#table-example table');
           table.addEventListener('loom-sorted', (event) => {
@@ -254,24 +325,51 @@
         stretches over; a stepper’s beam runs up to the current step. Your script moves the attribute.
       </p>
       <section class="example" id="current-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <nav aria-label="Results pages">
-              <ol>
-                <li><button type="button" aria-current="page">1</button></li>
-                <li><button type="button">2</button></li>
-                <li><button type="button">3</button></li>
-              </ol>
-            </nav>
-            <ol aria-label="Match">
-              <li>Lobby</li>
-              <li aria-current="step">Draft</li>
-              <li>Battle</li>
-              <li>Results</li>
-            </ol>
-            <button type="button" data-next>Next step</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <nav aria-label="Results pages">
+    <ol>
+      <li><button type="button" aria-current="page">1</button></li>
+      <li><button type="button">2</button></li>
+      <li><button type="button">3</button></li>
+    </ol>
+  </nav>
+  <ol aria-label="Match">
+    <li>Lobby</li>
+    <li aria-current="step">Draft</li>
+    <li>Battle</li>
+    <li>Results</li>
+  </ol>
+  <button type="button" data-next>Next step</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">nav</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Results pages"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-current</span>=<span class="tok-string">"page"</span><span class="tok-punct">&gt;</span>1<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>2<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>3<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">nav</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ol</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Match"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Lobby<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span> <span class="tok-attr">aria-current</span>=<span class="tok-string">"step"</span><span class="tok-punct">&gt;</span>Draft<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Battle<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Results<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-next</span><span class="tok-punct">&gt;</span>Next step<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#current-example loom-stage'</span>);
+stage.querySelector(<span class="tok-string">'nav'</span>).addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> page = event.target.closest(<span class="tok-string">'button'</span>);
+  <span class="tok-key">if</span> (!page) <span class="tok-key">return</span>;
+  <span class="tok-key">for</span> (<span class="tok-key">const</span> b <span class="tok-key">of</span> stage.querySelectorAll(<span class="tok-string">'nav button'</span>)) b.removeAttribute(<span class="tok-string">'aria-current'</span>);
+  page.setAttribute(<span class="tok-string">'aria-current'</span>, <span class="tok-string">'page'</span>);
+});
+stage.querySelector(<span class="tok-string">'[data-next]'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  <span class="tok-key">const</span> steps = [...stage.querySelectorAll(<span class="tok-string">'ol[aria-label=Match] li'</span>)];
+  <span class="tok-key">const</span> at = steps.findIndex((li) =&gt; li.getAttribute(<span class="tok-string">'aria-current'</span>) === <span class="tok-string">'step'</span>);
+  steps[at].removeAttribute(<span class="tok-string">'aria-current'</span>);
+  steps[(at + <span class="tok-num">1</span>) % steps.length].setAttribute(<span class="tok-string">'aria-current'</span>, <span class="tok-string">'step'</span>);
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#current-example loom-stage');
           stage.querySelector('nav').addEventListener('click', (event) => {
@@ -298,17 +396,32 @@
         <code class="short">reticle="focus"</code> on the nav keeps it to keyboard focus.
       </p>
       <section class="example" id="topbar-example">
-        <script type="text/html">
-          <div style="display: flex; height: 56px; padding: 0 12px; background: #1b2147">
-            <loom-stage bare fill loading="lazy">
-              <nav aria-label="Sections" current="line" style="display: flex">
-                <a href="#lobby" aria-current="page" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Lobby</a>
-                <a href="#armory" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Armory</a>
-                <a href="#ranks" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Ranks</a>
-              </nav>
-            </loom-stage>
-          </div>
-        </script>
+        <div class="live"><div style="display: flex; height: 56px; padding: 0 12px; background: #1b2147">
+  <loom-stage bare fill loading="lazy">
+    <nav aria-label="Sections" current="line" style="display: flex">
+      <a href="#lobby" aria-current="page" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Lobby</a>
+      <a href="#armory" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Armory</a>
+      <a href="#ranks" style="display: flex; align-items: center; padding: 0 16px; color: #e8f4ff; text-decoration: none">Ranks</a>
+    </nav>
+  </loom-stage>
+</div></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex; <span class="tok-attr">height:</span> 56px; <span class="tok-attr">padding:</span> <span class="tok-attr">0</span> 12px; <span class="tok-attr">background:</span> #1b2147"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">bare</span> <span class="tok-attr">fill</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">nav</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Sections"</span> <span class="tok-attr">current</span>=<span class="tok-string">"line"</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">a</span> <span class="tok-attr">href</span>=<span class="tok-string">"#lobby"</span> <span class="tok-attr">aria-current</span>=<span class="tok-string">"page"</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex; <span class="tok-attr">align-items:</span> center; <span class="tok-attr">padding:</span> <span class="tok-attr">0</span> 16px; <span class="tok-attr">color:</span> #e8f4ff; <span class="tok-attr">text-decoration:</span> none"</span><span class="tok-punct">&gt;</span>Lobby<span class="tok-punct">&lt;/</span><span class="tok-tag">a</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">a</span> <span class="tok-attr">href</span>=<span class="tok-string">"#armory"</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex; <span class="tok-attr">align-items:</span> center; <span class="tok-attr">padding:</span> <span class="tok-attr">0</span> 16px; <span class="tok-attr">color:</span> #e8f4ff; <span class="tok-attr">text-decoration:</span> none"</span><span class="tok-punct">&gt;</span>Armory<span class="tok-punct">&lt;/</span><span class="tok-tag">a</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">a</span> <span class="tok-attr">href</span>=<span class="tok-string">"#ranks"</span> <span class="tok-attr">style</span>=<span class="tok-string">"display: flex; <span class="tok-attr">align-items:</span> center; <span class="tok-attr">padding:</span> <span class="tok-attr">0</span> 16px; <span class="tok-attr">color:</span> #e8f4ff; <span class="tok-attr">text-decoration:</span> none"</span><span class="tok-punct">&gt;</span>Ranks<span class="tok-punct">&lt;/</span><span class="tok-tag">a</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">nav</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> nav = document.querySelector(<span class="tok-string">'#topbar-example nav'</span>);
+nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> link = event.target.closest(<span class="tok-string">'a'</span>);
+  <span class="tok-key">if</span> (!link) <span class="tok-key">return</span>;
+  event.preventDefault();
+  nav.querySelector(<span class="tok-string">'[aria-current]'</span>)?.removeAttribute(<span class="tok-string">'aria-current'</span>);
+  link.setAttribute(<span class="tok-string">'aria-current'</span>, <span class="tok-string">'page'</span>);
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const nav = document.querySelector('#topbar-example nav');
           nav.addEventListener('click', (event) => {
@@ -330,19 +443,54 @@
         <li><strong><code class="short">aria-busy="true"</code></strong>: the placeholder content is drawn as blocks with a scan over them; when it is no longer busy, the real content assembles block by block.</li>
       </ul>
       <section class="example" id="notify-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <h3>Party <span badge aria-label="players in the party">2</span></h3>
-            <div role="alert" hidden></div>
-            <p id="loot">Loot: 3 crates, 1 relic</p>
-            <div>
-              <button type="button" data-action="join">Player joins</button>
-              <button type="button" data-action="alert">Boss incoming</button>
-              <button type="button" data-action="loot">Roll loot</button>
-            </div>
-            <ol toasts aria-label="Notifications"></ol>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <h3>Party <span badge aria-label="players in the party">2</span></h3>
+  <div role="alert" hidden></div>
+  <p id="loot">Loot: 3 crates, 1 relic</p>
+  <div>
+    <button type="button" data-action="join">Player joins</button>
+    <button type="button" data-action="alert">Boss incoming</button>
+    <button type="button" data-action="loot">Roll loot</button>
+  </div>
+  <ol toasts aria-label="Notifications"></ol>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>Party <span class="tok-punct">&lt;</span><span class="tok-tag">span</span> <span class="tok-attr">badge</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"players <span class="tok-attr">in</span> <span class="tok-attr">the</span> party"</span><span class="tok-punct">&gt;</span>2<span class="tok-punct">&lt;/</span><span class="tok-tag">span</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">role</span>=<span class="tok-string">"alert"</span> <span class="tok-attr">hidden</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">id</span>=<span class="tok-string">"loot"</span><span class="tok-punct">&gt;</span>Loot: 3 crates, 1 relic<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"join"</span><span class="tok-punct">&gt;</span>Player joins<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"alert"</span><span class="tok-punct">&gt;</span>Boss incoming<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-action</span>=<span class="tok-string">"loot"</span><span class="tok-punct">&gt;</span>Roll loot<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ol</span> <span class="tok-attr">toasts</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Notifications"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">ol</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#notify-example loom-stage'</span>);
+<span class="tok-key">const</span> badge = stage.querySelector(<span class="tok-string">'[badge]'</span>);
+<span class="tok-key">const</span> alert = stage.querySelector(<span class="tok-string">'[role=alert]'</span>);
+<span class="tok-key">const</span> loot = stage.querySelector(<span class="tok-string">'#loot'</span>);
+<span class="tok-key">const</span> toasts = stage.querySelector(<span class="tok-string">'[toasts]'</span>);
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> action = event.target.closest(<span class="tok-string">'button'</span>)?.dataset.action;
+  <span class="tok-key">if</span> (action === <span class="tok-string">'join'</span>) {
+    badge.textContent = Number(badge.textContent) + <span class="tok-num">1</span>;
+    <span class="tok-key">const</span> toast = document.createElement(<span class="tok-string">'li'</span>);
+    toast.textContent = <span class="tok-string">'A player joined the party'</span>;
+    toast.dataset.tone = <span class="tok-string">'good'</span>;
+    toasts.append(toast);
+  }
+  <span class="tok-key">if</span> (action === <span class="tok-string">'alert'</span>) {
+    alert.textContent = <span class="tok-string">'The Warden wakes. Regroup at the gate.'</span>;
+    alert.hidden = <span class="tok-key">false</span>;
+  }
+  <span class="tok-key">if</span> (action === <span class="tok-string">'loot'</span>) {
+    loot.setAttribute(<span class="tok-string">'aria-busy'</span>, <span class="tok-string">'true'</span>);
+    setTimeout(() =&gt; {
+      loot.textContent = <span class="tok-string">`Loot: ${1 + Math.floor(Math.random() * 6)} crates, 2 relics`</span>;
+      loot.setAttribute(<span class="tok-string">'aria-busy'</span>, <span class="tok-string">'false'</span>);
+    }, <span class="tok-num">1400</span>);
+  }
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#notify-example loom-stage');
           const badge = stage.querySelector('[badge]');
@@ -387,16 +535,32 @@
         <code class="short">button.loom-remove</code> keeps that button’s label and content.
       </p>
       <section class="example" id="removable-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <ul aria-label="Filters">
-              <li removable>Ranked</li>
-              <li removable>Europe</li>
-              <li removable exit="shatter">No bots</li>
-            </ul>
-            <label>Add a filter <input placeholder="Type and press Enter"></label>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <ul aria-label="Filters">
+    <li removable>Ranked</li>
+    <li removable>Europe</li>
+    <li removable exit="shatter">No bots</li>
+  </ul>
+  <label>Add a filter <input placeholder="Type and press Enter"></label>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Filters"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span> <span class="tok-attr">removable</span><span class="tok-punct">&gt;</span>Ranked<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span> <span class="tok-attr">removable</span><span class="tok-punct">&gt;</span>Europe<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span> <span class="tok-attr">removable</span> <span class="tok-attr">exit</span>=<span class="tok-string">"shatter"</span><span class="tok-punct">&gt;</span>No bots<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Add a filter <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">placeholder</span>=<span class="tok-string">"Type <span class="tok-attr">and</span> <span class="tok-attr">press</span> Enter"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#removable-example loom-stage'</span>);
+<span class="tok-key">const</span> input = stage.querySelector(<span class="tok-string">'input'</span>);
+input.addEventListener(<span class="tok-string">'keydown'</span>, (event) =&gt; {
+  <span class="tok-key">if</span> (event.key !== <span class="tok-string">'Enter'</span> || !input.value.trim()) <span class="tok-key">return</span>;
+  <span class="tok-key">const</span> item = document.createElement(<span class="tok-string">'li'</span>);
+  item.setAttribute(<span class="tok-string">'removable'</span>, <span class="tok-string">''</span>);
+  item.textContent = input.value.trim();
+  stage.querySelector(<span class="tok-string">'ul'</span>).append(item);
+  input.value = <span class="tok-string">''</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const stage = document.querySelector('#removable-example loom-stage');
           const input = stage.querySelector('input');

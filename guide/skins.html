@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -118,16 +122,29 @@
         On a touch screen, holo makes its controls about 44 px, for a finger. A padding or a size in your own CSS wins.
       </p>
       <section class="example" id="theme-example">
-        <script type="text/html">
-          <loom-stage class="toxic" loading="lazy">
-            <div>
-              <label><input type="radio" name="mode" value="solo" checked> Solo</label>
-              <label><input type="radio" name="mode" value="squad"> Squad</label>
-            </div>
-            <input type="range" aria-label="Volume" value="70">
-            <button type="button" hold="900ms" class="loom-primary">Launch</button>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage class="toxic" loading="lazy">
+  <div>
+    <label><input type="radio" name="mode" value="solo" checked> Solo</label>
+    <label><input type="radio" name="mode" value="squad"> Squad</label>
+  </div>
+  <input type="range" aria-label="Volume" value="70">
+  <button type="button" hold="900ms" class="loom-primary">Launch</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">class</span>=<span class="tok-string">"toxic"</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"mode"</span> <span class="tok-attr">value</span>=<span class="tok-string">"solo"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Solo<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"mode"</span> <span class="tok-attr">value</span>=<span class="tok-string">"squad"</span><span class="tok-punct">&gt;</span> Squad<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"range"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Volume"</span> <span class="tok-attr">value</span>=<span class="tok-string">"70"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">hold</span>=<span class="tok-string">"900ms"</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-primary"</span><span class="tok-punct">&gt;</span>Launch<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.toxic {
+  --loom-holo: #9dff6a;
+  --loom-signal: #ffb020;
+  --loom-panel: #0f1a14;
+  --loom-line: #284a33;
+  --loom-cut: 26px;
+}</code></pre></figure></div>
         <style class="example-css">
           .toxic {
             --loom-holo: #9dff6a;
@@ -150,14 +167,48 @@
         skin’s stylesheet styles the controls at rest: scope it to <code>loom-stage[skin="name"]</code>.
       </p>
       <section class="example" id="define-example">
-        <script type="text/html">
-          <loom-stage skin="ember" loading="lazy">
-            <div>
-              <button type="button">Light the forge</button>
-              <button type="button">Quench</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage skin="ember" loading="lazy">
+  <div>
+    <button type="button">Light the forge</button>
+    <button type="button">Quench</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">skin</span>=<span class="tok-string">"ember"</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Light the forge<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Quench<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>loom-stage[skin="ember"] .loom-source { padding: 24px; background: #1a0f0a; color: #ffe2cc; }
+loom-stage[skin="ember"] button {
+  padding: 12px 20px;
+  border: 1px solid #7a3b1d;
+  border-radius: 8px;
+  background: #2a160c;
+  color: #ffe2cc;
+  font: 600 15px/1 system-ui, sans-serif;
+}</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { defineSkin, DENT, PILL, ADD } <span class="tok-key">from</span> <span class="tok-string">'dom-loom'</span>;
+
+defineSkin({
+  name: <span class="tok-string">'ember'</span>,
+  tokens: {
+    glow: [<span class="tok-string">'--ember-glow'</span>, <span class="tok-string">'#ff8a3d'</span>],
+    bg: [<span class="tok-string">'--ember-panel'</span>, <span class="tok-string">'#1a0f0a'</span>],
+  },
+  roles: { hot: <span class="tok-string">'glow'</span>, rim: <span class="tok-string">'glow'</span>, bg: <span class="tok-string">'bg'</span>, void: <span class="tok-string">'bg'</span> },
+  draw: {
+    <span class="tok-comment">// A press dents the button and it glows like a coal.</span>
+    press(scene, { rect, point, depth }, { colors }) {
+      scene.push(DENT, rect, [point[<span class="tok-num">0</span>], point[<span class="tok-num">1</span>], <span class="tok-num">60</span>, depth * <span class="tok-num">0.8</span>], [<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">9</span>]);
+      scene.push(PILL, rect, [<span class="tok-num">8</span>, <span class="tok-num">0</span>, <span class="tok-num">14</span>, depth * <span class="tok-num">0.35</span>], colors.glow, ADD);
+    },
+    <span class="tok-comment">// Focus and hover: a faint warmth on the control.</span>
+    reticle(scene, { rect, alpha }, { colors }) {
+      scene.push(PILL, rect, [<span class="tok-num">8</span>, <span class="tok-num">0</span>, <span class="tok-num">10</span>, alpha * <span class="tok-num">0.12</span>], colors.glow, ADD);
+    },
+  },
+});</code></pre></figure></div>
         <style class="example-css">
           loom-stage[skin="ember"] .loom-source { padding: 24px; background: #1a0f0a; color: #ffe2cc; }
           loom-stage[skin="ember"] button {
@@ -208,14 +259,31 @@
         buttons marked <code class="short">data-lit-edge</code>.
       </p>
       <section class="example" id="extend-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div>
-              <button type="button" data-lit-edge>Marked</button>
-              <button type="button">Plain</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div>
+    <button type="button" data-lit-edge>Marked</button>
+    <button type="button">Plain</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-lit-edge</span><span class="tok-punct">&gt;</span>Marked<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Plain<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { ADD, PILL, extendSkin, getSkin } <span class="tok-key">from</span> <span class="tok-string">'dom-loom'</span>;
+
+<span class="tok-key">const</span> holoPress = getSkin(<span class="tok-string">'holo'</span>).draw.press;
+extendSkin(<span class="tok-string">'holo'</span>, {
+  press(scene, state, ctx) {
+    holoPress(scene, state, ctx);
+    <span class="tok-key">if</span> (ctx.reduced || !state.el.hasAttribute(<span class="tok-string">'data-lit-edge'</span>)) <span class="tok-key">return</span>;
+    <span class="tok-key">const</span> depth = Math.min(<span class="tok-num">1</span>, Math.max(<span class="tok-num">0</span>, state.depth));
+    <span class="tok-key">if</span> (depth === <span class="tok-num">0</span>) <span class="tok-key">return</span>;
+    <span class="tok-key">const</span> [x, y, width, height] = state.rect;
+    scene.push(PILL, [x, y + height - <span class="tok-num">3</span>, width * depth, <span class="tok-num">3</span>], [<span class="tok-num">1</span>, <span class="tok-num">0</span>, <span class="tok-num">2</span>, depth], ctx.colors.signal, ADD);
+  },
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           import { ADD, PILL, extendSkin, getSkin } from 'dom-loom';
 

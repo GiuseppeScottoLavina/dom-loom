@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -104,24 +108,44 @@
         <code class="short">dialog.close()</code> from a script closes it at once. Entry: <code class="short">dom-loom/dialog</code>.
       </p>
       <section class="example" id="dialog-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <button type="button" id="quit">Quit to menu</button>
-            <output id="quit-out"></output>
-          </loom-stage>
-          <dialog id="quit-dialog" aria-labelledby="quit-title">
-            <loom-stage overlay loading="lazy">
-              <form method="dialog">
-                <h3 id="quit-title">Quit to menu?</h3>
-                <p>Progress since the last checkpoint will be lost.</p>
-                <div>
-                  <button value="stay">Keep playing</button>
-                  <button value="quit" hold="900ms" class="loom-primary">Quit</button>
-                </div>
-              </form>
-            </loom-stage>
-          </dialog>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <button type="button" id="quit">Quit to menu</button>
+  <output id="quit-out"></output>
+</loom-stage>
+<dialog id="quit-dialog" aria-labelledby="quit-title">
+  <loom-stage overlay loading="lazy">
+    <form method="dialog">
+      <h3 id="quit-title">Quit to menu?</h3>
+      <p>Progress since the last checkpoint will be lost.</p>
+      <div>
+        <button value="stay">Keep playing</button>
+        <button value="quit" hold="900ms" class="loom-primary">Quit</button>
+      </div>
+    </form>
+  </loom-stage>
+</dialog></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"quit"</span><span class="tok-punct">&gt;</span>Quit to menu<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">output</span> <span class="tok-attr">id</span>=<span class="tok-string">"quit-out"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">dialog</span> <span class="tok-attr">id</span>=<span class="tok-string">"quit-dialog"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"quit-title"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">overlay</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">form</span> <span class="tok-attr">method</span>=<span class="tok-string">"dialog"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">id</span>=<span class="tok-string">"quit-title"</span><span class="tok-punct">&gt;</span>Quit to menu?<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>Progress since the last checkpoint will be lost.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"stay"</span><span class="tok-punct">&gt;</span>Keep playing<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"quit"</span> <span class="tok-attr">hold</span>=<span class="tok-string">"900ms"</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-primary"</span><span class="tok-punct">&gt;</span>Quit<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">dialog</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#quit-dialog &gt; loom-stage { width: min(420px, calc(100vw - 32px)); }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> dialog = document.querySelector(<span class="tok-string">'#quit-dialog'</span>);
+document.querySelector(<span class="tok-string">'#quit'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; dialog.showModal());
+dialog.addEventListener(<span class="tok-string">'close'</span>, () =&gt; {
+  document.querySelector(<span class="tok-string">'#quit-out'</span>).value = dialog.returnValue === <span class="tok-string">'quit'</span> ? <span class="tok-string">'Back at the menu.'</span> : <span class="tok-string">'Still playing.'</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const dialog = document.querySelector('#quit-dialog');
           document.querySelector('#quit').addEventListener('click', () => dialog.showModal());
@@ -141,24 +165,43 @@
         only once its first picture at its own size is drawn.
       </p>
       <section class="example" id="zoom-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <button type="button" id="open-loadout">Save loadout</button>
-            <output id="loadout-out"></output>
-          </loom-stage>
-          <dialog id="loadout-dialog" aria-labelledby="loadout-title">
-            <loom-stage overlay="zoom" loading="lazy">
-              <form method="dialog">
-                <h3 id="loadout-title">Save loadout</h3>
-                <label>Name <input name="name" value="Night raid"></label>
-                <div>
-                  <button value="cancel">Cancel</button>
-                  <button value="save" class="loom-primary">Save</button>
-                </div>
-              </form>
-            </loom-stage>
-          </dialog>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <button type="button" id="open-loadout">Save loadout</button>
+  <output id="loadout-out"></output>
+</loom-stage>
+<dialog id="loadout-dialog" aria-labelledby="loadout-title">
+  <loom-stage overlay="zoom" loading="lazy">
+    <form method="dialog">
+      <h3 id="loadout-title">Save loadout</h3>
+      <label>Name <input name="name" value="Night raid"></label>
+      <div>
+        <button value="cancel">Cancel</button>
+        <button value="save" class="loom-primary">Save</button>
+      </div>
+    </form>
+  </loom-stage>
+</dialog></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"open-loadout"</span><span class="tok-punct">&gt;</span>Save loadout<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">output</span> <span class="tok-attr">id</span>=<span class="tok-string">"loadout-out"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">dialog</span> <span class="tok-attr">id</span>=<span class="tok-string">"loadout-dialog"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"loadout-title"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">overlay</span>=<span class="tok-string">"zoom"</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">form</span> <span class="tok-attr">method</span>=<span class="tok-string">"dialog"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">id</span>=<span class="tok-string">"loadout-title"</span><span class="tok-punct">&gt;</span>Save loadout<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Name <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">name</span>=<span class="tok-string">"name"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Night raid"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"cancel"</span><span class="tok-punct">&gt;</span>Cancel<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"save"</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-primary"</span><span class="tok-punct">&gt;</span>Save<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">dialog</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> dialog = document.querySelector(<span class="tok-string">'#loadout-dialog'</span>);
+document.querySelector(<span class="tok-string">'#open-loadout'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; dialog.showModal());
+dialog.addEventListener(<span class="tok-string">'close'</span>, () =&gt; {
+  document.querySelector(<span class="tok-string">'#loadout-out'</span>).value = dialog.returnValue === <span class="tok-string">'save'</span> ? <span class="tok-string">'Loadout saved.'</span> : <span class="tok-string">''</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const dialog = document.querySelector('#loadout-dialog');
           document.querySelector('#open-loadout').addEventListener('click', () => dialog.showModal());
@@ -175,22 +218,37 @@
         edge. In the default skin a <code class="short">left</code> or <code class="short">right</code> dialog is laid out as a full-height drawer.
       </p>
       <section class="example" id="drawer-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <button type="button" id="open-inventory">Inventory</button>
-          </loom-stage>
-          <dialog id="inventory" aria-labelledby="inventory-title">
-            <loom-stage overlay="right" loading="lazy">
-              <h3 id="inventory-title">Inventory</h3>
-              <ul>
-                <li>Storm lantern</li>
-                <li>Grapnel</li>
-                <li>Two med kits</li>
-              </ul>
-              <form method="dialog"><button>Close</button></form>
-            </loom-stage>
-          </dialog>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <button type="button" id="open-inventory">Inventory</button>
+</loom-stage>
+<dialog id="inventory" aria-labelledby="inventory-title">
+  <loom-stage overlay="right" loading="lazy">
+    <h3 id="inventory-title">Inventory</h3>
+    <ul>
+      <li>Storm lantern</li>
+      <li>Grapnel</li>
+      <li>Two med kits</li>
+    </ul>
+    <form method="dialog"><button>Close</button></form>
+  </loom-stage>
+</dialog></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"open-inventory"</span><span class="tok-punct">&gt;</span>Inventory<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">dialog</span> <span class="tok-attr">id</span>=<span class="tok-string">"inventory"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"inventory-title"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">overlay</span>=<span class="tok-string">"right"</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">id</span>=<span class="tok-string">"inventory-title"</span><span class="tok-punct">&gt;</span>Inventory<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Storm lantern<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Grapnel<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Two med kits<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">form</span> <span class="tok-attr">method</span>=<span class="tok-string">"dialog"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>Close<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">dialog</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#inventory &gt; loom-stage { width: min(340px, 100vw); }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> drawer = document.querySelector(<span class="tok-string">'#inventory'</span>);
+document.querySelector(<span class="tok-string">'#open-inventory'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; drawer.showModal());</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const drawer = document.querySelector('#inventory');
           document.querySelector('#open-inventory').addEventListener('click', () => drawer.showModal());
@@ -210,23 +268,39 @@
         Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button. Entries: <code class="short">dom-loom/popover</code>, <code class="short">dom-loom/menu</code>.
       </p>
       <section class="example" id="menu-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <button type="button" popovertarget="game-menu" aria-haspopup="menu">Options</button>
-            <output id="menu-out"></output>
-          </loom-stage>
-          <div popover id="game-menu">
-            <loom-stage overlay loading="lazy">
-              <div role="menu" aria-label="Options">
-                <button type="button" role="menuitem" id="save-game">Save game</button>
-                <button type="button" role="menuitemcheckbox" aria-checked="true">Subtitles</button>
-                <hr>
-                <button type="button" role="menuitemradio" aria-checked="true">Easy</button>
-                <button type="button" role="menuitemradio" aria-checked="false">Hard</button>
-              </div>
-            </loom-stage>
-          </div>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <button type="button" popovertarget="game-menu" aria-haspopup="menu">Options</button>
+  <output id="menu-out"></output>
+</loom-stage>
+<div popover id="game-menu">
+  <loom-stage overlay loading="lazy">
+    <div role="menu" aria-label="Options">
+      <button type="button" role="menuitem" id="save-game">Save game</button>
+      <button type="button" role="menuitemcheckbox" aria-checked="true">Subtitles</button>
+      <hr>
+      <button type="button" role="menuitemradio" aria-checked="true">Easy</button>
+      <button type="button" role="menuitemradio" aria-checked="false">Hard</button>
+    </div>
+  </loom-stage>
+</div></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">popovertarget</span>=<span class="tok-string">"game-menu"</span> <span class="tok-attr">aria-haspopup</span>=<span class="tok-string">"menu"</span><span class="tok-punct">&gt;</span>Options<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">output</span> <span class="tok-attr">id</span>=<span class="tok-string">"menu-out"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">popover</span> <span class="tok-attr">id</span>=<span class="tok-string">"game-menu"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">overlay</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">role</span>=<span class="tok-string">"menu"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Options"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"menuitem"</span> <span class="tok-attr">id</span>=<span class="tok-string">"save-game"</span><span class="tok-punct">&gt;</span>Save game<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"menuitemcheckbox"</span> <span class="tok-attr">aria-checked</span>=<span class="tok-string">"true"</span><span class="tok-punct">&gt;</span>Subtitles<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">hr</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"menuitemradio"</span> <span class="tok-attr">aria-checked</span>=<span class="tok-string">"true"</span><span class="tok-punct">&gt;</span>Easy<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">role</span>=<span class="tok-string">"menuitemradio"</span> <span class="tok-attr">aria-checked</span>=<span class="tok-string">"false"</span><span class="tok-punct">&gt;</span>Hard<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code>document.querySelector(<span class="tok-string">'#save-game'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  document.querySelector(<span class="tok-string">'#menu-out'</span>).value = <span class="tok-string">'Game saved.'</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           document.querySelector('#save-game').addEventListener('click', () => {
             document.querySelector('#menu-out').value = 'Game saved.';

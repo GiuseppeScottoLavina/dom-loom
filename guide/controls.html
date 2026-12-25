@@ -18,6 +18,10 @@
   <link rel="icon" href="../favicon-48.png" sizes="48x48" type="image/png">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
+  <link rel="preload" href="../node_modules/@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./guide.css">
   <script type="module" src="./guide.js"></script>
 </head>
 <body>
@@ -118,14 +122,18 @@
         the GPU path they are the focus indicator, so the keyboard always has them.
       </p>
       <section class="example" id="press">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <div>
-              <button type="button">Reload</button>
-              <button type="button" class="loom-primary">Fire</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <div>
+    <button type="button">Reload</button>
+    <button type="button" class="loom-primary">Fire</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Reload<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-primary"</span><span class="tok-punct">&gt;</span>Fire<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Press near a button’s edge, then near its middle: the dent follows the finger. Then use Tab and Shift+Tab.</p>
       </section>
       <p><code class="short">class="loom-primary"</code> (or <code class="short">type="submit"</code>) marks the main action of a panel in the default skin.</p>
@@ -138,12 +146,19 @@
         activation within 4 seconds confirms, so the button works for assistive technology that can only send a click.
       </p>
       <section class="example" id="hold-confirm">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <button type="button" hold="1200ms">Delete save</button>
-            <output>Save slot 3 · 14 h 22 min</output>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <button type="button" hold="1200ms">Delete save</button>
+  <output>Save slot 3 · 14 h 22 min</output>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">hold</span>=<span class="tok-string">"1200ms"</span><span class="tok-punct">&gt;</span>Delete save<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>Save slot 3 · 14 h 22 min<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> button = document.querySelector(<span class="tok-string">'#hold-confirm button'</span>);
+<span class="tok-comment">// The click arrives only once the hold completes.</span>
+button.addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  button.nextElementSibling.value = <span class="tok-string">'Save slot 3 deleted'</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const button = document.querySelector('#hold-confirm button');
           // The click arrives only once the hold completes.
@@ -161,20 +176,30 @@
         with <code class="short">role="switch"</code> gets a knob that stretches as it travels.
       </p>
       <section class="example" id="choices-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <fieldset>
-              <legend>Difficulty</legend>
-              <div>
-                <label><input type="radio" name="difficulty" value="story" checked> Story</label>
-                <label><input type="radio" name="difficulty" value="normal"> Normal</label>
-                <label><input type="radio" name="difficulty" value="brutal"> Brutal</label>
-              </div>
-            </fieldset>
-            <label><input type="checkbox" role="switch" checked> Subtitles</label>
-            <label><input type="checkbox"> Skip tutorials</label>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <fieldset>
+    <legend>Difficulty</legend>
+    <div>
+      <label><input type="radio" name="difficulty" value="story" checked> Story</label>
+      <label><input type="radio" name="difficulty" value="normal"> Normal</label>
+      <label><input type="radio" name="difficulty" value="brutal"> Brutal</label>
+    </div>
+  </fieldset>
+  <label><input type="checkbox" role="switch" checked> Subtitles</label>
+  <label><input type="checkbox"> Skip tutorials</label>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">fieldset</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">legend</span><span class="tok-punct">&gt;</span>Difficulty<span class="tok-punct">&lt;/</span><span class="tok-tag">legend</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"difficulty"</span> <span class="tok-attr">value</span>=<span class="tok-string">"story"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Story<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"difficulty"</span> <span class="tok-attr">value</span>=<span class="tok-string">"normal"</span><span class="tok-punct">&gt;</span> Normal<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"difficulty"</span> <span class="tok-attr">value</span>=<span class="tok-string">"brutal"</span><span class="tok-punct">&gt;</span> Brutal<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">fieldset</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"checkbox"</span> <span class="tok-attr">role</span>=<span class="tok-string">"switch"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span> Subtitles<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"checkbox"</span><span class="tok-punct">&gt;</span> Skip tutorials<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Jump from Story to Brutal and back. Use the arrow keys inside the group.</p>
       </section>
 
@@ -185,17 +210,28 @@
         with two thumbs that cannot cross; the liquid runs between them. Give each its own accessible name.
       </p>
       <section class="example" id="ranges-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label>Field of view <output>90°</output>
-              <input type="range" name="fov" min="60" max="120" value="90">
-            </label>
-            <div interval role="group" aria-label="Spawn window">
-              <input type="range" name="from" min="0" max="24" value="6" aria-label="Opens at">
-              <input type="range" name="to" min="0" max="24" value="18" aria-label="Closes at">
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label>Field of view <output>90°</output>
+    <input type="range" name="fov" min="60" max="120" value="90">
+  </label>
+  <div interval role="group" aria-label="Spawn window">
+    <input type="range" name="from" min="0" max="24" value="6" aria-label="Opens at">
+    <input type="range" name="to" min="0" max="24" value="18" aria-label="Closes at">
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Field of view <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>90°<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"range"</span> <span class="tok-attr">name</span>=<span class="tok-string">"fov"</span> <span class="tok-attr">min</span>=<span class="tok-string">"60"</span> <span class="tok-attr">max</span>=<span class="tok-string">"120"</span> <span class="tok-attr">value</span>=<span class="tok-string">"90"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">interval</span> <span class="tok-attr">role</span>=<span class="tok-string">"group"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Spawn window"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"range"</span> <span class="tok-attr">name</span>=<span class="tok-string">"from"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"24"</span> <span class="tok-attr">value</span>=<span class="tok-string">"6"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Opens at"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"range"</span> <span class="tok-attr">name</span>=<span class="tok-string">"to"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"24"</span> <span class="tok-attr">value</span>=<span class="tok-string">"18"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Closes at"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> fov = document.querySelector(<span class="tok-string">'#ranges-example input[name=fov]'</span>);
+fov.addEventListener(<span class="tok-string">'input'</span>, () =&gt; {
+  fov.previousElementSibling.value = <span class="tok-string">`${fov.value}°`</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const fov = document.querySelector('#ranges-example input[name=fov]');
           fov.addEventListener('input', () => {
@@ -219,18 +255,28 @@
         browser to report the invalid fields, and each one glitches as an error at every key.
       </p>
       <section class="example" id="fields-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <form>
-              <label>Gamertag
-                <input name="tag" keystroke="glitch" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
-              </label>
-              <label>Email <input type="email" name="email" required></label>
-              <label>Bio <textarea name="bio" rows="2"></textarea></label>
-              <button>Create profile</button>
-            </form>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <form>
+    <label>Gamertag
+      <input name="tag" keystroke="glitch" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
+    </label>
+    <label>Email <input type="email" name="email" required></label>
+    <label>Bio <textarea name="bio" rows="2"></textarea></label>
+    <button>Create profile</button>
+  </form>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Gamertag
+      <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">name</span>=<span class="tok-string">"tag"</span> <span class="tok-attr">keystroke</span>=<span class="tok-string">"glitch"</span> <span class="tok-attr">required</span> <span class="tok-attr">minlength</span>=<span class="tok-string">"3"</span> <span class="tok-attr">pattern</span>=<span class="tok-string">"[A-Za-z0-9_]+"</span> <span class="tok-attr">autocomplete</span>=<span class="tok-string">"off"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Email <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"email"</span> <span class="tok-attr">name</span>=<span class="tok-string">"email"</span> <span class="tok-attr">required</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Bio <span class="tok-punct">&lt;</span><span class="tok-tag">textarea</span> <span class="tok-attr">name</span>=<span class="tok-string">"bio"</span> <span class="tok-attr">rows</span>=<span class="tok-string">"2"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">textarea</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>Create profile<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> form = document.querySelector(<span class="tok-string">'#fields-example form'</span>);
+form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; event.preventDefault());</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const form = document.querySelector('#fields-example form');
           form.addEventListener('submit', (event) => event.preventDefault());
@@ -245,16 +291,22 @@
         id and <code class="short">data-step="1"</code> (or <code class="short">-1</code>): a number of steps of the field’s <code class="short">step</code>.
       </p>
       <section class="example" id="numbers-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label for="potions">Potions</label>
-            <div>
-              <button type="button" aria-controls="potions" data-step="-1" aria-label="One potion less">−</button>
-              <input id="potions" type="number" min="0" max="99" value="3">
-              <button type="button" aria-controls="potions" data-step="1" aria-label="One potion more">+</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label for="potions">Potions</label>
+  <div>
+    <button type="button" aria-controls="potions" data-step="-1" aria-label="One potion less">−</button>
+    <input id="potions" type="number" min="0" max="99" value="3">
+    <button type="button" aria-controls="potions" data-step="1" aria-label="One potion more">+</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"potions"</span><span class="tok-punct">&gt;</span>Potions<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"-1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"One <span class="tok-attr">potion</span> less"</span><span class="tok-punct">&gt;</span>−<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">id</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">type</span>=<span class="tok-string">"number"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"99"</span> <span class="tok-attr">value</span>=<span class="tok-string">"3"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"potions"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"One <span class="tok-attr">potion</span> more"</span><span class="tok-punct">&gt;</span>+<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Press + a few times quickly, then − .</p>
       </section>
       <p>
@@ -265,16 +317,22 @@
         stays within <code class="short">min</code> and <code class="short">max</code>, and keeps the amount’s decimals: 0.2 + 0.1 is 0.3.
       </p>
       <section class="example" id="numbers-any">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label for="fuel">Fuel (t)</label>
-            <div>
-              <button type="button" aria-controls="fuel" data-step="-0.5" aria-label="Half a tonne less">−</button>
-              <input id="fuel" type="number" step="any" min="0" max="40" value="12.35" data-step-by="0.1">
-              <button type="button" aria-controls="fuel" data-step="0.5" aria-label="Half a tonne more">+</button>
-            </div>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label for="fuel">Fuel (t)</label>
+  <div>
+    <button type="button" aria-controls="fuel" data-step="-0.5" aria-label="Half a tonne less">−</button>
+    <input id="fuel" type="number" step="any" min="0" max="40" value="12.35" data-step-by="0.1">
+    <button type="button" aria-controls="fuel" data-step="0.5" aria-label="Half a tonne more">+</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"fuel"</span><span class="tok-punct">&gt;</span>Fuel (t)<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"fuel"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"-0.5"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Half <span class="tok-attr">a</span> <span class="tok-attr">tonne</span> less"</span><span class="tok-punct">&gt;</span>−<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">id</span>=<span class="tok-string">"fuel"</span> <span class="tok-attr">type</span>=<span class="tok-string">"number"</span> <span class="tok-attr">step</span>=<span class="tok-string">"any"</span> <span class="tok-attr">min</span>=<span class="tok-string">"0"</span> <span class="tok-attr">max</span>=<span class="tok-string">"40"</span> <span class="tok-attr">value</span>=<span class="tok-string">"12.35"</span> <span class="tok-attr">data-step-by</span>=<span class="tok-string">"0.1"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">aria-controls</span>=<span class="tok-string">"fuel"</span> <span class="tok-attr">data-step</span>=<span class="tok-string">"0.5"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Half <span class="tok-attr">a</span> <span class="tok-attr">tonne</span> more"</span><span class="tok-punct">&gt;</span>+<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Press +: 12.35 goes to 12.5, the next half tonne. Then focus the field and use the arrow keys: tenths.</p>
       </section>
 
@@ -290,24 +348,38 @@
         under the field, or opens over the page in the same way.
       </p>
       <section class="example" id="lists-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label>Region
-              <select name="region">
-                <option>Europe West</option>
-                <option>North America East</option>
-                <option>Asia Pacific</option>
-              </select>
-            </label>
-            <label>Map <input name="map" list="maps" placeholder="Type: harbour, dunes…"></label>
-            <datalist id="maps">
-              <option value="Harbour"></option>
-              <option value="Dunes"></option>
-              <option value="Foundry"></option>
-              <option value="Glacier"></option>
-            </datalist>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label>Region
+    <select name="region">
+      <option>Europe West</option>
+      <option>North America East</option>
+      <option>Asia Pacific</option>
+    </select>
+  </label>
+  <label>Map <input name="map" list="maps" placeholder="Type: harbour, dunes…"></label>
+  <datalist id="maps">
+    <option value="Harbour"></option>
+    <option value="Dunes"></option>
+    <option value="Foundry"></option>
+    <option value="Glacier"></option>
+  </datalist>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Region
+    <span class="tok-punct">&lt;</span><span class="tok-tag">select</span> <span class="tok-attr">name</span>=<span class="tok-string">"region"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>Europe West<span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>North America East<span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>Asia Pacific<span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">select</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Map <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">name</span>=<span class="tok-string">"map"</span> <span class="tok-attr">list</span>=<span class="tok-string">"maps"</span> <span class="tok-attr">placeholder</span>=<span class="tok-string">"Type: harbour, dunes…"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">datalist</span> <span class="tok-attr">id</span>=<span class="tok-string">"maps"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">option</span> <span class="tok-attr">value</span>=<span class="tok-string">"Harbour"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">option</span> <span class="tok-attr">value</span>=<span class="tok-string">"Dunes"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">option</span> <span class="tok-attr">value</span>=<span class="tok-string">"Foundry"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">option</span> <span class="tok-attr">value</span>=<span class="tok-string">"Glacier"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">option</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">datalist</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Click Region. Type “d” in Map and use the arrow keys.</p>
       </section>
 
@@ -338,18 +410,26 @@
         choosing lights them up one after another. Give each radio an accessible name.
       </p>
       <section class="example" id="rating-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <fieldset rating>
-              <legend>Rate this level</legend>
-              <label><input type="radio" name="stars" value="1" aria-label="1 star"></label>
-              <label><input type="radio" name="stars" value="2" aria-label="2 stars"></label>
-              <label><input type="radio" name="stars" value="3" aria-label="3 stars" checked></label>
-              <label><input type="radio" name="stars" value="4" aria-label="4 stars"></label>
-              <label><input type="radio" name="stars" value="5" aria-label="5 stars"></label>
-            </fieldset>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <fieldset rating>
+    <legend>Rate this level</legend>
+    <label><input type="radio" name="stars" value="1" aria-label="1 star"></label>
+    <label><input type="radio" name="stars" value="2" aria-label="2 stars"></label>
+    <label><input type="radio" name="stars" value="3" aria-label="3 stars" checked></label>
+    <label><input type="radio" name="stars" value="4" aria-label="4 stars"></label>
+    <label><input type="radio" name="stars" value="5" aria-label="5 stars"></label>
+  </fieldset>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">fieldset</span> <span class="tok-attr">rating</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">legend</span><span class="tok-punct">&gt;</span>Rate this level<span class="tok-punct">&lt;/</span><span class="tok-tag">legend</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"stars"</span> <span class="tok-attr">value</span>=<span class="tok-string">"1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"1 star"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"stars"</span> <span class="tok-attr">value</span>=<span class="tok-string">"2"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"2 stars"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"stars"</span> <span class="tok-attr">value</span>=<span class="tok-string">"3"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"3 stars"</span> <span class="tok-attr">checked</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"stars"</span> <span class="tok-attr">value</span>=<span class="tok-string">"4"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"4 stars"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"radio"</span> <span class="tok-attr">name</span>=<span class="tok-string">"stars"</span> <span class="tok-attr">value</span>=<span class="tok-string">"5"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"5 stars"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">fieldset</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Move along the stars, then choose five.</p>
       </section>
 
@@ -360,15 +440,25 @@
         fires) and the vortex collapses. Clicking it still opens the file picker.
       </p>
       <section class="example" id="drop-example">
-        <script type="text/html">
-          <loom-stage loading="lazy">
-            <label dropzone>
-              <input type="file" name="replays" multiple>
-              <span>Drop replay files here, or browse</span>
-              <output>No files yet</output>
-            </label>
-          </loom-stage>
-        </script>
+        <div class="live"><loom-stage loading="lazy">
+  <label dropzone>
+    <input type="file" name="replays" multiple>
+    <span>Drop replay files here, or browse</span>
+    <output>No files yet</output>
+  </label>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">dropzone</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"file"</span> <span class="tok-attr">name</span>=<span class="tok-string">"replays"</span> <span class="tok-attr">multiple</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">span</span><span class="tok-punct">&gt;</span>Drop replay files here, or browse<span class="tok-punct">&lt;/</span><span class="tok-tag">span</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>No files yet<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> input = document.querySelector(<span class="tok-string">'#drop-example input[type=file]'</span>);
+input.addEventListener(<span class="tok-string">'change'</span>, () =&gt; {
+  <span class="tok-key">const</span> names = [...input.files].map((file) =&gt; file.name);
+  input.parentElement.querySelector(<span class="tok-string">'output'</span>).value = names.join(<span class="tok-string">', '</span>) || <span class="tok-string">'No files yet'</span>;
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           const input = document.querySelector('#drop-example input[type=file]');
           input.addEventListener('change', () => {

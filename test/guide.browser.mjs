@@ -82,6 +82,28 @@ async function run(path, browser, url) {
       });
 
       if (path === 'native') {
+        await check(`${file}: before any script runs the page has its styles, its code, and its examples at their size`, async () => {
+          const measure = (p) => p.evaluate(() => ({
+            margin: getComputedStyle(document.body).marginTop,
+            codes: document.querySelectorAll('figure.code').length,
+            top: document.querySelector('.example .live')?.offsetHeight ?? 0,
+            tall: document.documentElement.scrollHeight,
+          }));
+          const bare = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+          try {
+            const [first, whole] = [await bare.newPage(), await bare.newPage()];
+            await first.route(/guide\.js/, (route) => route.abort());
+            for (const p of [first, whole]) await p.goto(`${url}guide/${file}`);
+            await whole.waitForTimeout(500);
+            const [a, b] = [await measure(first), await measure(whole)];
+            assert.equal(a.margin, '0px', 'styled');
+            assert.equal(a.codes, b.codes);
+            assert.ok(Math.abs(a.top - b.top) <= 1, `the first example: ${a.top}px, then ${b.top}px`);
+            assert.ok(Math.abs(a.tall - b.tall) <= 60, `the page: ${a.tall}px, then ${b.tall}px`);
+          } finally {
+            await bare.close();
+          }
+        });
         await check(`${file}: the page is no wider than the screen, from a small phone to a desktop, and with the text at twice its size`, async () => {
           const wide = [];
           for (const [width, size] of [[320, '100%'], [390, '100%'], [390, '200%'], [600, '100%'], [834, '100%'], [900, '100%'], [1160, '100%'], [1280, '200%']]) {
