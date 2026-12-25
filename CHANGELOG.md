@@ -6,7 +6,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
-- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.12. In Safari the first focus of a field, typing in a page with several stages and the first opening of a dialog cost less: on an iPad Pro (M1) the longest frame at the focus of a field went from 17-69 ms to 13-28, and at the first opening of a dialog from 85 to 60.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.14. In Safari the first focus of a field, typing in a page with several stages and the first opening of a dialog cost less: on an iPad Pro (M1) the longest frame at the focus of a field went from 17-69 ms to 13-28, and at the first opening of a dialog from 85 to 60.
 - Whatever makes a panel taller or shorter now takes the panel with it: a `<details>`, a transition, an alert, a `[removable]` or a `reveal(element)` that adds rows. The panel had its new size at once, and the page under it jumped. A page stage follows its views the same way.
 - An exclusive accordion (`<details name>`) slides both bodies, one shut and the other open. It switched with a cut. Bodies that stand side by side still cut.
 - A page stage waits a second at most for the GPU, the fonts and the compositor before a change of view. After that the view changes without a transition, and so do the next ones until all is ready. An adapter that never answered, or a font still loading, held the navigation of the app.
@@ -30,6 +30,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 - Holo skin: toasts stand in the corner of their panel. They took a row of their own under the first control, and covered buttons.
 - Holo skin: the last `[removable]` of a list goes without moving what is under the list by a few pixels.
 - A menu, a popover or a dialog as wide as its content stays 8 px clear of the sides of the screen. On a phone it could go past the right one, and the browser reported a `ResizeObserver` loop.
+- In Firefox a number field whose arrows are hidden by its style no longer shows them.
 - In Safari and Firefox a radio that another choice switches off loses its mark at once. It stayed marked until something else in the stage changed.
 - Holo skin: in Safari and Firefox a checked box has its tick, and a `[badge]` its own small font. The picture of the stage had lost both rules.
 - Holo skin: a `<select>` looks the same in every browser. Safari's was 28 px tall, with the system's arrows.

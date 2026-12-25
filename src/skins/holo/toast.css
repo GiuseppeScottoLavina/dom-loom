@@ -30,6 +30,7 @@
   margin: 0;
   padding: 11px 8px 12px 14px;
   border: 1px solid var(--loom-line);
+  border-left: 3px solid var(--loom-holo);
   background: color-mix(in srgb, var(--loom-void) 85%, var(--loom-panel));
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.4);
   color: var(--loom-ink);
@@ -37,6 +38,5 @@
   text-transform: none;
   letter-spacing: 0.01em;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([toasts] > *) { border-left: 3px solid var(--loom-holo); } /* on its own: see badge.css */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([toasts] > [data-tone=warn]) { border-left-color: var(--loom-warn); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([toasts] > [data-tone=bad]) { border-left-color: var(--loom-signal); }

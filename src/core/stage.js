@@ -231,7 +231,6 @@ export class LoomStage extends ElementBase {
   #reflow = null;
   #glide = null; // the stage's height on its way to its content's (see #holdHeight)
   #uncovered = null; // { el, shown }: what the panel makes room for, and how much of it shows (see #makeRoom)
-  #redraws = 0;
   #starting = null; // what a page stage's transition waits for before its first picture
   #slides = []; // what the frame draws away from its place: [x, y, width, height, by], y and height in the layout, `by` px lower
   #settling = false; // that is over, and the canvas has not been drawn at its own height yet
@@ -485,11 +484,8 @@ export class LoomStage extends ElementBase {
     this.listen('click', this.#forwardSplit, { capture: true });
     this.listen('click', (e) => this.#guardHold(e), { capture: true });
     const connection = this.#listeners.signal;
-    this.listen('reset', (e) => setTimeout(() => {
-      if (connection.aborted) return;
-      // A form cleared by its button: the polyfill only sees form.reset().
-      this._redraw(e.target.elements ?? []);
-      this.#sync();
+    this.listen('reset', () => setTimeout(() => {
+      if (!connection.aborted) this.#sync();
     }), { capture: true });
 
     this.#instances = new Map();
@@ -1437,16 +1433,6 @@ export class LoomStage extends ElementBase {
   get _held() {
     const outer = this.parentElement?.closest('loom-stage[page]');
     return Boolean(outer?.dataset.mode && !outer.dataset.mode.startsWith('native'));
-  }
-
-  /**
-   * @internal Has the polyfill draw some controls again, after a change of state that it does
-   * not see: it does see a write in their style.
-   */
-  _redraw(controls) {
-    if (String(this.dataset.mode ?? '').startsWith('native')) return;
-    const token = String(++this.#redraws);
-    for (const el of controls) if (this.#source.contains(el)) el.style.setProperty('--loom-drawn', token);
   }
 
   /** @internal Whether a transition is under way: what it brings in is not settled yet. */

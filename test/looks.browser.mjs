@@ -90,11 +90,54 @@ async function run(name) {
       assert.ok(Math.abs(other[1] - field[1]) <= 4, `the select is ${field[1]} px tall, the text field ${other[1]}`);
     });
 
+    await show('controls.html', 'numbers-example');
+    await check('a number field shows its number and no arrows', async () => {
+      const spread = (values) => Math.max(...values) - Math.min(...values);
+      const rows = (await pixels('#potions')).slice(8, -8);
+      const right = rows.flatMap((row) => row.slice(-26, -4));
+      assert.ok(spread(rows.flatMap((row) => row.slice(30, -30))) > 60, 'its number shows');
+      assert.ok(spread(right) < 30, `its right end is plain (${spread(right)})`);
+    });
+
+    await show('feedback.html', 'current-example');
+    await check('the links of a list have the skin\'s look, without a line under them', async () => {
+      // The example's pages are buttons: here they are links, under a breadcrumb.
+      const links = await browser.eval(async () => {
+        const nav = document.querySelector('#current-example nav');
+        nav.querySelector('ol').innerHTML = ['One', 'Two', 'Three'].map((name) => `<li><a href="#current">${name}</a></li>`).join('');
+        nav.insertAdjacentHTML('beforebegin', '<nav aria-label="breadcrumb"><ol><li><a href="#current">Home</a></li><li><a href="#current">Squads</a></li></ol></nav>');
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        return [...document.querySelectorAll('#current-example nav a')].map((a, i) => {
+          a.dataset.look = i;
+          return i;
+        });
+      });
+      await sleep(400);
+      assert.equal(links.length, 5);
+      for (const i of links) {
+        const rows = await pixels(`#current-example [data-look="${i}"]`);
+        const inner = rows.slice(4, -4).map((row) => row.slice(4, -4));
+        const [low, high] = [Math.min(...inner.flat()), Math.max(...inner.flat())];
+        assert.ok(high - low > 60, `link ${i} shows its text`);
+        const lit = (row) => row.map((light) => light > (low + high) / 2);
+        // The longest run of lit pixels in a row: a letter's stroke is short, a line is not.
+        const run = Math.max(...inner.map((row) => lit(row).reduce(([now, most], on) => [on ? now + 1 : 0, Math.max(most, on ? now + 1 : 0)], [0, 0])[1]));
+        assert.ok(run < 9, `link ${i} has a line of ${run} px`);
+      }
+    });
+
     await show('feedback.html', 'notify-example');
     await check('the number of a badge is small and in its middle', async () => {
       const rows = await pixels('#notify-example [badge]');
       const inked = rows.map((row, y) => [y, Math.min(...row.slice(7, 15))]).filter(([y, light]) => y > 1 && y < 20 && light < 60).map(([y]) => y);
       assert.ok(inked.length >= 5 && inked.length <= 11, `its digit is ${inked.length} px tall`);
+    });
+
+    await click('#notify-example [data-action=join]');
+    await check('a toast has its bright left edge', async () => {
+      const rows = await pixels('#notify-example [toasts] > *');
+      const light = rows[Math.floor(rows.length / 2)].slice(0, 3);
+      assert.ok(Math.max(...light) > 80 && Math.min(...light.slice(0, 2)) > 60, `its first pixels: ${light}`);
     });
 
     // The demo. A form cleared by its button: twice, the second time after new choices.

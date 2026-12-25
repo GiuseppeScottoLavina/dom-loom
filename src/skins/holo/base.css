@@ -352,8 +352,8 @@
   width: 100%;
   border-collapse: collapse;
   font: 500 14px/1.3 var(--loom-font);
+  font-variant-numeric: tabular-nums;
 }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(table) { font-variant-numeric: tabular-nums; } /* on its own: see badge.css */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(caption) {
   padding-bottom: 12px;
   color: var(--loom-dim);
@@ -410,12 +410,7 @@
   text-transform: uppercase;
 }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] li:not(:last-child))::after { content: '/'; margin-left: 10px; color: var(--loom-line); }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 8px; }
-/* The polyfill's picture gives a link the browser's look with the weight of a tag: these two weigh as much, and come after it. */
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i]) a,
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav:not([aria-label="breadcrumb" i], [current=line]) > :is(ol, ul):not([current=line]) > li) > a { color: var(--loom-dim); text-decoration: none; }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i]) a:where([aria-current]:not([aria-current=false])),
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav:not([aria-label="breadcrumb" i], [current=line]) > :is(ol, ul):not([current=line]) > li) > a:where([aria-current]:not([aria-current=false])) { color: var(--loom-ink); }
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] a) { padding-block: 8px; color: var(--loom-dim); text-decoration: none; }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(nav[aria-label="breadcrumb" i] [aria-current]:not([aria-current=false])) { color: var(--loom-ink); }
 
 /* Other nav lists: a row of pages. The current one is marked in light. A page's own
