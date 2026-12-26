@@ -18,17 +18,19 @@ async function growAndLeave() {
   const add = document.querySelector('#add');
   const height = () => add.getBoundingClientRect().height;
   const before = height();
-  const end = performance.now() + 700;
-  let stretched = false;
+  const canvas = document.querySelector('#list canvas');
+  // A frame drawn at the new height, with the picture there is: over the polyfill the one from before.
+  const drawn = new Promise((resolve) => {
+    const seen = () => Math.min(canvas.offsetHeight, canvas.height) > 250 && resolve(true);
+    canvas.addEventListener('effectframe', seen);
+    setTimeout(resolve, 700, false);
+  });
   document.querySelector('#rows').style.height = '250px';
-  while (!stretched && performance.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    stretched = height() > before * 1.3;
-  }
+  const left = await drawn;
   scrollTo(0, 2500);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   const inside = add.getBoundingClientRect().bottom <= document.querySelector('#list').getBoundingClientRect().bottom;
-  const result = { stretched, same: Math.abs(height() - before) < 1, inside };
+  const result = { left, same: Math.abs(height() - before) < 1, inside };
   add.scrollIntoView({ block: 'center' });
   return result;
 }
@@ -103,19 +105,14 @@ async function run(name) {
     await check('a button in a stage that grew and left the screen at once is where it is laid out', async () => {
       // Safari's new picture is there before a late frame: its frames are as they come.
       const grow = `${url}test/fixtures/grow.html?late=${name === 'safari' ? 0 : 60}`;
-      let seen;
-      for (let turn = 0; turn < 3 && !seen?.stretched; turn++) {
-        await browser.goto(grow);
-        await browser.eval(async () => {
-          await customElements.whenDefined('loom-stage');
-          await document.querySelector('#list').ready;
-        });
-        await sleep(1500);
-        seen = await browser.eval(growAndLeave);
-        if (name === 'chrome') break;
-      }
-      // The case is there: with the polyfill the content is stretched until the new picture.
-      if (name !== 'chrome') assert.equal(seen.stretched, true, 'stretched for a moment');
+      await browser.goto(grow);
+      await browser.eval(async () => {
+        await customElements.whenDefined('loom-stage');
+        await document.querySelector('#list').ready;
+      });
+      await sleep(1500);
+      const seen = await browser.eval(growAndLeave);
+      assert.equal(seen.left, true, 'it left after a frame of the taller canvas');
       assert.deepEqual([seen.same, seen.inside], [true, true]);
       await sleep(600);
       await click('#add');
@@ -145,7 +142,9 @@ async function run(name) {
         }
         return seen;
       });
-      assert.deepEqual(wrong, [], 'read at [ms, height, px out of place]');
+      // Chrome's own lays the content out in the new canvas with its next frame (late, in this page).
+      const late = name === 'chrome' ? wrong.filter(([ms]) => ms > 150) : wrong;
+      assert.deepEqual(late, [], 'read at [ms, height, px out of place]');
     });
 
     for (const [where, top] of [['', 120], [', just out of view too', 860]]) await check(`a stage that gets shorter keeps what stands at its bottom until its new picture${where}`, async () => {
