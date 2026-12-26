@@ -47,9 +47,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html" aria-current="page">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -73,9 +75,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html" aria-current="page">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -103,7 +107,8 @@
       <p>
         The panel opens from a line of light. A dialog closed by Escape, by a <code class="short">&lt;form method="dialog"&gt;</code> or
         by a <code class="short">command="close"</code> button shuts first, then closes with its <code class="short">returnValue</code>.
-        <code class="short">dialog.close()</code> from a script closes it at once. Entry: <code class="short">dom-loom/dialog</code>.
+        <code class="short">dialog.close()</code> from a script closes it at once. The panel is as wide as its content, unless you give its
+        stage a width. Entry: <code class="short">dom-loom/dialog</code>.
       </p>
       <section class="example" id="dialog-example">
         <div class="live"><loom-stage loading="lazy">
@@ -263,7 +268,9 @@ document.querySelector(<span class="tok-string">'#open-inventory'</span>).addEve
         opens from that side. Inside it, a <code class="short">[role=menu]</code> works as the ARIA menu pattern: the first item takes the
         focus; the arrow keys, Home, End and a letter move it while a light follows; <code class="short">menuitemcheckbox</code> and
         <code class="short">menuitemradio</code> items toggle their <code class="short">aria-checked</code>; choosing an item closes the menu, and so do
-        Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button. Entries: <code class="short">dom-loom/popover</code>, <code class="short">dom-loom/menu</code>.
+        Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button.
+        A button with <code class="short">command="hide-popover"</code> shuts it with motion too; <code class="short">hidePopover()</code> from a script and
+        a click outside close it at once. Entries: <code class="short">dom-loom/popover</code>, <code class="short">dom-loom/menu</code>.
       </p>
       <section class="example" id="menu-example">
         <div class="live"><loom-stage loading="lazy">
@@ -311,7 +318,7 @@ document.querySelector(<span class="tok-string">'#open-inventory'</span>).addEve
       </p>
 
       <nav id="guide-pager" aria-label="Previous and next page">
-        <a href="effects.html" rel="prev"><span>Previous</span> Effects</a>
+        <a href="materials.html" rel="prev"><span>Previous</span> Material effects</a>
         <a href="skins.html" rel="next"><span>Next</span> Skins and theming</a>
       </nav>
     </main>

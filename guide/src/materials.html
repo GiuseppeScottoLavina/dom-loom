@@ -1,0 +1,355 @@
+title: Material effects
+description: Live examples of DomLoom's optional material effects: letters that fly to where their value goes, shapes that flow into one another, glass lenses, a pull around a control, heat, light, a hologram and a live magnified view.
+---
+      <p class="eyebrow">DomLoom guide</p>
+      <h1>Material <span>effects</span></h1>
+      <p class="lede">
+        Eight effects for one precise moment each: a value that goes somewhere, a hit that lands, an action that
+        weighs. They are pictures only: what a control does, its value and its focus never depend on them.
+      </p>
+      <div class="note">
+        <p>These entries are optional. <code>dom-loom</code> leaves them out, so import each one by name; they may still change from a version to the next. With reduced motion, or without WebGPU, they draw nothing and the rest of the page works the same.</p>
+      </div>
+
+      <h2 id="transport">Letters that fly</h2>
+      <p>
+        <code>transfer(from, to)</code> lifts the text off an element, grain by grain, and lands it on another one of the
+        same stage: a field and the chip it becomes, a card and the basket. Call it before you change the page, because the
+        flight leaves from what is on screen; the destination may arrive with the change. Only text, icons and edges take
+        off, the plain background stays. Entry: <code>dom-loom/transport</code>.
+      </p>
+      <section class="example" id="transport-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <label>Add a tag and press Enter <input autocomplete="off"></label>
+            <ul aria-label="Tags">
+              <li removable>Stealth</li>
+              <li removable>Night</li>
+            </ul>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          import { transfer } from 'dom-loom/transport';
+
+          const stage = document.querySelector('#transport-example loom-stage');
+          const input = stage.querySelector('input');
+          input.addEventListener('keydown', (event) => {
+            const text = input.value.trim();
+            if (event.key !== 'Enter' || !text) return;
+            const tag = document.createElement('li');
+            tag.setAttribute('removable', '');
+            tag.textContent = text;
+            transfer(input, tag, { duration: 950 }); // before the field empties
+            stage.querySelector('ul').append(tag);
+            input.value = '';
+          });
+        </script>
+        <p class="try">Type a word and press Enter: its letters leave the field and settle into the new tag.</p>
+      </section>
+      <p>
+        <code>duration</code> goes from 120 to 3000 ms (720 by default), and <code>signal</code> takes an
+        <code>AbortSignal</code>. The promise gives <code>true</code> when the flight lands, and <code>false</code> when it
+        is replaced or stopped, or cannot start: do not wait for it to change your data. In markup,
+        <code>transfer="basket"</code> on a button sends its text to the element with that id at each click, and
+        <code>transfer-duration="900"</code> sets the time.
+      </p>
+
+      <h2 id="organic">Shapes that flow</h2>
+      <p>
+        <code>{ style: 'organic' }</code> on a transition turns one solid shape into another like a liquid: the elements
+        with the same <code>data-morph</code> before and after are matched by their outline, not by their box. Give the
+        transition a <code>scope</code> to keep it to an icon. Use filled shapes on a plain background: thin strokes vanish
+        on the way. Entry: <code>dom-loom/organic</code>.
+      </p>
+      <section class="example" id="organic-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <div class="insignia">
+              <svg viewBox="0 0 64 64" width="96" height="96" aria-hidden="true" data-morph="insignia"><path/></svg>
+            </div>
+            <fieldset>
+              <legend>Role</legend>
+              <div>
+                <label><input type="radio" name="insignia" value="scout" checked> Scout</label>
+                <label><input type="radio" name="insignia" value="breacher"> Breacher</label>
+                <label><input type="radio" name="insignia" value="medic"> Medic</label>
+              </div>
+            </fieldset>
+          </loom-stage>
+        </script>
+        <style class="example-css">
+          .insignia { width: 96px; height: 96px; }
+          .insignia path { fill: #7ff0ff; }
+        </style>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/organic';
+
+          const shapes = {
+            scout: 'M32 14C46 14 58 32 58 32S46 50 32 50 6 32 6 32 18 14 32 14ZM32 23a9 9 0 1 0 .01 0Z',
+            breacher: 'M32 5 55 13V30C55 44 45 54 32 59 19 54 9 44 9 30V13Z',
+            medic: 'M24 7H40V24H57V40H40V57H24V40H7V24H24Z',
+          };
+          const stage = document.querySelector('#organic-example loom-stage');
+          const insignia = stage.querySelector('.insignia');
+          const show = (role) => insignia.querySelector('path').setAttribute('d', shapes[role]);
+          show('scout');
+          stage.addEventListener('change', (event) => {
+            stage.transition(() => show(event.target.value), { scope: insignia, style: 'organic' });
+          });
+        </script>
+        <p class="try">Choose Medic, then Breacher: the eye flows into a cross, and the cross into a shield.</p>
+      </section>
+
+      <h2 id="glass">Glass over the content</h2>
+      <p>
+        <code>glass-for</code> on a stage names elements that lie over it (their ids, with spaces between). Each one becomes a
+        lens: the stage bends its own picture under the element's rim, and the element stays ordinary HTML above the canvas,
+        sharp and clickable. Give it a <code>border-radius</code> in pixels (half its size for a round lens) and a clear
+        background; <code>glass-thickness="22"</code> sets how wide the bevel is (36 by default, 96 at most). Pressed, it
+        bends more. Entry: <code>dom-loom/glass</code>.
+      </p>
+      <section class="example" id="glass-example">
+        <script type="text/html">
+          <div class="strip">
+            <loom-stage loading="lazy" glass-for="strip-back strip-on">
+              <div carousel id="routes" aria-label="Routes">
+                <article><h3>Harbour road</h3><p>Low walls, long sight lines, two ladders on the north side.</p></article>
+                <article><h3>Salt tunnel</h3><p>No light past the first bend. Bring the storm lantern.</p></article>
+                <article><h3>Roof run</h3><p>Fastest way in, and the drones know it as well as you do.</p></article>
+                <article><h3>Old ferry</h3><p>Leaves at 04:12. It does not wait, and it does not come back.</p></article>
+              </div>
+            </loom-stage>
+            <button type="button" id="strip-back" glass-thickness="22" aria-label="Previous route">‹</button>
+            <button type="button" id="strip-on" glass-thickness="22" aria-label="Next route">›</button>
+          </div>
+        </script>
+        <style class="example-css">
+          .strip { position: relative; }
+          .strip [carousel] { gap: 12px; }
+          .strip article { width: 230px; padding: 16px 26px; border: 1px solid #2b3766; }
+          .strip > button {
+            position: absolute;
+            top: calc(50% - 30px);
+            width: 60px;
+            height: 60px;
+            border: 1px solid #7ff0ff4d;
+            border-radius: 30px;
+            background: radial-gradient(circle, #0a0e24d9 0 12px, transparent 16px);
+            color: #e8f4ff;
+            font: 600 24px/1 system-ui, sans-serif;
+          }
+          #strip-back { left: 2px; }
+          #strip-on { right: 2px; }
+        </style>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/glass';
+
+          const routes = document.querySelector('#routes');
+          const go = (step) => routes.scrollBy({ left: step * 242, behavior: 'smooth' });
+          document.querySelector('#strip-back').addEventListener('click', () => go(-1));
+          document.querySelector('#strip-on').addEventListener('click', () => go(1));
+        </script>
+        <p class="try">Press the right arrow and watch the text swell as it passes under the rim.</p>
+      </section>
+
+      <h2 id="magnetic">A control that pulls</h2>
+      <p>
+        <code>magnetic</code> on a button draws the panel in around it while it is pointed at or has the keyboard's focus, as
+        toward something heavy. The button itself does not move, and every click lands on what is shown. One in a panel is
+        enough: the action that weighs most. <code>magnetic="0.6"</code> sets the strength, from 0 to 0.8 (0.42 by default).
+        On touch, a tap gives a short pull. Entry: <code>dom-loom/magnetic</code>.
+      </p>
+      <section class="example" id="magnetic-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <label for="uplink">Uplink</label>
+            <progress id="uplink" max="100" value="64">64 %</progress>
+            <div>
+              <button type="button">Patch hull</button>
+              <button type="button" magnetic>Abort mission</button>
+              <button type="button">Call support</button>
+            </div>
+            <p>The squad has two minutes of air left on this channel.</p>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/magnetic';
+        </script>
+        <p class="try">Point at Abort mission: the bar above it bends down and its neighbours lean in.</p>
+      </section>
+
+      <h2 id="heat">Heat</h2>
+      <p>
+        <code>scorch(element, { at, amount })</code> heats a bar where a hit lands. Hits close together add up, from a dull
+        red to white, with sparks and shimmering air; left alone it cools in a few seconds. On a <code>&lt;meter&gt;</code> or a
+        <code>&lt;progress&gt;</code> the heat stays on the filled part. Entry: <code>dom-loom/material</code>.
+      </p>
+      <section class="example" id="heat-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <label for="hull">Hull</label>
+            <meter id="hull" min="0" max="100" low="30" high="60" optimum="100" value="100">100 of 100</meter>
+            <div>
+              <button type="button" data-hit>Take a hit</button>
+              <button type="button" data-patch>Patch hull</button>
+            </div>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          import { scorch } from 'dom-loom/material';
+
+          const stage = document.querySelector('#heat-example loom-stage');
+          const hull = stage.querySelector('meter');
+          stage.querySelector('[data-hit]').addEventListener('click', () => {
+            const damage = 8 + Math.random() * 6;
+            hull.value -= damage;
+            scorch(hull, { at: hull.value / hull.max, amount: damage / 14 });
+          });
+          stage.querySelector('[data-patch]').addEventListener('click', () => {
+            hull.value = hull.max;
+          });
+        </script>
+        <p class="try">Take five hits as fast as you can, then stop and watch it cool.</p>
+      </section>
+      <table>
+        <thead><tr><th>Option</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td><code>at</code></td><td>Where the hit lands along the element, from 0 to 1 (0.5 by default).</td></tr>
+          <tr><td><code>amount</code></td><td>How hard: 1 is a hard hit, and heat adds up to 2.</td></tr>
+          <tr><td><code>whole</code></td><td>The share that warms the whole element (0.45 by default).</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="emissive">A button that lights the room</h2>
+      <p>
+        <code>emissive</code> on a button makes it a lamp: a click flares it, and its light rakes over the panel for a second
+        and a half, so borders and letters stand out in relief. <code>emissive="#ff8a3d"</code> sets the colour, with six
+        digits. Entry: <code>dom-loom/material</code>.
+      </p>
+      <section class="example" id="emissive-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <article class="intercept">
+              <h3>Intercept 0412</h3>
+              <p>7F3A 91C0 22DE 0B4F · Rail yard, 04:12</p>
+            </article>
+            <div>
+              <button type="button" emissive>Ping squad</button>
+              <button type="button" emissive="#ff8a3d">Fire a flare</button>
+            </div>
+          </loom-stage>
+        </script>
+        <style class="example-css">
+          .intercept { padding: 16px; border: 1px solid #2b3766; }
+        </style>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/material';
+        </script>
+        <p class="try">Ping the squad and look at the card, not at the button. Then fire the flare.</p>
+      </section>
+
+      <h2 id="hologram">Hologram</h2>
+      <p>
+        <code>hologram</code> on a line drawing projects it when it comes into view, in a tab or a panel that opens: its lines
+        and its labels float in planes above the floor, then land where they are drawn. It tells them apart by colour, so
+        draw structures in the light colour of the skin, labels in white or grey, and the grid in a dark blue, on a plain
+        dark background. Entry: <code>dom-loom/material</code>.
+      </p>
+      <section class="example" id="hologram-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <button type="button" aria-expanded="false" aria-controls="deck-plan">Show the deck plan</button>
+            <div class="plan" id="deck-plan" hologram hidden>
+              <svg viewBox="0 0 360 170" role="img" aria-label="Deck plan: the bridge, the hold and the engine room" fill="none" font-family="system-ui, sans-serif" font-size="10" font-weight="600">
+                <path stroke="#2b3766" stroke-width="0.6" d="M40 0V170M80 0V170M120 0V170M160 0V170M200 0V170M240 0V170M280 0V170M320 0V170M0 34H360M0 68H360M0 102H360M0 136H360"/>
+                <path stroke="#7ff0ff" stroke-width="1.6" d="M30 40H250L330 85 250 130H30ZM110 40V130M190 40V130"/>
+                <circle cx="70" cy="85" r="18" stroke="#7ff0ff" stroke-width="1.6"/>
+                <g fill="#e8f4ff" text-anchor="middle"><text x="70" y="121">ENGINE</text><text x="150" y="88">HOLD</text><text x="245" y="88">BRIDGE</text></g>
+              </svg>
+            </div>
+          </loom-stage>
+        </script>
+        <style class="example-css">
+          .plan { width: 100%; max-width: 400px; box-sizing: border-box; border: 1px solid #2b3766; background: #0d1230; }
+          .plan svg { display: block; width: 100%; height: auto; }
+        </style>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/material';
+
+          const stage = document.querySelector('#hologram-example loom-stage');
+          const button = stage.querySelector('button');
+          const plan = stage.querySelector('.plan');
+          button.addEventListener('click', () => {
+            stage.transition(() => {
+              plan.hidden = !plan.hidden;
+              button.setAttribute('aria-expanded', String(!plan.hidden));
+              button.textContent = plan.hidden ? 'Show the deck plan' : 'Put it away';
+            }, { scope: plan });
+          });
+        </script>
+        <p class="try">Show the plan: the hull and its names float above the grid, then come down onto it.</p>
+      </section>
+
+      <h2 id="portal">A live view of another part</h2>
+      <p>
+        <code>portal="id"</code> on an empty element shows, live, another element of the same stage. With
+        <code>portal-zoom="2.5"</code> it shows a part of it that much larger, around the element that
+        <code>portal-focus</code> (a selector inside the target) matches, and pans when the match changes. A click in the view
+        reaches the control it shows. Entry: <code>dom-loom/portal</code>.
+      </p>
+      <section class="example" id="portal-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <div class="chart" id="sea-chart">
+              <svg viewBox="0 0 360 150" aria-hidden="true" fill="none" font-family="system-ui, sans-serif" font-size="7">
+                <path stroke="#2b3766" stroke-width="0.5" d="M60 0V150M120 0V150M180 0V150M240 0V150M300 0V150M0 50H360M0 100H360"/>
+                <path stroke="#7ff0ff" stroke-width="0.9" d="M0 118C50 96 82 126 124 104S196 44 246 58 320 92 360 62M52 60C70 40 108 42 112 62S66 86 52 60Z"/>
+                <g fill="#8d99c7" text-anchor="middle"><text x="82" y="86">12 M · SAND</text><text x="200" y="102">31 M · ROCK</text><text x="300" y="112">8 M · WRECK</text></g>
+              </svg>
+              <button type="button" style="left: 23%; top: 42%" aria-pressed="true">Cove</button>
+              <button type="button" style="left: 56%; top: 52%" aria-pressed="false">Trench</button>
+              <button type="button" style="left: 83%; top: 60%" aria-pressed="false">Wreck</button>
+            </div>
+            <div class="spyglass" portal="sea-chart" portal-zoom="2" portal-focus="[aria-pressed=true]" aria-hidden="true"></div>
+          </loom-stage>
+        </script>
+        <style class="example-css">
+          .chart { position: relative; justify-self: stretch; border: 1px solid #2b3766; background: #0d1230; }
+          .chart svg { display: block; width: 100%; height: auto; }
+          .chart button { position: absolute; transform: translate(-50%, -50%); min-height: 0; padding: 6px 10px; font-size: 11px; }
+          .chart button[aria-pressed="true"] { border-color: #ff3d6e; }
+          /* Only the GPU draws a portal. Its place is kept, so that nothing moves when the stage starts. */
+          .spyglass { visibility: hidden; width: 240px; height: 130px; border: 1px solid #2b3766; }
+          loom-stage[data-renderer="webgpu"] .spyglass { visibility: visible; }
+        </style>
+        <script type="text/plain" class="example-js">
+          import 'dom-loom/portal';
+
+          const marks = document.querySelectorAll('#sea-chart button');
+          for (const mark of marks) {
+            mark.addEventListener('click', () => {
+              for (const other of marks) other.setAttribute('aria-pressed', String(other === mark));
+            });
+          }
+        </script>
+        <p class="try">Choose Wreck: the view below pans to it. Then press Trench inside the view, if you can catch it.</p>
+      </section>
+      <p>
+        A portal is a view, not a second control: leave it empty, mark it <code>aria-hidden="true"</code>, and keep the target
+        visible and reachable with the keyboard. A portal cannot show another portal.
+      </p>
+
+      <h2 id="set-aside">Also in the package</h2>
+      <p>These are early experiments, without an example here. They work, but we do not use them in our own demo.</p>
+      <table>
+        <thead><tr><th>Entry</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>dom-loom/physics</code></td><td><code>soft</code> on a surface makes it an elastic sheet to drag, <code>impulse</code> on a button starts a wave when pressed, and <code>physics</code> marks what else the waves move.</td></tr>
+          <tr><td><code>dom-loom/history</code></td><td><code>createHistory(stage)</code> keeps up to eight pictures of a stage for 15 seconds, taken with <code>capture()</code> and shown in a canvas of yours with <code>show(canvas, age)</code>. It takes none of a stage with fields, video or anything marked <code>private</code>.</td></tr>
+          <tr><td><code>dom-loom/material</code></td><td><code>heat</code> on a button warms it while it is held, and <code>ink="#1642ae"</code> spreads a pigment from where it is pressed, on light backgrounds.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        How each one works, and its limits, is in the
+        <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/docs/material-engines.md">material engines notes</a>.
+      </p>

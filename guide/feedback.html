@@ -47,9 +47,11 @@
           <li><a href="feedback.html" aria-current="page">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -77,9 +79,11 @@
           <li><a href="feedback.html" aria-current="page">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -267,7 +271,7 @@ document.querySelector(<span class="tok-string">'#ring-example button'</span>).a
       <p>
         <code class="short">&lt;table sortable&gt;</code> makes every header of the first <code class="short">&lt;thead&gt;</code> row a sort button
         (<code class="short">nosort</code> on a <code class="short">&lt;th&gt;</code> opts out). Rows sort by <code class="short">data-value</code> or by their text,
-        numbers as numbers, and fly to their new places on arcs. A click on a flying row reaches it. The table fires
+        numbers as numbers, and fly to their new places on arcs; those that leave the visible rows crumble. A click on a flying row reaches it. The table fires
         <code class="short">loom-sort</code> first (cancelable, to sort on a server or in a framework’s state) and
         <code class="short">loom-sorted</code> once the rows are in order.
       </p>
@@ -435,8 +439,8 @@ nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
 
       <h2 id="notifications">Toasts, alerts, badges, busy <a class="anchor" href="#notifications" aria-label="Link to “Toasts, alerts, badges, busy”">#</a></h2>
       <ul>
-        <li><strong><code class="short">toasts</code></strong> on a list or a box: each child is a toast. It assembles, counts down (<code class="short">data-timeout</code>, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when its time is up. <code class="short">data-tone="good"</code>, <code class="short">"warn"</code> or <code class="short">"bad"</code> colours it. The region is made a polite live region. <code class="short">toasts="viewport"</code> is for a page’s notifications: put the list in a <code class="short">bare</code> stage of its own, and it sits at the bottom centre of the viewport, above the page, across the width of a phone. <code class="short">--loom-toasts-bottom</code> (16px) on that stage raises it above a bar the page keeps at the bottom.</li>
-        <li><strong><code class="short">role="alert"</code></strong>: when an alert appears or its text changes, it lands with a shock and its text tears for a moment.</li>
+        <li><strong><code class="short">toasts</code></strong> on a list or a box: each child is a toast. It assembles, counts down (<code class="short">data-timeout</code>, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when its time is up or its close button is pressed. <code class="short">data-tone="good"</code>, <code class="short">"warn"</code> or <code class="short">"bad"</code> colours it. The region is made a polite live region. <code class="short">toasts="viewport"</code> is for a page’s notifications: put the list in a <code class="short">bare</code> stage of its own, and it sits at the bottom centre of the viewport, above the page, across the width of a phone. <code class="short">--loom-toasts-bottom</code> (16px) on that stage raises it above a bar the page keeps at the bottom.</li>
+        <li><strong><code class="short">role="alert"</code></strong>: when an alert appears or its text changes, it lands with a shock and its text tears for a moment. <code class="short">data-tone</code> works here too: <code class="short">"bad"</code> is its default.</li>
         <li><strong><code class="short">badge</code></strong>: when its number changes, it pings; going up and going down sound and light differently.</li>
         <li><strong><code class="short">aria-busy="true"</code></strong>: the placeholder content is drawn as blocks with a scan over them; when it is no longer busy, the real content assembles block by block.</li>
       </ul>

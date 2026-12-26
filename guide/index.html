@@ -47,9 +47,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -62,6 +64,8 @@
           <li><a href="#attributes">Stage attributes</a></li>
           <li><a href="#languages">Languages</a></li>
           <li><a href="#only-what-you-use">Import only what you use</a></li>
+          <li><a href="#browsers">Browsers</a></li>
+          <li><a href="#limits">Limits</a></li>
           <li><a href="#next">Next</a></li>
         </ol>
       </nav>
@@ -78,9 +82,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -93,6 +99,8 @@
           <li><a href="#attributes">Stage attributes</a></li>
           <li><a href="#languages">Languages</a></li>
           <li><a href="#only-what-you-use">Import only what you use</a></li>
+          <li><a href="#browsers">Browsers</a></li>
+          <li><a href="#limits">Limits</a></li>
           <li><a href="#next">Next</a></li>
         </ol>
       </nav>
@@ -193,7 +201,8 @@ form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; {
       <p>
         <code class="short">stage.ready</code> resolves with <code class="short">'webgpu'</code> or <code class="short">'dom'</code>, and the stage
         carries <code class="short">data-renderer</code> (<code class="short">webgpu</code>, <code class="short">loading</code>, <code class="short">dom</code>) and
-        <code class="short">data-mode</code> (<code class="short">native</code> on Chrome’s own HTML-in-Canvas, <code class="short">polyfill</code> elsewhere).
+        <code class="short">data-mode</code> (<code class="short">native</code> on Chrome’s own HTML-in-Canvas, <code class="short">native-bridged</code> on an earlier
+        draft of it, <code class="short">polyfill</code> elsewhere).
         If the compositor fails, the stage fires <code class="short">loom-fallback</code> and goes back to plain HTML.
       </p>
       <section class="example" id="path">
@@ -231,14 +240,16 @@ stage.addEventListener(<span class="tok-string">'loom-fallback'</span>, (event) 
         <thead role="rowgroup"><tr role="row"><th role="columnheader">Attribute</th><th role="columnheader">What it does</th></tr></thead>
         <tbody role="rowgroup">
           <tr role="row"><td role="cell"><code class="short">sound</code></td><td role="cell">Procedural interface sounds (WebAudio, no files), after the first gesture in the stage.</td></tr>
-          <tr role="row"><td role="cell"><code class="short">haptics</code></td><td role="cell">Short vibrations on toggles and on a completed hold, where the device has them.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">haptics</code></td><td role="cell">Short vibrations, where the device has them: toggles, tabs, ratings, a completed hold, a hit or a gain on a bar, an alert, a file drop.</td></tr>
           <tr role="row"><td role="cell"><code class="short">loading="lazy"</code></td><td role="cell">Keeps the HTML interactive and starts the GPU within three screens of the view, out of sight even while the page scrolls, so the stage is ready before it is seen. Focus or a press starts it at once.</td></tr>
           <tr role="row"><td role="cell"><code class="short">static</code></td><td role="cell">No compositor: plain HTML styling only. You can put it on and take it off while the page runs: the content keeps its values and its focus.</td></tr>
           <tr role="row"><td role="cell"><code class="short">skin</code></td><td role="cell">The skin that draws the stage. The default is <code class="short">holo</code>; see <a href="skins.html">Skins and theming</a>.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">page</code></td><td role="cell">A stage around an app’s main view: plain HTML at rest, drawn only while the view changes; see <a href="transitions.html#page">A page stage</a>.</td></tr>
           <tr role="row"><td role="cell"><code class="short">overlay</code></td><td role="cell">A transparent stage inside a <code class="short">&lt;dialog&gt;</code> or a popover; see <a href="overlays.html">Overlays</a>.</td></tr>
           <tr role="row"><td role="cell"><code class="short">bare</code></td><td role="cell">No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element, or a page’s toasts.</td></tr>
           <tr role="row"><td role="cell"><code class="short">bleed</code></td><td role="cell">Room around the content for what the stage draws past its controls (the reticle around the first and last link of a nav), without moving the layout: the stage reaches <code class="short">--loom-bleed</code> (12px) past its box on each side and pads its content by as much. <code class="short">bleed="inline"</code> or <code class="short">bleed="block"</code> does it on one axis. Set it in the markup.</td></tr>
           <tr role="row"><td role="cell"><code class="short">fps</code></td><td role="cell">The most frames a second the stage draws, on it or on an element around it (<code class="short">&lt;html fps="30"&gt;</code> for a whole app): it spares the GPU and the battery, and the motion keeps its speed.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">boot="none"</code></td><td role="cell">The stage starts without its line of light. It works on the stage or on an element around stages (<code class="short">&lt;html&gt;</code> while an app starts).</td></tr>
           <tr role="row"><td role="cell"><code class="short">fill</code></td><td role="cell">The parent sets the stage’s height (a stretched flex or grid item, a fixed height) and the content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content.</td></tr>
         </tbody>
       </table>
@@ -248,7 +259,7 @@ stage.addEventListener(<span class="tok-string">'loom-fallback'</span>, (event) 
     <span class="tok-punct">&lt;</span><span class="tok-tag">nav</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Main"</span> <span class="tok-attr">current</span>=<span class="tok-string">"line"</span><span class="tok-punct">&gt;</span>…<span class="tok-punct">&lt;/</span><span class="tok-tag">nav</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
 <span class="tok-punct">&lt;/</span><span class="tok-tag">header</span><span class="tok-punct">&gt;</span></code></pre></figure>
-      <p>These are boolean attributes: to turn one off, remove it. Try the sound:</p>
+      <p>The ones without a value are boolean: to turn one off, remove it. Try the sound:</p>
       <section class="example" id="sound">
         <div class="live"><loom-stage sound loading="lazy">
   <label><input type="checkbox" role="switch"> Comms</label>
@@ -275,6 +286,7 @@ defineStrings(<span class="tok-string">'de'</span>, {
   remove: (label) =&gt; <span class="tok-string">`${label} entfernen`</span>,
   dismiss: <span class="tok-string">'Schließen'</span>,
 });</code></pre></figure>
+      <p>The words a language leaves out come from English. <a href="reference.html#words">All six are listed in the reference.</a></p>
 
       <h2 id="only-what-you-use">Import only what you use <a class="anchor" href="#only-what-you-use" aria-label="Link to “Import only what you use”">#</a></h2>
       <p>
@@ -291,13 +303,36 @@ defineStrings(<span class="tok-string">'de'</span>, {
       <p>
         A component imported later, from a lazy chunk, joins the stages already running. The polyfill is
         loaded by the first stage that needs it, in its own chunk; on Chrome’s own HTML-in-Canvas its core is
-        not downloaded at all.
+        not downloaded at all. The <a href="reference.html#entries">reference</a> lists every entry.
       </p>
+
+      <h2 id="browsers">Browsers <a class="anchor" href="#browsers" aria-label="Link to “Browsers”">#</a></h2>
+      <table role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Where</th><th role="columnheader">What you get</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><td role="cell">Chrome 157 and later</td><td role="cell">Every effect, on the browser’s own HTML-in-Canvas.</td></tr>
+          <tr role="row"><td role="cell">Chrome 130 to 156, Chrome for Android 130, Safari 27 on macOS, Safari on iPadOS 26, Firefox 155, and later</td><td role="cell">Every effect, through the polyfill.</td></tr>
+          <tr role="row"><td role="cell">Any browser without WebGPU, in forced colours, or after a GPU failure</td><td role="cell">The same HTML in plain CSS. Holds, validation, tabs and sorting still work, and a view changes at once.</td></tr>
+        </tbody>
+      </table>
+      <p>We test on Chrome, Safari on a Mac and an iPad, Firefox, and Chrome on an Android phone.</p>
+
+      <h2 id="limits">Limits <a class="anchor" href="#limits" aria-label="Link to “Limits”">#</a></h2>
+      <ul>
+        <li>Use a few stages on a page, one per panel: each has its own canvas and its own picture of the content.</li>
+        <li>An open modal dialog or popover is above the page, where a stage cannot draw it. Give it <a href="overlays.html">a stage of its own</a>.</li>
+        <li>A stage takes the box that its content would have, and takes it again when the window changes width. When only the column around it gets narrower, in the same window (a sidebar that unfolds next to <code class="short">1fr</code>, a scrollbar that comes), give that column <code class="short">minmax(0, 1fr)</code>, or <code class="short">min-width: 0</code> in a flex row.</li>
+        <li>Date and colour pickers open with the browser’s own look.</li>
+        <li>Opening a <code class="short">&lt;details&gt;</code> beside other columns slides only its own column.</li>
+        <li>In Safari a positive <code class="short">tabindex</code> orders an element among its stage’s content only. <code class="short">0</code> and <code class="short">-1</code> work as usual.</li>
+        <li>A large photo in a stage belongs in an <code class="short">&lt;img decoding="sync"&gt;</code>: Safari can leave a large CSS background out of the first picture.</li>
+      </ul>
 
       <h2 id="next">Next <a class="anchor" href="#next" aria-label="Link to “Next”">#</a></h2>
       <p>
         <a href="controls.html">Controls</a> shows every form control and what it does.
         <a href="transitions.html">Transitions</a> shows how to change a view with a cut, a flight or a page turn.
+        The <a href="reference.html">reference</a> has every attribute, event and function in one place.
         If you build with an AI agent, point it at the <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md">DomLoom skill</a>.
       </p>
 

@@ -85,7 +85,8 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
       <p>
         <code>stage.ready</code> resolves with <code>'webgpu'</code> or <code>'dom'</code>, and the stage
         carries <code>data-renderer</code> (<code>webgpu</code>, <code>loading</code>, <code>dom</code>) and
-        <code>data-mode</code> (<code>native</code> on Chrome's own HTML-in-Canvas, <code>polyfill</code> elsewhere).
+        <code>data-mode</code> (<code>native</code> on Chrome's own HTML-in-Canvas, <code>native-bridged</code> on an earlier
+        draft of it, <code>polyfill</code> elsewhere).
         If the compositor fails, the stage fires <code>loom-fallback</code> and goes back to plain HTML.
       </p>
       <section class="example" id="path">
@@ -114,14 +115,16 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
         <thead><tr><th>Attribute</th><th>What it does</th></tr></thead>
         <tbody>
           <tr><td><code>sound</code></td><td>Procedural interface sounds (WebAudio, no files), after the first gesture in the stage.</td></tr>
-          <tr><td><code>haptics</code></td><td>Short vibrations on toggles and on a completed hold, where the device has them.</td></tr>
+          <tr><td><code>haptics</code></td><td>Short vibrations, where the device has them: toggles, tabs, ratings, a completed hold, a hit or a gain on a bar, an alert, a file drop.</td></tr>
           <tr><td><code>loading="lazy"</code></td><td>Keeps the HTML interactive and starts the GPU within three screens of the view, out of sight even while the page scrolls, so the stage is ready before it is seen. Focus or a press starts it at once.</td></tr>
           <tr><td><code>static</code></td><td>No compositor: plain HTML styling only. You can put it on and take it off while the page runs: the content keeps its values and its focus.</td></tr>
           <tr><td><code>skin</code></td><td>The skin that draws the stage. The default is <code>holo</code>; see <a href="skins.html">Skins and theming</a>.</td></tr>
+          <tr><td><code>page</code></td><td>A stage around an app's main view: plain HTML at rest, drawn only while the view changes; see <a href="transitions.html#page">A page stage</a>.</td></tr>
           <tr><td><code>overlay</code></td><td>A transparent stage inside a <code>&lt;dialog&gt;</code> or a popover; see <a href="overlays.html">Overlays</a>.</td></tr>
           <tr><td><code>bare</code></td><td>No panel: no background, padding or frame, and the canvas is transparent, so the page shows through. For a stage around a layout element, or a page's toasts.</td></tr>
           <tr><td><code>bleed</code></td><td>Room around the content for what the stage draws past its controls (the reticle around the first and last link of a nav), without moving the layout: the stage reaches <code>--loom-bleed</code> (12px) past its box on each side and pads its content by as much. <code>bleed="inline"</code> or <code>bleed="block"</code> does it on one axis. Set it in the markup.</td></tr>
           <tr><td><code>fps</code></td><td>The most frames a second the stage draws, on it or on an element around it (<code>&lt;html fps="30"&gt;</code> for a whole app): it spares the GPU and the battery, and the motion keeps its speed.</td></tr>
+          <tr><td><code>boot="none"</code></td><td>The stage starts without its line of light. It works on the stage or on an element around stages (<code>&lt;html&gt;</code> while an app starts).</td></tr>
           <tr><td><code>fill</code></td><td>The parent sets the stage's height (a stretched flex or grid item, a fixed height) and the content takes all of it: one child (a nav, a toolbar) fills the box. Not for a stage that should shrink with its content.</td></tr>
         </tbody>
       </table>
@@ -133,7 +136,7 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
           &lt;/loom-stage&gt;
         &lt;/header&gt;
       </pre>
-      <p>These are boolean attributes: to turn one off, remove it. Try the sound:</p>
+      <p>The ones without a value are boolean: to turn one off, remove it. Try the sound:</p>
       <section class="example" id="sound">
         <script type="text/html">
           <loom-stage sound loading="lazy">
@@ -160,6 +163,7 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
           dismiss: 'Schließen',
         });
       </pre>
+      <p>The words a language leaves out come from English. <a href="reference.html#words">All six are listed in the reference.</a></p>
 
       <h2 id="only-what-you-use">Import only what you use</h2>
       <p>
@@ -180,12 +184,35 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
       <p>
         A component imported later, from a lazy chunk, joins the stages already running. The polyfill is
         loaded by the first stage that needs it, in its own chunk; on Chrome's own HTML-in-Canvas its core is
-        not downloaded at all.
+        not downloaded at all. The <a href="reference.html#entries">reference</a> lists every entry.
       </p>
+
+      <h2 id="browsers">Browsers</h2>
+      <table>
+        <thead><tr><th>Where</th><th>What you get</th></tr></thead>
+        <tbody>
+          <tr><td>Chrome 157 and later</td><td>Every effect, on the browser's own HTML-in-Canvas.</td></tr>
+          <tr><td>Chrome 130 to 156, Chrome for Android 130, Safari 27 on macOS, Safari on iPadOS 26, Firefox 155, and later</td><td>Every effect, through the polyfill.</td></tr>
+          <tr><td>Any browser without WebGPU, in forced colours, or after a GPU failure</td><td>The same HTML in plain CSS. Holds, validation, tabs and sorting still work, and a view changes at once.</td></tr>
+        </tbody>
+      </table>
+      <p>We test on Chrome, Safari on a Mac and an iPad, Firefox, and Chrome on an Android phone.</p>
+
+      <h2 id="limits">Limits</h2>
+      <ul>
+        <li>Use a few stages on a page, one per panel: each has its own canvas and its own picture of the content.</li>
+        <li>An open modal dialog or popover is above the page, where a stage cannot draw it. Give it <a href="overlays.html">a stage of its own</a>.</li>
+        <li>A stage takes the box that its content would have, and takes it again when the window changes width. When only the column around it gets narrower, in the same window (a sidebar that unfolds next to <code>1fr</code>, a scrollbar that comes), give that column <code>minmax(0, 1fr)</code>, or <code>min-width: 0</code> in a flex row.</li>
+        <li>Date and colour pickers open with the browser's own look.</li>
+        <li>Opening a <code>&lt;details&gt;</code> beside other columns slides only its own column.</li>
+        <li>In Safari a positive <code>tabindex</code> orders an element among its stage's content only. <code>0</code> and <code>-1</code> work as usual.</li>
+        <li>A large photo in a stage belongs in an <code>&lt;img decoding="sync"&gt;</code>: Safari can leave a large CSS background out of the first picture.</li>
+      </ul>
 
       <h2 id="next">Next</h2>
       <p>
         <a href="controls.html">Controls</a> shows every form control and what it does.
         <a href="transitions.html">Transitions</a> shows how to change a view with a cut, a flight or a page turn.
+        The <a href="reference.html">reference</a> has every attribute, event and function in one place.
         If you build with an AI agent, point it at the <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md">DomLoom skill</a>.
       </p>

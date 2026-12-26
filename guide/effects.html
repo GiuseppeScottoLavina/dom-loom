@@ -47,9 +47,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html" aria-current="page">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -78,9 +80,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html" aria-current="page">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -170,6 +174,11 @@
         </style>
         <p class="try">Drag the strip fast and let go. Then use the arrows.</p>
       </section>
+      <p>
+        At its ends the strip bounces where the system does (iOS); <code>overscroll-behavior-x: none</code> on it stops it
+        there. In Safari and Firefox, avoid <code class="short">:active</code> rules on the strip or its slides: a press there redraws the
+        strip, and the drag that follows stutters.
+      </p>
 
       <h2 id="split">Splitters <a class="anchor" href="#split" aria-label="Link to “Splitters”">#</a></h2>
       <p>
@@ -292,7 +301,7 @@
         <code class="short">water</code> puts an element under water: a slow swell, and caustics that wander over it.
         <code class="short">water="0.5"</code> sets the strength. It is the one effect that moves by itself, so it comes to rest, and
         draws no frame, when nobody is there: after 20 seconds without a pointer, a key or a scroll
-        (<code class="short">water-idle="60"</code> for more), off screen, in a hidden page and behind a modal dialog. The next move
+        (<code class="short">water-idle="60"</code> for more, <code class="short">"0"</code> for never), off screen, in a hidden page and behind a modal dialog. The next move
         wakes it. One on a screen is enough, with <code class="short">fps="30"</code> to spare the battery; <code class="short">fluid</code> on the
         same element lets the pointer stir it too.
       </p>
@@ -323,7 +332,7 @@
         <code class="short">vessel</code> is a stacked chart: its children are layers, the first at the bottom, as tall as their
         <code class="short">--share</code> per cent. Add one, and it is poured in: the others make room, a stream falls through what
         floats on its layer, heaps up and spreads, and the waves come back from the sides. Take one out, and it runs off
-        while the rest sinks into its place. The vessel’s name and each layer’s <code class="short">data-key</code> tell what is the
+        while the rest sinks into its place. When only the shares change, the layer that grows most is poured. The vessel’s name and each layer’s <code class="short">data-key</code> tell what is the
         same thing before and after. Say the numbers in text too: the vessel is a picture of them.
       </p>
       <section class="example" id="vessel-example">
@@ -378,7 +387,7 @@ eggs.addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
 
       <nav id="guide-pager" aria-label="Previous and next page">
         <a href="transitions.html" rel="prev"><span>Previous</span> Transitions</a>
-        <a href="overlays.html" rel="next"><span>Next</span> Overlays</a>
+        <a href="materials.html" rel="next"><span>Next</span> Material effects</a>
       </nav>
     </main>
   </div>

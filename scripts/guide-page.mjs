@@ -6,6 +6,7 @@
 //   …body (main content)…
 //   node scripts/guide-page.mjs            every page
 //   node scripts/guide-page.mjs controls   one page
+//   node scripts/guide-page.mjs --check    writes nothing: fails if a page is not what its source gives
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from '../test/harness.mjs';
@@ -13,7 +14,8 @@ import { writeCode } from './guide-code.mjs';
 
 const SITE = 'https://giuseppescottolavina.github.io/dom-loom/';
 const src = join(root, 'guide/src');
-const only = process.argv.slice(2);
+const check = process.argv.includes('--check');
+const only = process.argv.slice(2).filter((arg) => arg !== '--check');
 // The guide's pages, in reading order.
 const PAGES = [
   ['index.html', 'Getting started'],
@@ -21,9 +23,11 @@ const PAGES = [
   ['feedback.html', 'Feedback and data'],
   ['transitions.html', 'Transitions'],
   ['effects.html', 'Effects'],
+  ['materials.html', 'Material effects'],
   ['overlays.html', 'Overlays'],
   ['skins.html', 'Skins and theming'],
   ['frameworks.html', 'Frameworks'],
+  ['reference.html', 'Reference'],
 ];
 const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
@@ -146,6 +150,11 @@ ${writeCode(typeset(body.trimEnd()))}
 </body>
 </html>
 `;
-  writeFileSync(join(root, 'guide', file), html);
-  console.log(`guide/${file}`);
+  if (!check) {
+    writeFileSync(join(root, 'guide', file), html);
+    console.log(`guide/${file}`);
+  } else if (readFileSync(join(root, 'guide', file), 'utf8') !== html) {
+    console.error(`guide/${file} is not what guide/src/${file} gives: run node scripts/guide-page.mjs`);
+    process.exitCode = 1;
+  }
 }

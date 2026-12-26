@@ -154,7 +154,8 @@ main > table :is(th, td) { padding: 10px 12px; border-bottom: 1px solid var(--li
 main > table :is(th, td):first-child { padding-left: 0; }
 main > table :is(th, td):last-child { padding-right: 0; }
 main > table th { color: var(--dim); font: 600 0.75rem/1.4 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
-main > table td:first-child { white-space: nowrap; }
+/* A name stays whole; a list of names goes to the next line between them. */
+@media (min-width: 600px) { main > table td:first-child code { overflow-wrap: normal; white-space: nowrap; } }
 
 .note {
   margin: 24px 0;
@@ -170,7 +171,7 @@ main > table td:first-child { white-space: nowrap; }
 /* Layout only (DomLoom draws the controls, the page lays them out): the examples stack
    their content with a little space, as a page's own CSS would. */
 .live .loom-source, .live loom-stage:not(:defined, [data-renderer], [page], [bare]), .live form, .live fieldset:not([rating]) { display: grid; gap: 14px; justify-items: start; align-content: start; }
-.live div:not([role=menu]):has(> button + button), .live div:has(> [data-step]) { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.live div:not([role=menu], .strip):has(> button + button), .live div:has(> [data-step]) { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .live div:has(> [data-step]) input { width: 5em; text-align: center; }
 .live [data-step], .live [data-carousel] { min-width: 44px; min-height: 44px; }
 .live :is(h2, h3) { margin: 0 0 8px; }
@@ -298,7 +299,7 @@ figure.code code { padding: 0; background: none; color: var(--text); font: 450 0
   main > table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   main > table tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
   main > table td { padding: 0; border: 0; }
-  main > table td:first-child { margin-bottom: 4px; white-space: normal; }
+  main > table td:first-child { margin-bottom: 4px; }
 }
 @media (max-width: 379px) {
   #guide-pager a { padding: 12px; }

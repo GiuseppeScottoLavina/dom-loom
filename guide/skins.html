@@ -47,9 +47,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html" aria-current="page">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -59,6 +61,7 @@
           <li><a href="#theme">Recolour holo</a></li>
           <li><a href="#define">A skin of your own</a></li>
           <li><a href="#extend">Extend a skin</a></li>
+          <li><a href="#behaviour">A behaviour of your own</a></li>
         </ol>
       </nav>
     </div>
@@ -74,9 +77,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html" aria-current="page">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -86,6 +91,7 @@
           <li><a href="#theme">Recolour holo</a></li>
           <li><a href="#define">A skin of your own</a></li>
           <li><a href="#extend">Extend a skin</a></li>
+          <li><a href="#behaviour">A behaviour of your own</a></li>
         </ol>
       </nav>
     </div>
@@ -244,10 +250,11 @@ defineSkin({
         <p class="try">Press and hold a button, then move between them with the mouse and with Tab.</p>
       </section>
       <p>
-        The hooks and the state each one receives are listed in the
-        <a href="https://github.com/GiuseppeScottoLavina/dom-loom#skins">README</a>; <code class="short">ctx</code> also holds
-        <code class="short">now</code>, <code class="short">reduced</code> (reduced motion: skip shakes), <code class="short">whole</code> (the stage’s rect),
-        <code class="short">durations</code> and <code class="short">stage</code>.
+        The <a href="reference.html#hooks">reference</a> lists the hooks with what each one receives, the other things a
+        <a href="reference.html#skin-options">skin can set</a> (sounds, timings, the cut) and the
+        <a href="reference.html#primitives">primitives</a> it can draw with. <code class="short">ctx</code> also holds <code class="short">now</code>,
+        <code class="short">reduced</code> (reduced motion: skip shakes), <code class="short">whole</code> (the stage’s rect), <code class="short">durations</code> and
+        <code class="short">stage</code>.
       </p>
 
       <h2 id="extend">Extend a skin <a class="anchor" href="#extend" aria-label="Link to “Extend a skin”">#</a></h2>
@@ -299,11 +306,111 @@ extendSkin(<span class="tok-string">'holo'</span>, {
         </script>
         <p class="try">Press and hold Marked, then Plain.</p>
       </section>
+
+      <h2 id="behaviour">A behaviour of your own <a class="anchor" href="#behaviour" aria-label="Link to “A behaviour of your own”">#</a></h2>
       <p>
-        Behaviours and primitives can be written too: <code class="short">defineBehavior</code> for what a control does, and
-        <code class="short">definePrimitive</code> for a new way to draw, with its WGSL and the JavaScript twin that keeps input mapped. The
-        <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md">DomLoom skill</a> and
-        the types in <code class="short">dom-loom/core</code> describe the contracts.
+        <code>defineBehavior(name, Class, order)</code> adds something a control does. Each stage makes one of them:
+        <code class="short">step</code> moves its state on and returns <code class="short">true</code> while it still moves, so that the stage can rest;
+        <code class="short">emit</code> has the skin draw it. Keep the two apart, and another skin can draw the same behaviour its own way.
+        A lower <code class="short">order</code> draws first (50 by default). This one sends rings out of a button marked <code class="short">echo</code>.
+      </p>
+      <section class="example" id="behaviour-example">
+        <div class="live"><loom-stage loading="lazy">
+  <div>
+    <button type="button" echo>Sonar</button>
+    <button type="button">Silent</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">echo</span><span class="tok-punct">&gt;</span>Sonar<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Silent<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { RING, defineBehavior, extendSkin } <span class="tok-key">from</span> <span class="tok-string">'dom-loom'</span>;
+
+<span class="tok-key">const</span> LIFE = <span class="tok-num">1.2</span>; <span class="tok-comment">// seconds</span>
+
+defineBehavior(<span class="tok-string">'echoes'</span>, <span class="tok-key">class</span> {
+  constructor(stage) {
+    <span class="tok-key">this</span>.stage = stage;
+    <span class="tok-key">this</span>.echoes = [];
+    stage.listen(<span class="tok-string">'click'</span>, (event) =&gt; {
+      <span class="tok-key">const</span> el = event.target.closest(<span class="tok-string">'[echo]'</span>);
+      <span class="tok-key">if</span> (!el || stage.reduced) <span class="tok-key">return</span>;
+      <span class="tok-key">this</span>.echoes.push({ el, t: <span class="tok-num">0</span> });
+      stage.wake();
+    });
+  }
+
+  step(now, dt) {
+    <span class="tok-key">for</span> (<span class="tok-key">const</span> echo <span class="tok-key">of</span> <span class="tok-key">this</span>.echoes) echo.t += dt;
+    <span class="tok-key">this</span>.echoes = <span class="tok-key">this</span>.echoes.filter(({ el, t }) =&gt; t &lt; LIFE &amp;&amp; <span class="tok-key">this</span>.stage.visible(el));
+    <span class="tok-key">return</span> <span class="tok-key">this</span>.echoes.length &gt; <span class="tok-num">0</span>;
+  }
+
+  emit(scene) {
+    <span class="tok-key">for</span> (<span class="tok-key">const</span> { el, t } <span class="tok-key">of</span> <span class="tok-key">this</span>.echoes) {
+      <span class="tok-key">this</span>.stage.draw(<span class="tok-string">'echo'</span>, scene, { el, rect: <span class="tok-key">this</span>.stage.rectOf(el), k: t / LIFE });
+    }
+  }
+});
+
+extendSkin(<span class="tok-string">'holo'</span>, {
+  echo(scene, { rect: [x, y, width, height], k }, { colors }) {
+    <span class="tok-key">for</span> (<span class="tok-key">const</span> late <span class="tok-key">of</span> [<span class="tok-num">0</span>, <span class="tok-num">0.15</span>, <span class="tok-num">0.3</span>]) {
+      <span class="tok-key">const</span> age = k - late;
+      <span class="tok-key">if</span> (age &lt;= <span class="tok-num">0</span>) continue;
+      scene.push(RING, [x + width / <span class="tok-num">2</span>, y + height / <span class="tok-num">2</span>, age * <span class="tok-num">260</span>, <span class="tok-num">1.5</span>], [(<span class="tok-num">1</span> - k) * <span class="tok-num">0.8</span>], colors.holo);
+    }
+  },
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          import { RING, defineBehavior, extendSkin } from 'dom-loom';
+
+          const LIFE = 1.2; // seconds
+
+          defineBehavior('echoes', class {
+            constructor(stage) {
+              this.stage = stage;
+              this.echoes = [];
+              stage.listen('click', (event) => {
+                const el = event.target.closest('[echo]');
+                if (!el || stage.reduced) return;
+                this.echoes.push({ el, t: 0 });
+                stage.wake();
+              });
+            }
+
+            step(now, dt) {
+              for (const echo of this.echoes) echo.t += dt;
+              this.echoes = this.echoes.filter(({ el, t }) => t < LIFE && this.stage.visible(el));
+              return this.echoes.length > 0;
+            }
+
+            emit(scene) {
+              for (const { el, t } of this.echoes) {
+                this.stage.draw('echo', scene, { el, rect: this.stage.rectOf(el), k: t / LIFE });
+              }
+            }
+          });
+
+          extendSkin('holo', {
+            echo(scene, { rect: [x, y, width, height], k }, { colors }) {
+              for (const late of [0, 0.15, 0.3]) {
+                const age = k - late;
+                if (age <= 0) continue;
+                scene.push(RING, [x + width / 2, y + height / 2, age * 260, 1.5], [(1 - k) * 0.8], colors.holo);
+              }
+            },
+          });
+        </script>
+        <p class="try">Press Sonar, a few times quickly. Silent only dents.</p>
+      </section>
+      <p>
+        The <a href="reference.html#behaviours">reference</a> lists what a stage offers to a behaviour. For a new way to
+        draw, <code class="short">definePrimitive</code> takes its WGSL and the JavaScript twin that keeps input mapped: see
+        <a href="reference.html#own-primitive">A primitive of your own</a>.
       </p>
 
       <nav id="guide-pager" aria-label="Previous and next page">

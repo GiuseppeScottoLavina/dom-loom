@@ -1,0 +1,295 @@
+title: Reference
+description: Every attribute, event, function, entry and word of DomLoom in one place, with the draw hooks of a skin, the primitives it draws with and the contracts for a behaviour and a primitive of your own.
+---
+      <p class="eyebrow">DomLoom guide</p>
+      <h1>Refer<span>ence</span></h1>
+      <p class="lede">
+        Everything DomLoom reads, sends and exports, in short. The other pages show how each thing behaves, with a live
+        example.
+      </p>
+
+      <h2 id="elements">Attributes on elements</h2>
+      <p>
+        On ordinary elements inside a stage. The ones of the stage itself are in
+        <a href="index.html#attributes">Stage attributes</a>.
+      </p>
+      <table>
+        <thead><tr><th>Attribute</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>hold="900ms"</code></td><td>A button that fires only after a hold. <a href="controls.html#hold">Hold to confirm</a></td></tr>
+          <tr><td><code>reticle="focus"</code></td><td>The lock-on brackets follow the keyboard's focus here, not the pointer. <a href="controls.html#buttons">Buttons and focus</a></td></tr>
+          <tr><td><code>role="switch"</code></td><td>On a checkbox: a switch. <a href="controls.html#choices">Radios, checkboxes and switches</a></td></tr>
+          <tr><td><code>interval</code></td><td>Around two ranges: one track with two thumbs. <a href="controls.html#ranges">Ranges and intervals</a></td></tr>
+          <tr><td><code>keystroke="glitch"</code></td><td>On a single-line field: each character tears and settles as it is typed. <a href="controls.html#fields">Text fields</a></td></tr>
+          <tr><td><code>data-step</code></td><td>On a button with <code>aria-controls</code>: how far it moves a number field or a carousel. <a href="controls.html#numbers">Numbers</a></td></tr>
+          <tr><td><code>data-step-by</code></td><td>On a field with <code>step="any"</code>: what an arrow key or the wheel adds. <a href="controls.html#numbers">Numbers</a></td></tr>
+          <tr><td><code>rating</code></td><td>Around radios: stars. <a href="controls.html#rating">Stars</a></td></tr>
+          <tr><td><code>dropzone</code></td><td>Around a file input: files can be dropped on it. <a href="controls.html#dropzone">File drop</a></td></tr>
+          <tr><td><code>segments</code></td><td>On a meter: how many chips it is cut into. <a href="feedback.html#bars">Meters and progress</a></td></tr>
+          <tr><td><code>ring</code></td><td>On a meter or a progress: a dial. <a href="feedback.html#bars">Meters and progress</a></td></tr>
+          <tr><td><code>sortable</code>, <code>nosort</code></td><td>On a table, and on a header that opts out. A cell's <code>data-value</code> is what it sorts by. <a href="feedback.html#tables">Sortable tables</a></td></tr>
+          <tr><td><code>aria-current</code></td><td>Marks the current page, place or step. <code>current="line"</code> on a navigation draws a line under it. <a href="feedback.html#current">Pages and steps</a></td></tr>
+          <tr><td><code>toasts</code></td><td>Its children are toasts: <code>data-timeout</code> and <code>data-tone</code> on each, <code>toasts="viewport"</code> for a page's own. <a href="feedback.html#notifications">Notifications</a></td></tr>
+          <tr><td><code>badge</code></td><td>Pings when its number changes. <a href="feedback.html#notifications">Notifications</a></td></tr>
+          <tr><td><code>aria-busy</code></td><td>Draws the content as a placeholder while it loads. <a href="feedback.html#notifications">Notifications</a></td></tr>
+          <tr><td><code>removable</code></td><td>Gives an item a remove button; <code>removable="row"</code> keeps its look, and <code>exit="shatter"</code> breaks it into shards. <a href="feedback.html#removable">Removable items</a></td></tr>
+          <tr><td><code>data-morph</code></td><td>The same value before and after a change: the element flies from one place to the other. <a href="transitions.html#cut">Transitions</a></td></tr>
+          <tr><td><code>tilt</code></td><td>A card that turns toward the pointer. <a href="effects.html#tilt">Tilting cards</a></td></tr>
+          <tr><td><code>carousel</code></td><td>A strip that the mouse can drag. <a href="effects.html#carousel">Carousels</a></td></tr>
+          <tr><td><code>split</code></td><td>Two panes with an <code>&lt;hr&gt;</code> between them to drag. <a href="effects.html#split">Splitters</a></td></tr>
+          <tr><td><code>loupe</code>, <code>loupe-size</code></td><td>A magnifying glass, and its diameter. <a href="effects.html#loupe">Magnifying glass</a></td></tr>
+          <tr><td><code>lit</code></td><td>The pointer is a light over it. <a href="effects.html#lit">A point light</a></td></tr>
+          <tr><td><code>fluid</code></td><td>The pointer stirs it like water. <a href="effects.html#fluid">Stirring like water</a></td></tr>
+          <tr><td><code>water</code>, <code>water-idle</code></td><td>It lies under moving water, and after how many seconds alone it rests. <a href="effects.html#water">Under moving water</a></td></tr>
+          <tr><td><code>vessel</code>, <code>data-key</code></td><td>A stacked chart whose layers pour, and the name of a layer. <code>--share</code> is a layer's height, per cent. <a href="effects.html#vessel">A chart that pours</a></td></tr>
+          <tr><td><code>transfer</code>, <code>transfer-duration</code></td><td>A click sends the element's text to another one. <a href="materials.html#transport">Letters that fly</a></td></tr>
+          <tr><td><code>glass-thickness</code></td><td>On an element named by a stage's <code>glass-for</code>: how wide its bevel is. <code>glass="0.5"</code> halves how much it bends; on an element inside the stage, <code>glass</code> bends what that element shows. <a href="materials.html#glass">Glass</a></td></tr>
+          <tr><td><code>magnetic</code></td><td>The panel is drawn in around a control. <a href="materials.html#magnetic">A control that pulls</a></td></tr>
+          <tr><td><code>emissive</code></td><td>A click lights the panel around a button. <a href="materials.html#emissive">A button that lights the room</a></td></tr>
+          <tr><td><code>hologram</code></td><td>A line drawing is projected as it comes into view. <a href="materials.html#hologram">Hologram</a></td></tr>
+          <tr><td><code>portal</code>, <code>portal-zoom</code>, <code>portal-focus</code></td><td>A live view of another element of the stage. <a href="materials.html#portal">A live view</a></td></tr>
+          <tr><td><code>lang</code></td><td>The language of the words DomLoom writes there. <a href="index.html#languages">Languages</a></td></tr>
+          <tr><td><code>class="loom-primary"</code></td><td>The main action of a panel, in the default skin. <code>loom-plain</code> keeps your page's look instead, and <code>loom-caption</code> is a small heading.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="stage">The stage in JavaScript</h2>
+      <table>
+        <thead><tr><th>Member</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>ready</code></td><td>A promise of <code>'webgpu'</code> or <code>'dom'</code>. Reading it starts a lazy stage. <a href="index.html#render-path">Which path is running</a></td></tr>
+          <tr><td><code>gpu</code>, <code>reduced</code></td><td>Whether the GPU draws the stage now, and whether the user asks for less motion.</td></tr>
+          <tr><td><code>transition(update, options)</code></td><td>Changes the content with a cut, a flight or both. <a href="transitions.html#reference">Options</a></td></tr>
+          <tr><td><code>discard(el, update, { exit })</code></td><td>Removes an element, or a list of them, with motion. <a href="transitions.html#discard">Remove and add</a></td></tr>
+          <tr><td><code>reveal(el)</code></td><td>Has an element that was just added assemble.</td></tr>
+          <tr><td><code>mapPoint({ x, y })</code></td><td>The point of the content shown at a visible point of the stage, in CSS pixels; <code>null</code> where no element is shown.</td></tr>
+          <tr><td><code>rectOf(el)</code></td><td>Where an element is drawn in the stage: <code>[x, y, width, height]</code>.</td></tr>
+          <tr><td><code>source</code></td><td>The element that holds the content.</td></tr>
+          <tr><td><code>skin</code></td><td>The skin that draws the stage. Set it to a name, a skin, or <code>null</code> for the default.</td></tr>
+          <tr><td><code>overlay</code>, <code>fps</code>, <code>transitionDpr</code></td><td>The attributes of the same name, read and set.</td></tr>
+          <tr><td><code>page</code></td><td>Whether it is a page stage.</td></tr>
+          <tr><td><code>data-renderer</code>, <code>data-mode</code></td><td>Attributes to style or read: <a href="index.html#render-path">which path is running</a>.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="events">Events</h2>
+      <p>They all bubble. On a cancelable one, <code>preventDefault()</code> leaves the change to your code.</p>
+      <table>
+        <thead><tr><th>Event</th><th>When, and its detail</th></tr></thead>
+        <tbody>
+          <tr><td><code>loom-fallback</code></td><td>On a stage whose compositor failed: it is plain HTML again. <code>error</code>.</td></tr>
+          <tr><td><code>loom-sort</code></td><td>On a table, before it sorts; cancelable. <code>column</code>, <code>direction</code> (<code>'ascending'</code> or <code>'descending'</code>) and <code>header</code>.</td></tr>
+          <tr><td><code>loom-sorted</code></td><td>On a table, once its rows are in order. The same, and <code>rows</code>.</td></tr>
+          <tr><td><code>loom-remove</code></td><td>On a removable item or a toast, before it goes; cancelable.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="entries">Entries</h2>
+      <p>
+        <code>dom-loom</code> brings everything but the optional effects. With <code>dom-loom/core</code>, add the entries of
+        what you use.
+      </p>
+      <table>
+        <thead><tr><th>Import</th><th>What it brings</th></tr></thead>
+        <tbody>
+          <tr><td><code>dom-loom/core</code></td><td><code>&lt;loom-stage&gt;</code>, transitions, buttons, <code>hold</code> and the reticle.</td></tr>
+          <tr><td><code>dom-loom/forms</code></td><td>All the form controls: <code>dom-loom/choice</code>, <code>dom-loom/range</code>, <code>dom-loom/field</code> and <code>dom-loom/number</code>.</td></tr>
+          <tr><td><code>dom-loom/select</code>, <code>dom-loom/combobox</code></td><td>The lists of <code>&lt;select&gt;</code> and of <code>&lt;input list&gt;</code>.</td></tr>
+          <tr><td><code>dom-loom/rating</code>, <code>dom-loom/dropzone</code></td><td>Stars and file drop.</td></tr>
+          <tr><td><code>dom-loom/gauge</code>, <code>dom-loom/tabs</code>, <code>dom-loom/details</code>, <code>dom-loom/table</code>, <code>dom-loom/current</code></td><td>Bars and dials, tabs, disclosures, sortable tables, pages and steps.</td></tr>
+          <tr><td><code>dom-loom/toast</code>, <code>dom-loom/alert</code>, <code>dom-loom/badge</code>, <code>dom-loom/busy</code>, <code>dom-loom/removable</code></td><td>Notifications and removable items.</td></tr>
+          <tr><td><code>dom-loom/dialog</code>, <code>dom-loom/popover</code>, <code>dom-loom/menu</code></td><td>Overlays.</td></tr>
+          <tr><td><code>dom-loom/tilt</code>, <code>dom-loom/carousel</code>, <code>dom-loom/split</code>, <code>dom-loom/loupe</code>, <code>dom-loom/lit</code>, <code>dom-loom/fluid</code>, <code>dom-loom/water</code>, <code>dom-loom/vessel</code></td><td>The <a href="effects.html">effects</a>.</td></tr>
+          <tr><td><code>dom-loom/curl</code>, <code>dom-loom/melt</code>, <code>dom-loom/shatter</code></td><td>The page turn, the melt and the shards of <a href="transitions.html">transitions</a>.</td></tr>
+          <tr><td><code>dom-loom/transport</code>, <code>dom-loom/organic</code>, <code>dom-loom/glass</code>, <code>dom-loom/magnetic</code>, <code>dom-loom/material</code>, <code>dom-loom/portal</code></td><td>The optional <a href="materials.html">material effects</a>. Never part of <code>dom-loom</code>.</td></tr>
+          <tr><td><code>dom-loom/physics</code>, <code>dom-loom/history</code></td><td>Experiments. <a href="materials.html#set-aside">Also in the package</a></td></tr>
+          <tr><td><code>dom-loom/react</code>, <code>dom-loom/vue</code></td><td>The helpers for <a href="frameworks.html">frameworks</a>.</td></tr>
+          <tr><td><code>dom-loom/primitives/*</code></td><td>One primitive at a time, as <code>dom-loom/primitives/pill</code>.</td></tr>
+          <tr><td><code>dom-loom/style.css</code></td><td><code>dom-loom/base.css</code> and <code>dom-loom/skins/holo.css</code> together; <code>dom-loom/skins/holo/*.css</code> has the default skin in parts.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="words">Words</h2>
+      <p>The six words of <code>defineStrings(lang, words)</code>, in English. Three can be a function of the element's own text.</p>
+      <table>
+        <thead><tr><th>Word</th><th>In English</th></tr></thead>
+        <tbody>
+          <tr><td><code>holdHint</code></td><td>Press and hold, or activate twice, to confirm</td></tr>
+          <tr><td><code>holdArmed</code></td><td>(label): activate again to confirm</td></tr>
+          <tr><td><code>remove</code></td><td>Remove (label)</td></tr>
+          <tr><td><code>sortBy</code></td><td>Sort by (label)</td></tr>
+          <tr><td><code>dismiss</code></td><td>Dismiss</td></tr>
+          <tr><td><code>resizePanes</code></td><td>Resize panes</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="skin-options">What a skin can set</h2>
+      <p>
+        The fields of <code>defineSkin</code>. <code>getSkin(name)</code> gives a skin back, <code>skinNames()</code> lists
+        them, and <code>DEFAULT_SKIN</code> is <code>'holo'</code>.
+      </p>
+      <table>
+        <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+        <tbody>
+          <tr><td><code>name</code></td><td>The value of the <code>skin</code> attribute.</td></tr>
+          <tr><td><code>tokens</code></td><td>Colour names, each with its custom property and a fallback. The fallback can be a function of the stage that returns a CSS colour.</td></tr>
+          <tr><td><code>roles</code></td><td>Which tokens the compositor uses: <code>hot</code> (the blade), <code>rim</code> (its edge), <code>bg</code> (the panel) and <code>void</code> (empty space).</td></tr>
+          <tr><td><code>draw</code></td><td>The <a href="#hooks">draw hooks</a>.</td></tr>
+          <tr><td><code>sounds</code></td><td>Functions by name: <code>hover</code>, <code>press</code>, <code>release</code>, <code>select</code>, <code>toggle</code>, <code>tick</code>, <code>scan</code>, <code>error</code>, <code>chargeStart</code>, <code>chargeStop</code>, <code>burst</code>, <code>whoosh</code>, <code>swipe</code>, <code>shuffle</code>, <code>open</code>, <code>close</code>, <code>appear</code>, <code>remove</code>, <code>hit</code>, <code>heal</code>, <code>complete</code>, <code>alarm</code>, <code>pull</code> and <code>rate</code>. <code>tone()</code>, <code>noise()</code>, <code>audio()</code> and <code>output()</code> help to make them.</td></tr>
+          <tr><td><code>shader</code></td><td>How much of <code>scanlines</code>, <code>chroma</code>, <code>crumble</code> and <code>hatch</code> the cut has, from 0 to 1.</td></tr>
+          <tr><td><code>transition</code></td><td><code>ms</code> and <code>scopedMs</code> (how long a cut takes), <code>band</code> and <code>slant</code> (the blade).</td></tr>
+          <tr><td><code>boot</code></td><td><code>{ ms }</code> of the line of light as a stage starts; <code>null</code> for none.</td></tr>
+          <tr><td><code>durations</code></td><td>The milliseconds of <code>press</code>, <code>burst</code>, <code>nudge</code>, <code>ring</code>, <code>scan</code>, <code>glitch</code>, <code>keystroke</code>, <code>hit</code>, <code>complete</code>, <code>reveal</code> and <code>shut</code>.</td></tr>
+          <tr><td><code>disclosure</code></td><td><code>{ crumble }</code>: how many pixels of a closing body crumble away.</td></tr>
+          <tr><td><code>draws</code></td><td>The native parts the hooks paint instead: <code>'focus'</code>, <code>'thumbs'</code>, <code>'gauges'</code>. All three by default.</td></tr>
+          <tr><td><code>reticle</code></td><td><code>{ hover: false }</code> keeps the brackets to the keyboard's focus.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="hooks">Draw hooks</h2>
+      <p>
+        Each hook is called with <code>(scene, state, ctx)</code> while its control is moving. The state always has
+        <code>el</code>, the element; the rest is below. Rects and points are in CSS pixels of the stage.
+      </p>
+      <table>
+        <thead><tr><th>Hook</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td><code>reticle</code></td><td><code>rect</code>, <code>alpha</code>, <code>flash</code></td></tr>
+          <tr><td><code>press</code></td><td><code>rect</code>, <code>point</code>, <code>depth</code>, <code>released</code>, <code>t</code> (ms since release), <code>strength</code>. A press is <code>released</code> when its click lands. One that ends without a click (the pointer lifts elsewhere, the finger scrolls) never is: its <code>depth</code> goes back to 0. The keyboard's and a <code>hold</code> button's are as they are let go</td></tr>
+          <tr><td><code>charge</code>, <code>burst</code>, <code>nudge</code></td><td><code>rect</code>, and <code>progress</code> and <code>holding</code>, or <code>t</code></td></tr>
+          <tr><td><code>choice</code> (radio group)</td><td><code>rect</code>, <code>alpha</code>, <code>motion</code> (the rect's springs, for speed)</td></tr>
+          <tr><td><code>indicator</code> (tabs)</td><td><code>rect</code>, <code>alpha</code>, <code>motion</code>, <code>list</code> (the tablist)</td></tr>
+          <tr><td><code>switch</code>, <code>checkbox</code>, <code>toggled</code></td><td><code>rect</code>, and <code>position</code>, <code>velocity</code>, <code>on</code>, or <code>amount</code>, or <code>t</code>, <code>on</code>, <code>select</code></td></tr>
+          <tr><td><code>range</code></td><td><code>rect</code>, <code>value</code>, <code>drag</code>, <code>slosh</code></td></tr>
+          <tr><td><code>field</code></td><td><code>rect</code>, <code>scan</code>, <code>focus</code>, <code>typing</code>, <code>invalid</code>, <code>glitch</code></td></tr>
+          <tr><td><code>keystroke</code></td><td><code>rect</code>, <code>marks</code>: the characters typed last, each with <code>x</code>, <code>width</code>, <code>size</code> (its font size) and <code>t</code></td></tr>
+          <tr><td><code>gauge</code></td><td><code>rect</code>, <code>kind</code>, <code>fill</code>, <code>trail</code>, <code>gaining</code>, <code>tone</code> (0 good, 1 caution, 2 bad), <code>segments</code>, <code>indeterminate</code>, <code>hit</code> (<code>amount</code>, <code>t</code>, <code>from</code>, <code>to</code>; <code>wave</code>: of the hits under way, the one that may move the whole stage), <code>complete</code></td></tr>
+          <tr><td><code>current</code></td><td><code>rect</code>, <code>alpha</code>, <code>motion</code>, <code>value</code> (the <code>aria-current</code> value), <code>items</code>, <code>index</code>, <code>list</code></td></tr>
+          <tr><td><code>sorted</code></td><td><code>rect</code>, <code>t</code>, <code>direction</code></td></tr>
+          <tr><td><code>reveal</code> (details)</td><td><code>column</code>, <code>line</code>, <code>shown</code>, <code>k</code>, <code>opening</code></td></tr>
+          <tr><td><code>rolled</code> (number), <code>unfold</code> (listbox)</td><td><code>rect</code>, and <code>t</code>, <code>direction</code>, or <code>line</code>, <code>k</code>, <code>opening</code></td></tr>
+          <tr><td><code>rating</code></td><td><code>stars</code> (rects), <code>value</code>, <code>hover</code>, <code>lit</code> (ms since each star lit)</td></tr>
+          <tr><td><code>drop</code></td><td><code>rect</code>, <code>point</code>, <code>pull</code> (0..1 while files hover), <code>dropped</code> (ms since the drop), <code>files</code></td></tr>
+          <tr><td><code>interval</code></td><td><code>rect</code>, <code>low</code>, <code>high</code>, <code>drag</code> (two values), <code>slosh</code></td></tr>
+          <tr><td><code>option</code> (listbox), <code>menuitem</code> (menu)</td><td><code>rect</code>, <code>alpha</code>, <code>motion</code></td></tr>
+          <tr><td><code>aperture</code> (overlay)</td><td><code>rect</code>, <code>open</code> (0..1), <code>from</code> (0 a line of light in the middle, 1 left, 2 right, 3 top, 4 bottom), <code>closing</code></td></tr>
+          <tr><td><code>toast</code></td><td><code>rect</code>, <code>left</code> (time left, 0..1), <code>paused</code>, <code>tone</code></td></tr>
+          <tr><td><code>alert</code>, <code>badge</code></td><td><code>rect</code>, <code>t</code>, and <code>tone</code> or <code>up</code></td></tr>
+          <tr><td><code>busy</code></td><td><code>rect</code>, <code>now</code></td></tr>
+          <tr><td><code>tilt</code></td><td><code>rect</code>, <code>rotX</code>, <code>rotY</code> (radians), <code>lift</code>, <code>glare</code> (the pointer), <code>glow</code> (0 to 1: how much glare and shading show; 0 at rest), <code>clip</code> (<code>[left, right]</code>, what a scroller around the card shows of it; <code>[0, 0]</code> when it shows all)</td></tr>
+          <tr><td><code>bend</code> (carousel)</td><td><code>rect</code>, <code>speed</code> (px per ms)</td></tr>
+          <tr><td><code>split</code></td><td><code>rect</code>, <code>laid</code> (the divider in the layout), <code>shown</code> (where it is drawn), <code>dragging</code>, <code>focused</code></td></tr>
+          <tr><td><code>loupe</code></td><td><code>rect</code>, <code>center</code>, <code>focus</code>, <code>radius</code>, <code>mag</code>, <code>open</code>, <code>phase</code></td></tr>
+          <tr><td><code>lit</code></td><td><code>rect</code>, <code>point</code>, <code>reach</code>, <code>power</code>, <code>open</code></td></tr>
+          <tr><td><code>fluid</code></td><td><code>rect</code>, <code>strength</code></td></tr>
+          <tr><td><code>water</code></td><td><code>rect</code>, <code>strength</code>, <code>amount</code> (0 still .. 1 moving), <code>time</code> (s)</td></tr>
+          <tr><td><code>vessel</code></td><td><code>rect</code> (its inside), <code>radius</code>, <code>background</code>, <code>layers</code> (from the bottom: <code>surface</code>, the y of its top in even columns across the vessel, and <code>color</code>), <code>alive</code> (0..1: how much it moves), <code>streams</code> (what falls in: <code>x</code>, <code>width</code> (half), <code>color</code>, <code>head</code> and <code>tail</code> (y), <code>surface</code> (the y it falls on), <code>bed</code> (the y of its own layer), <code>time</code> and <code>landed</code> in s)</td></tr>
+          <tr><td><code>glass</code></td><td><code>rect</code>, <code>band</code> (the bevel's width), <code>gain</code> (0..1), <code>pressure</code> (0..1), <code>radius</code></td></tr>
+          <tr><td><code>magnetic</code></td><td><code>rect</code>, <code>strength</code> (0..0.8)</td></tr>
+          <tr><td><code>gauge</code> with <code>ring</code></td><td>as <code>gauge</code>, with <code>ring: true</code></td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="primitives">Primitives</h2>
+      <p>
+        A hook draws with <code>scene.push(PRIMITIVE, rect, p, q)</code>, where <code>p</code> and <code>q</code> are up to four
+        numbers each. These paint light over the picture; <code>q</code> starts with a colour from <code>ctx.colors</code>.
+      </p>
+      <table>
+        <thead><tr><th>Paints</th><th>Rect, p and q</th></tr></thead>
+        <tbody>
+          <tr><td><code>PILL</code></td><td>A rounded, slanted box. <code>p</code>: radius, slant, glow, alpha. A blend can follow <code>q</code>.</td></tr>
+          <tr><td><code>OUTLINE</code></td><td>The edge of a rounded box. <code>p</code>: radius, width, alpha, glow. A blend can follow <code>q</code>.</td></tr>
+          <tr><td><code>RING</code></td><td>A ring. <code>rect</code>: centre x and y, radius, width. <code>p</code>: alpha.</td></tr>
+          <tr><td><code>SWEEP</code></td><td>A fill behind the text, or a scan line. <code>p</code>: progress, mode (0 or 1), alpha.</td></tr>
+          <tr><td><code>BRACKETS</code></td><td>The four corners of a box. <code>p</code>: arm, thickness, glow, alpha. <code>q</code>: colour, flash.</td></tr>
+          <tr><td><code>DIAMOND</code></td><td><code>rect</code>: centre x and y, size. <code>p</code>: glow, alpha, core.</td></tr>
+          <tr><td><code>STAR</code></td><td><code>rect</code>: centre x and y, radius, inner ratio. <code>p</code>: glow, alpha, fill.</td></tr>
+          <tr><td><code>LIQUID</code></td><td>A fill with a sloshing edge. <code>p</code>: width, amplitude, phase, alpha.</td></tr>
+          <tr><td><code>GAUGE</code>, <code>ARC</code></td><td>A bar and a dial with a trail. <code>p</code>: fill, trail, phase, alpha. <code>q</code>: colour, segments.</td></tr>
+          <tr><td><code>TONE</code>, <code>FOCUS</code></td><td>A dot screen, and lines that converge on a clear oval, for ink-like skins.</td></tr>
+        </tbody>
+      </table>
+      <p>These move the picture itself, and input moves with it.</p>
+      <table>
+        <thead><tr><th>Moves</th><th>Rect, p and q</th></tr></thead>
+        <tbody>
+          <tr><td><code>DENT</code></td><td>A press. <code>p</code>: centre x and y, radius, depth. <code>q</code>: the ring's radius, amplitude, width.</td></tr>
+          <tr><td><code>JITTER</code></td><td>A shake. <code>p</code>: amplitude and two phases.</td></tr>
+          <tr><td><code>GLITCH</code></td><td>Torn slices. <code>p</code>: strength, slice height, seed.</td></tr>
+          <tr><td><code>LENS</code></td><td>Moving glass. <code>p</code>: radius, strength, band, slant. <code>q</code>: the glass's rect.</td></tr>
+          <tr><td><code>SHIFT</code></td><td>The content, moved whole. <code>p</code>: x and y.</td></tr>
+          <tr><td><code>BEND</code></td><td>A strip that curves like film. <code>p</code>: curve, lag.</td></tr>
+          <tr><td><code>STRETCH</code></td><td>Panes that stretch. <code>p</code>: left, right, the divider in the layout, the divider shown.</td></tr>
+          <tr><td><code>VORTEX</code></td><td>A twist around a point. <code>p</code>: centre x and y, radius, angle. <code>q</code>: pinch.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The others belong to one component each: <code>APERTURE</code>, <code>ZOOM</code>, <code>ROLL</code>,
+        <code>TILT</code>, <code>LOUPE</code>, <code>LIT</code>, <code>FLUID</code>, <code>WATER</code>, <code>VESSEL</code>,
+        <code>POUR</code>; and to transitions: <code>GHOST</code>, <code>MORPH</code>, <code>MATERIALIZE</code>,
+        <code>SHARDS</code>, <code>CURL</code>, <code>MELT</code>. The comment over each one, in its module, says what it takes.
+      </p>
+      <table>
+        <thead><tr><th>Blend</th><th>How it paints</th></tr></thead>
+        <tbody>
+          <tr><td><code>ADD</code></td><td>Light: it adds to the picture.</td></tr>
+          <tr><td><code>BEHIND</code></td><td>Only on the dark parts, so text stays on top.</td></tr>
+          <tr><td><code>OVER</code></td><td>Over the picture.</td></tr>
+          <tr><td><code>INK</code></td><td>Multiplies, like ink on paper.</td></tr>
+          <tr><td><code>INVERT</code></td><td>Reverses the picture.</td></tr>
+          <tr><td><code>STENCIL</code></td><td>Covers the box and cuts the text out of it, dark.</td></tr>
+        </tbody>
+      </table>
+      <p><code>PILL</code> takes all six, <code>TONE</code> the four in the middle, <code>FOCUS</code> <code>OVER</code> and <code>INK</code>, <code>OUTLINE</code> <code>ADD</code> and <code>OVER</code>.</p>
+
+      <h2 id="behaviours">For a behaviour</h2>
+      <p>
+        What a stage offers to a <a href="skins.html#behaviour">behaviour of your own</a>, beside <code>rectOf</code>,
+        <code>source</code>, <code>gpu</code> and <code>reduced</code>. A behaviour has <code>step(now, dt)</code>, with
+        <code>dt</code> in seconds, and <code>emit(scene, now)</code>; <code>sync()</code> and <code>mutated(records)</code>, if it has
+        them, are called when the stage's content changes.
+      </p>
+      <table>
+        <thead><tr><th>Member</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>listen(type, fn)</code></td><td>Listens on the stage. The listener goes with it.</td></tr>
+          <tr><td><code>listenOn(target, type, fn)</code></td><td>The same, on another target.</td></tr>
+          <tr><td><code>listenGlobal(type, fn)</code></td><td>The same, on the window: the end of a gesture may happen outside the stage.</td></tr>
+          <tr><td><code>wake()</code></td><td>Asks for frames, until every behaviour rests.</td></tr>
+          <tr><td><code>visible(el)</code></td><td>Whether an element of the stage is drawn.</td></tr>
+          <tr><td><code>pointOf(event)</code></td><td>Where the user sees the pointer, in the stage.</td></tr>
+          <tr><td><code>pointOn(event, el)</code></td><td>Where the pointer lands on an element, also through a glass or a portal.</td></tr>
+          <tr><td><code>shows(el, point)</code></td><td>Whether a point is over where an element is drawn.</td></tr>
+          <tr><td><code>draw(hook, scene, state)</code></td><td>Has the skin draw a state.</td></tr>
+          <tr><td><code>play(name)</code>, <code>buzz(ms)</code></td><td>A sound of the skin and a vibration, where the stage has <code>sound</code> and <code>haptics</code>.</td></tr>
+          <tr><td><code>activate(el)</code></td><td>Clicks a control as the user would, past its hold.</td></tr>
+          <tr><td><code>behavior(name)</code></td><td>The stage's own instance of a behaviour.</td></tr>
+          <tr><td><code>field</code></td><td>A grid of displacements over the stage (<code>cols</code>, <code>rows</code>, <code>data</code>): write it, set <code>active</code>, call <code>changed()</code>.</td></tr>
+        </tbody>
+      </table>
+
+      <h2 id="own-primitive">A primitive of your own</h2>
+      <p>
+        <code>definePrimitive(definition)</code> registers a new way to draw and returns its number, for
+        <code>scene.push</code>. A definition has a <code>kind</code> (1 to 63, not one in use), a <code>name</code>, its WGSL
+        <code>functions</code> and one or more of these. Where the WGSL moves the picture, a <code>js</code> twin does the same
+        sum, so that a click lands on what is seen.
+      </p>
+      <table>
+        <thead><tr><th>Part</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>offset</code></td><td>Moves the picture.</td></tr>
+          <tr><td><code>picture</code></td><td>Draws in place of the picture where it covers it.</td></tr>
+          <tr><td><code>light</code></td><td>Paints over the picture. <code>reach</code> says how far, to spare the GPU.</td></tr>
+          <tr><td><code>post</code></td><td>Works on the finished pixel.</td></tr>
+          <tr><td><code>view</code></td><td>Moves the whole frame, as an overlay's zoom.</td></tr>
+          <tr><td><code>cut</code></td><td>A <code>style</code> for <code>stage.transition</code>.</td></tr>
+          <tr><td><code>exit</code></td><td>An <code>exit</code> for the elements a transition removes.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The full contract is in the <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/src/core/primitives.js">registry</a>
+        and in the types of <code>dom-loom/core</code>; the <a href="https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md">DomLoom skill</a>
+        walks an AI agent through it.
+      </p>

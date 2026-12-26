@@ -4,15 +4,18 @@
 // the page (guide.css), never imported here: a style that a script brings comes after the
 // first paint.
 import * as loom from '../src/index.js';
+import { glideLinks } from './glide.js';
 
 /* ---------------------------------------------------------------- navigation */
 // The section being read, marked in the list beside the text and in the menu.
 const headings = [...document.querySelectorAll('main h2[id]')];
 let reading;
+// The one the reader asked for, until they scroll away themself: the next may start just under it.
+let chosen = headings.find((h) => `#${h.id}` === location.hash);
 function follow() {
   // The last heading above the upper third; at the very end of the page, the last one.
   const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-  const now = end ? headings.at(-1) : headings.findLast((h) => h.getBoundingClientRect().top < innerHeight / 3);
+  const now = chosen ?? (end ? headings.at(-1) : headings.findLast((h) => h.getBoundingClientRect().top < innerHeight / 3));
   if (now === reading) return;
   reading = now;
   for (const a of document.querySelectorAll('.sections a')) {
@@ -31,6 +34,11 @@ const queue = () => {
 };
 addEventListener('scroll', queue, { passive: true });
 addEventListener('resize', queue);
+for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'popstate']) addEventListener(type, () => { chosen = undefined; }, { passive: true });
+glideLinks((target) => {
+  chosen = headings.find((h) => h === target);
+  follow();
+});
 
 // The menu of a narrow screen shuts on a choice, on Escape and on a press outside it.
 const menu = document.querySelector('.menu');
@@ -80,14 +88,31 @@ for (const copy of document.querySelectorAll('figure.code .copy')) {
 }
 
 /* ---------------------------------------------------------------- examples */
-// Run each example's script as written, as a module of its own. A module made from text
-// cannot resolve the package name, so `import { … } from 'dom-loom'` takes the same
-// exports from the library this page has already loaded.
-globalThis.__domloomGuide = loom;
-for (const behaviour of document.querySelectorAll('.example > script.example-js')) {
-  const code = behaviour.textContent.replace(/import\s*\{([^}]*)\}\s*from\s*'dom-loom';/g, 'const {$1} = globalThis.__domloomGuide;');
-  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-  import(/* @vite-ignore */ url).catch((error) => console.error(`Example ${behaviour.parentElement.id}:`, error)).finally(() => URL.revokeObjectURL(url));
+// Run each example's script as written, as a module of its own. A module made from text cannot
+// resolve the package's names: `import { … } from 'dom-loom'` takes the same exports from the
+// library this page has already loaded, and an optional entry (`dom-loom/glass`) is loaded for
+// the example that imports it.
+const optional = {
+  glass: () => import('../src/components/glass.js'),
+  magnetic: () => import('../src/components/magnetic.js'),
+  material: () => import('../src/components/material.js'),
+  organic: () => import('../src/components/organic.js'),
+  portal: () => import('../src/components/portal.js'),
+  transport: () => import('../src/components/transport.js'),
+};
+const entries = (globalThis.__domloomGuide = { 'dom-loom': loom });
+async function run(example) {
+  const code = example.textContent;
+  await Promise.all([...code.matchAll(/^\s*import [^']*'dom-loom\/(\w+)';/gm)].map(async ([, name]) => {
+    entries[`dom-loom/${name}`] = await optional[name]();
+  }));
+  const module = code.replace(/^(\s*)import (?:(\{[^}]*\}) from )?'(dom-loom[\w/]*)';/gm, (line, space, names, entry) =>
+    (names ? `${space}const ${names} = globalThis.__domloomGuide['${entry}'];` : ''));
+  const url = URL.createObjectURL(new Blob([module], { type: 'text/javascript' }));
+  await import(/* @vite-ignore */ url).finally(() => URL.revokeObjectURL(url));
+}
+for (const example of document.querySelectorAll('.example > script.example-js')) {
+  run(example).catch((error) => console.error(`Example ${example.parentElement.id}:`, error));
 }
 
 follow();

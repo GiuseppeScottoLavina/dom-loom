@@ -181,7 +181,8 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         The new view shows from its top. For a change within the view (a card that leaves, arrives or moves), add
         <code>stay: true</code>: the page stays where it is scrolled, and only the elements on screen move, as in
         <code>stage.transition(update, { morph: () =&gt; view.querySelectorAll('.card'), cut: false, stay: true })</code>.
-        <code>stage.discard(card)</code> does it for a removal.
+        <code>stage.discard(card)</code> does it for a removal. Only <code>data-morph</code> names elements here, not
+        <code>view-transition-name</code>.
       </p>
       <section class="example" id="page-example">
         <script type="text/html">
@@ -228,6 +229,12 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         </style>
         <p class="try">Go from Lab to Stock: the page turns, and the title flies to its new place.</p>
       </section>
+      <ul>
+        <li>The update waits for a press under way, 1.2 seconds at most, so its click is not lost.</li>
+        <li>On the polyfill the transition is drawn with one canvas pixel per CSS pixel: <code>transition-dpr="2"</code> on the stage makes it sharper and heavier, <code>transition-dpr="0.5"</code> lighter. On Chrome's own HTML-in-Canvas it has the screen's density. <code>stage.transitionDpr</code> tells the value in use.</li>
+        <li>When the page has its HTML back, a line of light crosses the stages of the new view. <code>boot="none"</code> leaves it out.</li>
+        <li>For the length of the transition the view lies over a sticky header that has no <code>z-index</code>. Do not put a <code>transform</code> or a <code>filter</code> on an element around a page stage.</li>
+      </ul>
 
       <h2 id="discard">Remove and add with motion</h2>
       <p>
@@ -235,7 +242,8 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         after it flies into the space it leaves. <code>{ exit: 'shatter' }</code> breaks it into shards instead
         (<code>dom-loom/shatter</code>). A framework passes its own update as the second argument, which removes the
         element from its state: <code>stage.discard(element, update, { exit })</code>. <code>stage.reveal(element)</code>
-        has an element you just added assemble block by block.
+        has an element you just added assemble block by block. A list of elements goes in one motion:
+        <code>stage.discard([...done])</code>.
       </p>
       <section class="example" id="discard-example">
         <script type="text/html">
@@ -284,8 +292,9 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
           <tr><td><code>direction</code></td><td><code>1</code> (the default) runs the cut left to right, <code>-1</code> right to left.</td></tr>
           <tr><td><code>morph</code></td><td>The elements that fly from where they were to where they are, or a function that returns them, read before and after the update: those it adds assemble. With it, the rest of the stage's keys are ignored.</td></tr>
           <tr><td><code>cut</code></td><td><code>false</code> for no blade: only the elements of <code>morph</code> fly.</td></tr>
-          <tr><td><code>style</code></td><td><code>'curl'</code> or <code>'melt'</code>, drawn in place of the blade.</td></tr>
+          <tr><td><code>style</code></td><td><code>'curl'</code> or <code>'melt'</code>, drawn in place of the blade; <code>'organic'</code> for <a href="materials.html#organic">shapes that flow</a>.</td></tr>
           <tr><td><code>exit</code></td><td><code>'shatter'</code>: the elements of <code>morph</code> that the update removes break into shards instead of crumbling.</td></tr>
+          <tr><td><code>sound</code></td><td>The name of a sound of the skin to play instead of the cut's own.</td></tr>
           <tr><td><code>stay</code></td><td><code>true</code>: a page stage keeps the page where it is scrolled, for a change within the view.</td></tr>
         </tbody>
       </table>

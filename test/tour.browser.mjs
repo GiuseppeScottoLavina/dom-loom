@@ -11,7 +11,7 @@ import { startServer } from './harness.mjs';
 
 const args = process.argv.slice(2);
 const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
-const PAGES = ['index', 'controls', 'feedback', 'transitions', 'effects', 'overlays', 'skins'];
+const PAGES = ['index', 'controls', 'feedback', 'transitions', 'effects', 'materials', 'overlays', 'skins'];
 const chosen = args.filter((arg) => arg in available);
 const names = chosen.length ? chosen : Object.keys(available).filter((name) => available[name]);
 const pages = args.filter((arg) => PAGES.includes(arg));

@@ -47,9 +47,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html" aria-current="page">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -77,9 +79,11 @@
           <li><a href="feedback.html">Feedback and data</a></li>
           <li><a href="transitions.html" aria-current="page">Transitions</a></li>
           <li><a href="effects.html">Effects</a></li>
+          <li><a href="materials.html">Material effects</a></li>
           <li><a href="overlays.html">Overlays</a></li>
           <li><a href="skins.html">Skins and theming</a></li>
           <li><a href="frameworks.html">Frameworks</a></li>
+          <li><a href="reference.html">Reference</a></li>
         </ol>
       </nav>
       <nav class="sections" aria-label="On this page">
@@ -362,7 +366,8 @@ stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
         The new view shows from its top. For a change within the view (a card that leaves, arrives or moves), add
         <code class="short">stay: true</code>: the page stays where it is scrolled, and only the elements on screen move, as in
         <code>stage.transition(update, { morph: () =&gt; view.querySelectorAll('.card'), cut: false, stay: true })</code>.
-        <code class="short">stage.discard(card)</code> does it for a removal.
+        <code class="short">stage.discard(card)</code> does it for a removal. Only <code class="short">data-morph</code> names elements here, not
+        <code class="short">view-transition-name</code>.
       </p>
       <section class="example" id="page-example">
         <div class="live"><nav aria-label="Views" class="page-nav">
@@ -443,6 +448,12 @@ nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
         </style>
         <p class="try">Go from Lab to Stock: the page turns, and the title flies to its new place.</p>
       </section>
+      <ul>
+        <li>The update waits for a press under way, 1.2 seconds at most, so its click is not lost.</li>
+        <li>On the polyfill the transition is drawn with one canvas pixel per CSS pixel: <code class="short">transition-dpr="2"</code> on the stage makes it sharper and heavier, <code class="short">transition-dpr="0.5"</code> lighter. On Chrome’s own HTML-in-Canvas it has the screen’s density. <code class="short">stage.transitionDpr</code> tells the value in use.</li>
+        <li>When the page has its HTML back, a line of light crosses the stages of the new view. <code class="short">boot="none"</code> leaves it out.</li>
+        <li>For the length of the transition the view lies over a sticky header that has no <code class="short">z-index</code>. Do not put a <code class="short">transform</code> or a <code class="short">filter</code> on an element around a page stage.</li>
+      </ul>
 
       <h2 id="discard">Remove and add with motion <a class="anchor" href="#discard" aria-label="Link to “Remove and add with motion”">#</a></h2>
       <p>
@@ -450,7 +461,8 @@ nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
         after it flies into the space it leaves. <code class="short">{ exit: 'shatter' }</code> breaks it into shards instead
         (<code class="short">dom-loom/shatter</code>). A framework passes its own update as the second argument, which removes the
         element from its state: <code>stage.discard(element, update, { exit })</code>. <code class="short">stage.reveal(element)</code>
-        has an element you just added assemble block by block.
+        has an element you just added assemble block by block. A list of elements goes in one motion:
+        <code>stage.discard([...done])</code>.
       </p>
       <section class="example" id="discard-example">
         <div class="live"><loom-stage loading="lazy">
@@ -524,8 +536,9 @@ stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
           <tr role="row"><td role="cell"><code class="short">direction</code></td><td role="cell"><code class="short">1</code> (the default) runs the cut left to right, <code class="short">-1</code> right to left.</td></tr>
           <tr role="row"><td role="cell"><code class="short">morph</code></td><td role="cell">The elements that fly from where they were to where they are, or a function that returns them, read before and after the update: those it adds assemble. With it, the rest of the stage’s keys are ignored.</td></tr>
           <tr role="row"><td role="cell"><code class="short">cut</code></td><td role="cell"><code class="short">false</code> for no blade: only the elements of <code class="short">morph</code> fly.</td></tr>
-          <tr role="row"><td role="cell"><code class="short">style</code></td><td role="cell"><code class="short">'curl'</code> or <code class="short">'melt'</code>, drawn in place of the blade.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">style</code></td><td role="cell"><code class="short">'curl'</code> or <code class="short">'melt'</code>, drawn in place of the blade; <code class="short">'organic'</code> for <a href="materials.html#organic">shapes that flow</a>.</td></tr>
           <tr role="row"><td role="cell"><code class="short">exit</code></td><td role="cell"><code class="short">'shatter'</code>: the elements of <code class="short">morph</code> that the update removes break into shards instead of crumbling.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">sound</code></td><td role="cell">The name of a sound of the skin to play instead of the cut’s own.</td></tr>
           <tr role="row"><td role="cell"><code class="short">stay</code></td><td role="cell"><code class="short">true</code>: a page stage keeps the page where it is scrolled, for a change within the view.</td></tr>
         </tbody>
       </table>

@@ -121,7 +121,7 @@ description: Live examples of DomLoom's game bars, ARIA tabs with a blade cut, s
       <p>
         <code>&lt;table sortable&gt;</code> makes every header of the first <code>&lt;thead&gt;</code> row a sort button
         (<code>nosort</code> on a <code>&lt;th&gt;</code> opts out). Rows sort by <code>data-value</code> or by their text,
-        numbers as numbers, and fly to their new places on arcs. A click on a flying row reaches it. The table fires
+        numbers as numbers, and fly to their new places on arcs; those that leave the visible rows crumble. A click on a flying row reaches it. The table fires
         <code>loom-sort</code> first (cancelable, to sort on a server or in a framework's state) and
         <code>loom-sorted</code> once the rows are in order.
       </p>
@@ -230,8 +230,8 @@ description: Live examples of DomLoom's game bars, ARIA tabs with a blade cut, s
 
       <h2 id="notifications">Toasts, alerts, badges, busy</h2>
       <ul>
-        <li><strong><code>toasts</code></strong> on a list or a box: each child is a toast. It assembles, counts down (<code>data-timeout</code>, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when its time is up. <code>data-tone="good"</code>, <code>"warn"</code> or <code>"bad"</code> colours it. The region is made a polite live region. <code>toasts="viewport"</code> is for a page's notifications: put the list in a <code>bare</code> stage of its own, and it sits at the bottom centre of the viewport, above the page, across the width of a phone. <code>--loom-toasts-bottom</code> (16px) on that stage raises it above a bar the page keeps at the bottom.</li>
-        <li><strong><code>role="alert"</code></strong>: when an alert appears or its text changes, it lands with a shock and its text tears for a moment.</li>
+        <li><strong><code>toasts</code></strong> on a list or a box: each child is a toast. It assembles, counts down (<code>data-timeout</code>, 5 s by default) with a bar of light, holds while pointed at or focused, and crumbles when its time is up or its close button is pressed. <code>data-tone="good"</code>, <code>"warn"</code> or <code>"bad"</code> colours it. The region is made a polite live region. <code>toasts="viewport"</code> is for a page's notifications: put the list in a <code>bare</code> stage of its own, and it sits at the bottom centre of the viewport, above the page, across the width of a phone. <code>--loom-toasts-bottom</code> (16px) on that stage raises it above a bar the page keeps at the bottom.</li>
+        <li><strong><code>role="alert"</code></strong>: when an alert appears or its text changes, it lands with a shock and its text tears for a moment. <code>data-tone</code> works here too: <code>"bad"</code> is its default.</li>
         <li><strong><code>badge</code></strong>: when its number changes, it pings; going up and going down sound and light differently.</li>
         <li><strong><code>aria-busy="true"</code></strong>: the placeholder content is drawn as blocks with a scan over them; when it is no longer busy, the real content assembles block by block.</li>
       </ul>

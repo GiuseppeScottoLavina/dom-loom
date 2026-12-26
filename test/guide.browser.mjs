@@ -1,14 +1,18 @@
 // The guide's pages in Chrome with WebGPU, on Chrome's own HTML-in-Canvas and on the
 // polyfill: every example starts on the GPU, every example script runs, nothing logs an
 // error, the stages rest, and a few examples do what their page says.
+// Its links to a part of the page glide there.
 //   node test/guide.browser.mjs            both paths
-//   node test/guide.browser.mjs --native   only the native path
+//   node test/guide.browser.mjs --native   only the native path (--polyfill: only the polyfill)
+//   node test/guide.browser.mjs materials  only the named pages
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { launch, root, startServer } from './harness.mjs';
 
-const only = process.argv.includes('--native') ? ['native'] : ['native', 'polyfill'];
-const pages = readdirSync(`${root}guide`).filter((f) => f.endsWith('.html')).sort();
+const only = ['native', 'polyfill'].filter((path, _, all) => !all.some((p) => process.argv.includes(`--${p}`)) || process.argv.includes(`--${path}`));
+const every = readdirSync(`${root}guide`).filter((f) => f.endsWith('.html')).sort();
+const named = every.filter((f) => process.argv.includes(f.replace('.html', '')));
+const pages = named.length ? named : every;
 const results = [];
 
 async function check(name, fn) {
@@ -48,6 +52,38 @@ async function click(page, selector) {
   const b = await page.locator(selector).boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 }
+
+/** Where a section is and what the page says of it, once the page has stopped moving. */
+async function landed(page, id) {
+  await page.evaluate(() => new Promise((resolve) => {
+    let [last, still] = [scrollY, 0];
+    const frame = () => {
+      still = scrollY === last ? still + 1 : 0;
+      last = scrollY;
+      if (still > 12) resolve();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }));
+  return page.evaluate((id) => ({
+    top: Math.round(document.getElementById(id).getBoundingClientRect().top),
+    hash: location.hash.slice(1),
+    target: document.querySelector(':target')?.id,
+    marked: [...document.querySelectorAll('.sections [aria-current]')].find((a) => a.getClientRects().length)?.hash.slice(1),
+  }), id);
+}
+
+/** Every position the page is at in `ms`, a frame each. */
+const film = (page, ms) => page.evaluate((ms) => new Promise((resolve) => {
+  const seen = [];
+  const start = performance.now();
+  const frame = (now) => {
+    seen.push(scrollY);
+    if (now - start < ms) requestAnimationFrame(frame);
+    else resolve(seen);
+  };
+  requestAnimationFrame(frame);
+}), ms);
 
 async function run(path, browser, url) {
   for (const file of pages) {
@@ -161,7 +197,7 @@ async function run(path, browser, url) {
           const link = page.locator('.menu .sections a').nth(1);
           const id = (await link.getAttribute('href')).slice(1);
           await link.click();
-          await page.waitForTimeout(300);
+          await landed(page, id);
           const [open, top, bar, marked] = await page.evaluate((id) => [document.querySelector('.menu').open, document.getElementById(id).getBoundingClientRect().top,
             document.querySelector('.menu').getBoundingClientRect().bottom, document.querySelector('.menu .sections [aria-current]')?.hash.slice(1)], id);
           assert.equal(open, false);
@@ -171,6 +207,92 @@ async function run(path, browser, url) {
         });
       }
 
+      if (file === 'controls.html') {
+        await check(`${path}, ${file}: a link to a section glides there, Back returns, and the reader's own scroll stops it`, async () => {
+          await page.evaluate(() => scrollTo(0, 0));
+          const links = page.locator('.side .sections a');
+          const go = async (link) => {
+            const id = (await link.getAttribute('href')).slice(1);
+            const from = await page.evaluate(() => scrollY);
+            const filming = film(page, 1500);
+            await link.click();
+            const seen = await filming;
+            const there = await landed(page, id);
+            const to = await page.evaluate(() => scrollY);
+            const way = Math.sign(to - from);
+            assert.ok(new Set(seen).size > 15, `${id}: ${new Set(seen).size} positions on the way`);
+            assert.ok(seen.every((y, i) => !i || (y - seen[i - 1]) * way >= -1), `${id}: never back`);
+            assert.deepEqual(there, { top: 24, hash: id, target: id, marked: id });
+            return to;
+          };
+          const first = await go(links.nth(1));
+          await go(links.last());
+          await page.goBack();
+          await page.waitForTimeout(300);
+          assert.equal(await page.evaluate(() => scrollY), first, 'Back returns to the section before');
+          await links.last().click();
+          await page.waitForTimeout(200);
+          await page.mouse.wheel(0, -1);
+          await page.waitForTimeout(100);
+          const stopped = await page.evaluate(() => scrollY);
+          await page.waitForTimeout(500);
+          assert.equal(await page.evaluate(() => scrollY), stopped, 'the wheel stops it');
+          assert.deepEqual(errors, []);
+        });
+        await check(`${path}, ${file}: with reduced motion a link goes there at once`, async () => {
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await page.evaluate(() => scrollTo(0, 0));
+          const link = page.locator('.side .sections a').nth(4);
+          const id = (await link.getAttribute('href')).slice(1);
+          const filming = film(page, 500);
+          await link.click();
+          assert.ok(new Set(await filming).size <= 2, 'one jump');
+          assert.deepEqual(await landed(page, id), { top: 24, hash: id, target: id, marked: id });
+          await page.emulateMedia({ reducedMotion: null });
+        });
+      }
+      if (file === 'materials.html') {
+        await check(`${path}, ${file}: every effect draws when it is asked to, and the controls do what they say`, async () => {
+          /** Frames that the example's stage draws while `act` runs and just after. */
+          const drawn = async (id, act) => {
+            await show(page, `#${id}-example loom-stage`);
+            await page.mouse.move(2, 2);
+            await page.waitForTimeout(400);
+            await page.evaluate((id) => {
+              window.__drawn = 0;
+              document.querySelector(`#${id}-example loom-stage canvas`).addEventListener('effectframe', () => window.__drawn++);
+            }, id);
+            await act();
+            await page.waitForTimeout(900);
+            assert.ok(await page.evaluate(() => window.__drawn) > 10, `${id} moves (${await page.evaluate(() => window.__drawn)} frames)`);
+          };
+          const text = (selector) => page.locator(selector).textContent();
+          await drawn('transport', async () => {
+            await click(page, '#transport-example input');
+            await page.keyboard.type('Rain');
+            await page.keyboard.press('Enter');
+          });
+          assert.match(await text('#transport-example li:last-child'), /Rain/);
+          assert.equal(await page.locator('#transport-example input').inputValue(), '');
+          const shape = await page.locator('#organic-example path').getAttribute('d');
+          await drawn('organic', () => click(page, '#organic-example label:nth-of-type(3)'));
+          assert.notEqual(await page.locator('#organic-example path').getAttribute('d'), shape);
+          await drawn('glass', () => click(page, '#strip-on'));
+          assert.ok(await page.locator('#routes').evaluate((e) => e.scrollLeft) > 200, 'the strip moves on');
+          await drawn('magnetic', async () => {
+            const b = await page.locator('#magnetic-example [magnetic]').boundingBox();
+            await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+          });
+          await drawn('heat', () => click(page, '#heat-example [data-hit]'));
+          assert.ok(await page.locator('#hull').evaluate((e) => e.value) < 93, 'the hit lands');
+          await drawn('emissive', () => click(page, '#emissive-example [emissive]:first-child'));
+          await drawn('hologram', () => click(page, '#hologram-example loom-stage button'));
+          assert.equal(await page.locator('#deck-plan').isVisible(), true);
+          await drawn('portal', () => click(page, '#sea-chart button:nth-of-type(3)'));
+          assert.equal(await text('#sea-chart [aria-pressed=true]'), 'Wreck');
+          assert.deepEqual(errors, []);
+        });
+      }
       if (file === 'effects.html') {
         await check(`${path}, ${file}: the vessel has room for its layers`, async () => {
           const width = await page.locator('#vessel-example [vessel]').evaluate((e) => e.offsetWidth);
@@ -230,6 +352,11 @@ async function run(path, browser, url) {
         });
       }
       if (file === 'skins.html') {
+        await check(`${path}, ${file}: a behaviour of the page's own answers the pointer`, async () => {
+          await show(page, '#behaviour-example .live > loom-stage');
+          const [frames] = await Promise.all([framesDuring(page, 1400), click(page, '#behaviour-example .live > loom-stage [echo]')]);
+          assert.ok(frames > 40, `it draws for over a second (${frames} frames)`);
+        });
         await check(`${path}, ${file}: a skin defined after its stage started draws it`, async () => {
           await show(page, '#define-example .live > loom-stage');
           assert.equal(await page.locator('#define-example .live > loom-stage').evaluate((s) => s.skin?.name), 'ember');

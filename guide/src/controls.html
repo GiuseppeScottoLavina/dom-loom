@@ -15,7 +15,8 @@ description: Every form control in DomLoom with a live example: buttons that den
         checkbox around the point of contact; the release sends a ring through it. Lock-on brackets fly to the
         control you point at or tab to: the last input wins, so Tab takes them from the mouse. They stay inside the
         stage. <code>reticle="focus"</code> on the stage, or on any element in it, keeps them to keyboard focus there: on
-        the GPU path they are the focus indicator, so the keyboard always has them.
+        the GPU path they are the focus indicator, so the keyboard always has them. A finger that scrolls the page over a
+        button leaves no ring and makes no sound.
       </p>
       <section class="example" id="press">
         <script type="text/html">
@@ -184,12 +185,12 @@ description: Every form control in DomLoom with a live example: buttons that den
       <p>
         A browser's own popups cannot be drawn into a canvas, so a stage opens its own. A <code>&lt;select&gt;</code>
         opened with the pointer shows its list inside the stage when it fits under the select, and over the page
-        otherwise, in a popover anchored to the select. Desktop keyboard activation can use the native popup.
-        DomLoom 0.7.5 supplies a focusable combobox and leaves the original
-        select as the form value. In 0.7.4, iPad keyboard accessory navigation can still open the native picker.
+        otherwise, in a popover anchored to the select. Opened with the keyboard on a desktop, it can use the browser's popup.
+        A select with <code>multiple</code>, or with a <code>size</code> above 1, stays the browser's own.
         An <code>&lt;input list&gt;</code> with its
         <code>&lt;datalist&gt;</code> becomes a combobox (the ARIA pattern: arrow keys, Enter, Escape) whose list unfolds
-        under the field, or opens over the page in the same way.
+        under the field, or opens over the page in the same way. It opens on a click, on typing and on an arrow key, not when
+        the field only gets the focus.
       </p>
       <section class="example" id="lists-example">
         <script type="text/html">
@@ -212,6 +213,12 @@ description: Every form control in DomLoom with a live example: buttons that den
         </script>
         <p class="try">Click Region. Type "d" in Map and use the arrow keys.</p>
       </section>
+      <p>
+        On a touch screen a combobox of DomLoom's (<code>[data-loom-select-trigger]</code>, right after the select) takes the
+        focus in the select's place, so that the arrows over the keyboard do not open the system's picker. The select keeps
+        its name, value, options and events: read it as usual, and to move the focus there from a script, focus the combobox
+        when there is one.
+      </p>
 
       <h2 id="mobile-forms">Mobile form integration</h2>
       <p>
