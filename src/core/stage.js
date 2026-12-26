@@ -195,6 +195,30 @@ function moveSource(parent, source, before = null) {
   if (active?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) active.focus({ preventScroll: true });
 }
 
+/**
+ * The stages that have started, for a window that gets wider or narrower: their widths are asked
+ * again all together, a layout a step however many they are. The canvases have widths in pixels, and
+ * a grid column or a flex row with one in it cannot get narrower than that by itself.
+ */
+const started = new Set();
+let windowWidth = 0;
+function followWindow() {
+  const turned = innerWidth !== windowWidth;
+  windowWidth = innerWidth;
+  LoomStage._follow([...started], turned);
+}
+function follow(stage, signal) {
+  if (!started.size) {
+    windowWidth = innerWidth;
+    globalThis.addEventListener('resize', followWindow, { passive: true });
+  }
+  started.add(stage);
+  signal.addEventListener('abort', () => {
+    started.delete(stage);
+    if (!started.size) globalThis.removeEventListener('resize', followWindow);
+  }, { once: true });
+}
+
 /** The holds of the regions below: the last one lets go. */
 const toastHolds = new WeakMap();
 
@@ -242,6 +266,9 @@ export class LoomStage extends ElementBase {
   #starting = null; // what a page stage's transition waits for before its first picture
   #slides = []; // what the frame draws away from its place: [x, y, width, height, by], y and height in the layout, `by` px lower
   #shortens = false; // the content is shorter than its picture, and the canvas waits for the next one
+  #hugs = null; // whether the stage is as wide as its content (a flex item, an inline block); null: not asked yet
+  #widthLate = false; // its content changed while it was hidden or in motion: its width follows after that
+  #unasked = false; // the window got wider or narrower while it was hidden, or it started there: its width is not known
   #settling = false; // that is over, and the canvas has not been drawn at its own height yet
   #armed = null;
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
@@ -1246,6 +1273,7 @@ export class LoomStage extends ElementBase {
     if (this.#canvas) this.#canvas.style.mask = '';
     this.#settling = true;
     this.#fitCanvas();
+    if (this.#widthLate || this.#unasked) this.#followWidth();
   }
 
   // ---------------------------------------------------------------- internals
@@ -1362,6 +1390,7 @@ export class LoomStage extends ElementBase {
       }
       this.#followContent();
       // Before the frame: the renderer learns a canvas size in the frame it changes.
+      this.#followWidth();
       this.#followHeight();
     });
     content.observe(this.#source, {
@@ -1371,6 +1400,66 @@ export class LoomStage extends ElementBase {
     this.#observers.push(adopt, content);
   }
 
+  /** Not laid out (it is in a hidden view): it has no size to follow, and keeps the one it had. */
+  #hidden() {
+    return !this.overlay && !this.clientWidth && !this.getClientRects().length;
+  }
+
+  /** The content may have another width: a stage as wide as its content takes it, once nothing moves. */
+  #followWidth() {
+    const canvas = this.#canvas;
+    if (!canvas || this.overlay || this.page) return;
+    this.#widthLate = Boolean(this.#transition || this.#reflow || this.#changes.length || this.#glide) || this.#hidden();
+    if (this.#widthLate) return;
+    if (!this.#unasked) this.#hugs ??= this.#asContent();
+    if (this.#unasked || this.#hugs) LoomStage.#askWidths([this]);
+  }
+
+  /** Whether the stage gets narrower without its canvas: it is as wide as its content. */
+  #asContent() {
+    const { clientWidth } = this;
+    this.#canvas.style.marginRight = '-100000px'; // see #contentWidth
+    const own = this.clientWidth;
+    this.#canvas.style.marginRight = '';
+    return own < clientWidth;
+  }
+
+  /** @internal The window has another size; `turned`: another width. */
+  static _follow(stages, turned) {
+    stages = stages.filter((stage) => stage.#canvas && !stage.overlay);
+    if (turned) LoomStage.#askWidths(stages.filter((stage) => !stage.page));
+    for (const stage of stages) {
+      // Before the ResizeObservers are told, so that no stage changes its size during their round
+      // (WebKit, when the screen is turned).
+      if (!stage.#hidden() && stage.#canvas.style.width !== `${stage.clientWidth}px`) stage.#fitCanvas();
+    }
+  }
+
+  /**
+   * Gives stages the width they would have if their content were in them, not in a canvas. For a
+   * moment the canvas is as wide as the content on one line, no narrower than its longest word, and
+   * no wider than the stage: a canvas counts for its least width where its box is a percentage (CSS
+   * Sizing 3, "compressible replaced elements"), so a grid or a flex row lays it out like the content.
+   */
+  static #askWidths(stages) {
+    stages = stages.filter((stage) => {
+      stage.#hugs = null;
+      stage.#unasked = stage.#hidden();
+      return !stage.#unasked;
+    });
+    const [most, least] = ['max-content', 'min-content'].map((width) => {
+      for (const stage of stages) stage.#source.style.width = width;
+      return stages.map((stage) => `${Math.ceil(parseFloat(getComputedStyle(stage.#source).width) - 0.01)}px`);
+    });
+    stages.forEach((stage, i) => Object.assign(stage.#canvas.style, { width: most[i], minWidth: least[i], maxWidth: '100%' }));
+    const widths = stages.map((stage) => `${stage.clientWidth}px`);
+    stages.forEach((stage, i) => {
+      Object.assign(stage.#canvas.style, { width: widths[i], minWidth: '', maxWidth: '' });
+      stage.#source.style.width = widths[i];
+    });
+    for (const stage of stages) stage.#fitCanvas();
+  }
+
   /**
    * The content may have another height. Over the polyfill its picture comes some frames later: a
    * stage that gets shorter stays as tall as the picture it shows, and gets shorter with the next.
@@ -1378,9 +1467,11 @@ export class LoomStage extends ElementBase {
    */
   #followHeight() {
     const canvas = this.#canvas;
+    if (!canvas || this.#hidden()) return;
+    if (this.#widthLate || this.#unasked) this.#followWidth();
     const compositor = this.#compositor;
     const height = this.#source.offsetHeight;
-    const box = canvas ? parseFloat(canvas.style.height) : 0;
+    const box = parseFloat(canvas.style.height);
     const tall = Math.min(compositor?.height ?? 0, box);
     // A motion has the height in its own hands; and far out of view no picture comes. Just out of
     // view one does: the stage above may get shorter too, and bring this one into it.
@@ -1410,13 +1501,20 @@ export class LoomStage extends ElementBase {
     if (!canvas) return;
     const width = `${this.#contentWidth()}px`;
     if (this.#source.style.width !== width) this.#source.style.width = canvas.style.width = width;
-    // fill: the parent sets the stage's height, and the content takes all of it.
-    if (this.hasAttribute('fill')) {
-      const min = `${this.clientHeight}px`;
-      if (this.#source.style.minHeight !== min) this.#source.style.minHeight = min;
-    }
+    // fill: the parent sets the stage's height, and the content takes all of it. In the parent's
+    // layout the canvas counts for what the content needs and no more (the rest is a negative
+    // margin): as tall as the parent once was, it would not let it get shorter.
+    const fill = this.hasAttribute('fill');
+    let needs = 0;
+    if (fill) {
+      this.#source.style.minHeight = '';
+      needs = this.#source.offsetHeight;
+      canvas.style.marginBottom = `${needs - parseFloat(canvas.style.height)}px`;
+      this.#source.style.minHeight = `${this.clientHeight}px`;
+    } else if (canvas.style.marginBottom) canvas.style.marginBottom = '';
     const height = Math.max(this.#source.offsetHeight, this.#glide?.cover ?? 0, tall);
     const h = `${height}px`;
+    if (fill) canvas.style.marginBottom = `${needs - height}px`;
     if (canvas.style.height === h) return;
     // The frame being drawn still has the old size. Until one of the new size is drawn,
     // the old picture keeps its scale, pinned to the top (base.css): cut when the stage
@@ -1687,6 +1785,7 @@ export class LoomStage extends ElementBase {
     this.#reflow = null;
     this.#changes = [];
     this.#flights = [];
+    if (this.#widthLate || this.#unasked) this.#followWidth();
     controller.abort();
     if (capturing) {
       this.#queuedUpdates++;
@@ -2736,7 +2835,8 @@ export class LoomStage extends ElementBase {
     const wanted = stageDocTop < innerHeight ? 0 : stageDocTop - windowTop;
     const target = Math.min(Math.max(0, wanted), Math.max(0, docHeight - innerHeight));
     this.#pageTo(height, target > document.documentElement.scrollHeight - innerHeight);
-    window.scrollTo(0, target);
+    // At once, also on a page whose CSS scrolls smoothly.
+    window.scrollTo({ left: 0, top: target, behavior: 'instant' });
     // Below the top of the visible part: the window shows the page (transparent) above it.
     source.style.paddingTop = `${Math.max(0, stageDocTop - target - windowTop)}px`;
   }
@@ -2774,7 +2874,7 @@ export class LoomStage extends ElementBase {
     const was = this.style.height;
     this.style.height = `${height}px`;
     const end = Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    if (scrollY > end) window.scrollTo(scrollX, end);
+    if (scrollY > end) window.scrollTo({ top: end, behavior: 'instant' });
     this.style.height = was;
     this.#pageTo(height);
     this.#showScrolled();
@@ -2811,7 +2911,7 @@ export class LoomStage extends ElementBase {
     // Nothing needs the bitmap of a kept canvas: it goes, with its memory.
     if (this.#kept?.canvas === canvas) canvas.width = canvas.height = 1;
     this.style.height = restore.height;
-    if (restore.entered) window.scrollBy(0, this.getBoundingClientRect().top - shownTop);
+    if (restore.entered) window.scrollBy({ top: this.getBoundingClientRect().top - shownTop, behavior: 'instant' });
     this.#letGo();
     for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
     this.dataset.renderer = 'dom';
@@ -2901,6 +3001,9 @@ export class LoomStage extends ElementBase {
       canvas.addEventListener('effecterror', (event) => this.#fallback(generation, event.detail?.error));
       // The canvas gets its width in pixels too: a percentage of a stage sized by its content
       // (a flex item, an inline block) would resolve from the canvas's own aspect ratio.
+      this.#hugs = null;
+      this.#unasked = this.#hidden();
+      const natural = parseFloat(getComputedStyle(this).width);
       source.style.width = canvas.style.width = `${this.#contentWidth()}px`;
       canvas.style.height = `${source.offsetHeight}px`;
       source.setAttribute('drawable', '');
@@ -2912,7 +3015,13 @@ export class LoomStage extends ElementBase {
         moveSource(canvas, source);
       });
       this.#canvas = canvas;
+      // As wide as its content, 119.3 px: in 119 px its text would go on to a second line.
+      if (!this.overlay && natural - this.clientWidth > 0.01 && (this.#hugs = this.#asContent())) {
+        source.style.width = canvas.style.width = `${Math.ceil(natural)}px`;
+        this.#fitCanvas();
+      }
       this.dataset.renderer = 'loading';
+      follow(this, this.#run.signal);
 
       // The polyfill finds new drawable canvases from a MutationObserver.
       await Promise.resolve();
@@ -2933,15 +3042,7 @@ export class LoomStage extends ElementBase {
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
 
-      // A viewport change can reflow the source and change the observed
-      // stage height. Fit before ResizeObserver delivery so the stage does
-      // not resize itself during the same notification (WebKit rotation).
       const run = this.#run.signal;
-      globalThis.addEventListener('resize', () => {
-        if (this.#canvas === canvas && !this.overlay && canvas.style.width !== `${this.clientWidth}px`) {
-          this.#fitCanvas();
-        }
-      }, { passive: true, signal: run });
       const resize = new ResizeObserver(() => {
         this.#followHeight();
         this.wake();

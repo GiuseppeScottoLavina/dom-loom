@@ -41,6 +41,9 @@
 }
 /* In a chip the button is as tall as the chip. */
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([removable]:not([removable=row]) > button.loom-remove) { width: 32px; height: 32px; }
+/* The place of that button until DomLoom adds it: a list of chips has its size from the first frame. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([removable]:not([removable=row], :has(> button.loom-remove)))::after { content: ''; flex: none; width: 32px; height: 32px; }
 @media (pointer: coarse) {
   :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(button.loom-remove, [removable]:not([removable=row]) > button.loom-remove) { width: 44px; height: 44px; }
+  :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([removable]:not([removable=row], :has(> button.loom-remove)))::after { width: 44px; height: 44px; }
 }

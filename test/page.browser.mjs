@@ -306,6 +306,27 @@ async function run(path, browser, url) {
     assert.ok(coverage.at(-1) > 0.99, 'whole at the end');
   });
 
+  await check(`${path}: on a page whose CSS scrolls smoothly a transition puts the window in its place at once`, async () => {
+    await book(12, '#card-4');
+    const places = await page.evaluate(async () => {
+      document.documentElement.style.scrollBehavior = 'smooth';
+      const view = document.querySelector('#view');
+      const seen = [];
+      let on = true;
+      const look = () => {
+        seen.push(Math.round(scrollY));
+        if (on) requestAnimationFrame(look);
+      };
+      look();
+      await view.transition(() => view.querySelector('[id^=card]').classList.toggle('turned'));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      on = false;
+      document.documentElement.style.scrollBehavior = '';
+      return [...new Set(seen)];
+    });
+    assert.ok(places.length <= 2, `${places.length} places on the way: ${places.join(' ')}`);
+  });
+
   await check(`${path}: a view that gets too short for its scroll ends at its new bottom, without a step when the HTML comes back`, async () => {
     await book(12, '#card-4');
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
