@@ -121,6 +121,24 @@ test('an opening maps the controls it moves, leaves its body live, and rejects h
   assert.equal(mapOpening(200, 155, u, opening), undefined, 'pixels past the opened region use the presented frame mapper');
 });
 
+test('a body turned back on its way is live as far as the old picture shows it, and one that shuts is gone', () => {
+  const u = uniforms();
+  const slide = { open: true, pending: true, line: 50, by: 100, shown: 30, column: [0, W], rest: [[10, 140, 80, 40]] };
+  assert.deepEqual(mapOpening(30, 70, u, { slide, rects: [] }), { x: 30, y: 70 }, 'the part on the screen is where it will stay');
+  assert.deepEqual(mapOpening(30, 90, u, { slide, rects: [] }), { x: 30, y: 160 }, 'under it, a control that has moved');
+  const shut = { ...slide, open: false, shown: 0, by: 30 };
+  assert.equal(mapOpening(30, 70, u, { slide: shut, rects: [] }), null, 'the body that shuts is not under the pointer any more');
+  assert.deepEqual(mapOpening(30, 90, u, { slide: shut, rects: [] }), { x: 30, y: 60 });
+  // Two bodies of a column: the first shuts, 40 px of the second are on the screen already.
+  const moves = [[50, null], [90, -40], [120, -40], [160, 20]];
+  const both = { slide: { ...slide, moves }, rects: [] };
+  assert.equal(mapOpening(30, 60, u, both), null);
+  assert.deepEqual(mapOpening(30, 130, u, both), { x: 30, y: 90 });
+  assert.deepEqual(mapOpening(30, 170, u, both), { x: 30, y: 190 });
+  both.slide.pending = false;
+  assert.equal(mapOpening(30, 130, u, both), undefined, 'once the new picture is there, the frame decides');
+});
+
 test('newly opened rectangles take input before their picture catches up', () => {
   const opening = { rects: [[20, 40, 100, 50]], slide: null };
   assert.deepEqual(mapOpening(70, 60, uniforms(), opening), { x: 70, y: 60 });

@@ -104,8 +104,8 @@ function flight(a, b, index, ms) {
 function movesOf(parts) {
   const moves = [];
   for (const { was, from, line, height, open } of parts) {
-    if (!open) moves.push([was, null]);
-    moves.push([was + from, line + (open ? height : 0) - was - from]);
+    // The body, as far as it is shown, then what is under it.
+    moves.push([was, open ? line - was : null], [was + from, line + (open ? height : 0) - was - from]);
   }
   return moves;
 }

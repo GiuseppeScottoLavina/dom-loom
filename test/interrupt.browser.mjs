@@ -195,6 +195,34 @@ async function run(path) {
       assert.equal(await page.evaluate(() => window.reached), true);
     });
 
+    // The frame that cuts a motion short stands until the next one: a press on it counts.
+    await check(`${path}: no press is lost right after another one, however slow the frames are`, async () => {
+      await page.evaluate(() => {
+        Object.assign(document.getElementById('accordion').skin.durations, { reveal: 460, shut: 340 });
+        window.slow = true;
+        requestAnimationFrame(function burn() {
+          for (const start = performance.now(); performance.now() - start < 55;);
+          if (window.slow) requestAnimationFrame(burn);
+        });
+      });
+      const { x, y, width, height } = await page.locator('#accordion summary').first().boundingBox();
+      const press = async (ms) => {
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await page.waitForTimeout(ms);
+      };
+      const lost = [];
+      for (const gap of [20, 50, 80, 20, 50]) {
+        await page.evaluate(() => { document.querySelector('#accordion details').open = false; });
+        await page.waitForTimeout(500);
+        await press(150);
+        await press(gap);
+        await press(400);
+        if (!await page.evaluate(() => document.querySelector('#accordion details').open)) lost.push(gap);
+      }
+      await page.evaluate(() => { window.slow = false; });
+      assert.deepEqual(lost, [], 'ms between the second press and the third, which was lost');
+    });
+
     await check(`${path}: no error on the page`, async () => assert.deepEqual(errors, []));
   } finally {
     await browser.close();

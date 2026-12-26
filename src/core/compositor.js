@@ -534,7 +534,8 @@ export function createCompositor(runtime, stage) {
           const captures = ghostRequests.size && frame.sourceReady ? [...ghostRequests] : null;
           if (captures) captureGhost(frame, captures.some((waiter) => waiter.take));
 
-          const scene = stage._step(frame.now, dt, Boolean(captures && ghost.cutShort));
+          const cutShort = Boolean(captures && ghost.cutShort);
+          const scene = stage._step(frame.now, dt, cutShort);
           const prepare = ghost && frame.sourceReady && scene.uniforms[U.wipeActive]
             ? primitives.get(scene.uniforms[U.wipeStyle])?.cut?.prepare?.(scene) : null;
           // The items, the slots of the cut's compute pass, the parts of the items.
@@ -612,13 +613,18 @@ export function createCompositor(runtime, stage) {
           const tall = heightOf(frame);
           const apart = ownSize && frame.sourceReady && Math.abs(frame.cssHeight - tall) > 2;
           if (apart) stage._unstretch();
-          presented = frame.sourceReady ? {
+          const drawn = {
             tables: shader.tables,
             uniforms: uniforms.slice(),
             items: scene.data.slice(0, scene.count * ITEM_FLOATS),
             count: scene.count,
             // The input mapper must see the field of the frame that was drawn.
             field: field.active ? fieldCopy : null,
+          };
+          presented = frame.sourceReady ? {
+            uniforms: drawn.uniforms,
+            // What a press on it means: a motion cut short stands as it was in the frame before.
+            shows: cutShort && presented ? presented.shows : drawn,
             opening: scene.opening ?? null,
             // Whether the old picture is in it too.
             held: scene.held,
@@ -654,13 +660,14 @@ export function createCompositor(runtime, stage) {
             unmoved.captureGestureSnapshot = () => unmoved;
             return unmoved;
           }
-          const { uniforms: u, items, count, field, tables, fill, bottom } = presented;
+          const { shows: { uniforms: u, items, count, field, tables }, fill, bottom } = presented;
           // Null in the presented frame: what opens now has started since, and is not in the picture.
           const opening = presented.opening ?? stage._started();
           const mapPoint = (point, arriving) => {
             // Past the edge of the picture nothing is drawn: the page itself decides.
             if (point.x > u[U.viewport + 2] + 0.5 || point.y > Math.min(bottom, u[U.viewport + 3]) + 0.5) return { x: point.x, y: point.y };
-            const at = mapOpening(point.x, point.y, u, opening) ?? mapThrough(point.x, point.y, u, items, count, field, tables)
+            const opened = mapOpening(point.x, point.y, u, opening);
+            const at = (opened === undefined ? mapThrough(point.x, point.y, u, items, count, field, tables) : opened)
               // A list's popover on its way open: what it does not show yet is there already.
               ?? (arriving ? point : null);
             return at ? { x: at.x, y: at.y * fill } : NO_TARGET;

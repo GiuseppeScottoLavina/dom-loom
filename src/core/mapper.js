@@ -41,7 +41,8 @@ function coveredBy(kind, x, y, items, count) {
 
 /**
  * While something opens, its elements are in the page before the picture shows them: the point
- * a press means there, or undefined where the presented picture decides (mapThrough).
+ * a press means there, null where the picture shows what is gone, or undefined where the
+ * presented picture decides (mapThrough).
  * `opening` is what the stage was opening or shutting in that frame:
  * - rects: where a list unfolds, a value rolls: what lands there is already there;
  * - slide: a <details>. Below its summary (`line`) the picture still shows what comes after it,
@@ -57,14 +58,17 @@ export function mapOpening(x, y, uniforms, opening) {
   const s = opening.slide;
   if (!s || x < s.column[0] || x > s.column[0] + s.column[1] || y < s.line) return undefined;
   if (s.moves) {
-    const by = s.pending ? s.moves.findLast(([from]) => y >= from)?.[1] : undefined;
-    return by == null ? undefined : { x, y: y + by };
+    const move = s.pending ? s.moves.findLast(([from]) => y >= from) : null;
+    if (!move) return undefined;
+    return move[1] === null ? null : { x, y: y + move[1] };
   }
   const past = y >= s.line + s.by;
   if (past && !s.pending) return undefined;
   const to = s.open ? y + s.by - s.shown : y - s.by;
   if (past) return to <= uniforms[U.viewport + 3] ? { x, y: to } : undefined;
-  if (!s.open || y < s.line + s.shown) return undefined;
+  if (!s.open) return s.pending ? null : undefined;
+  // (Turned back on its way: the picture from before shows some of it already.)
+  if (y < s.line + s.shown) return s.pending ? { x, y } : undefined;
   return s.rest.some(([rx, ry, rw, rh]) => inside(x, to, rx, ry, rw, rh)) ? { x, y: to } : { x, y };
 }
 
