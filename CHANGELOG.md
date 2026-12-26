@@ -2,6 +2,21 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.13 - 2026-12-26
+
+### Changed
+
+- A motion cut short by the next one goes on from where it is. A shape in an `organic` transition, the elements that fly in a transition without a cut (`cut: false`, `discard()`), and a `<details>` that opens or shuts start from the frame on the screen. They jumped to where the first motion would have ended, stood there for about a tenth of a second, and left from there. A blade, `curl` or `melt` cut and a number that rolls start from the finished picture, as before, and so does everything in a stage with a transparent canvas (`bare`).
+- On Chrome's own HTML-in-Canvas, the stages inside a page stage hold still while the view turns, as they already did over the polyfill, and their line of light passes when the turn is over. Each frame that one of them drew made Chrome copy the whole view again: on a Pixel 7 Pro a turn between views with 4 to 6 stages had up to 39 frames slower than 20 ms, and now has 3 to 8.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.20. In Safari on a screen of density 2, the text of a page no longer jumps by half a pixel when a page stage's transition starts and ends.
+- In the guide, a page changes into the next one: the bar and the list of pages stay, and the text comes in from the side it is on (Chrome and Safari; Firefox changes page as before, and so does every browser with reduced motion). The buttons of the "A control that pulls" example do something.
+
+### Fixed
+
+- A `<details>` shut again while it was opening keeps its panel in the picture. The canvas went back to the height it had before the opening, and what is under the body was cut off until the panel had shrunk.
+- On Chrome's own HTML-in-Canvas, a press under a body that is shutting reaches what is shown there. It could land on another control of the same panel.
+- A press on the body of a `<details>` just as it starts to shut no longer lands on the control that is about to come up in its place.
+
 ## 0.9.12 - 2026-12-26
 
 ### Added
