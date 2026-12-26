@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- While a select's list, a combobox's or a menu shuts over the page, the page takes presses again where the list no longer shows. Its box stayed whole over the page until it hid: a press on a control that had just come back into sight did nothing for 0.1 to 0.3 seconds, in every browser. Where the list still shows, a press does not reach what is under it, as before. The same goes for every popover with an overlay stage, and for a dialog that is not modal.
+
 ## 0.9.10 - 2026-12-26
 
 ### Changed

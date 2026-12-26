@@ -1,6 +1,10 @@
 import { Spring } from '../core/spring.js';
 
 const FROM = { center: 0, left: 1, right: 2, top: 3, bottom: 4, zoom: 5 };
+// Which edges of the box come in as it shuts, by FROM: top, right, bottom, left. A line across the middle: two, half way each.
+const SHUTS = [[0.5, 0, 0.5, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 0]];
+// The line of light at the edge of the opening shows this far outside it (px).
+const EDGE_LIGHT = 6;
 // How long an overlay waits, unseen, for its stage to start before it shows as HTML.
 const ARRIVE_MS = 600;
 
@@ -69,6 +73,7 @@ export class Overlays {
     this.shown = !this.host || this.isOpen();
     this.turn = null; // this opening: one that waited past its closing must not open the next
     this.waiting = false; // for the stage to start
+    this.clipped = false; // see yield
     if (!this.host) return;
     const host = this.host;
     overlays.set(host, this);
@@ -241,6 +246,7 @@ export class Overlays {
     clearTimeout(this.hiding);
     this.hiding = 0;
     this.open.snap(0);
+    this.yield();
   }
   /** Closes the dialog or the popover after the overlay has shut. */
   close(value) {
@@ -265,6 +271,7 @@ export class Overlays {
     this.after = null;
     clearTimeout(this.hiding);
     this.hiding = 0;
+    this.yield();
     this.open.set(1);
     this.stage.play('open');
     this.stage.wake();
@@ -276,8 +283,28 @@ export class Overlays {
   get arriving() {
     return Boolean(this.host && this.shown && !this.after && this.open.x <= 0.999 && this.host.hasAttribute('data-loom-float'));
   }
+  /** The edge it opens from (see FROM). */
+  get from() {
+    return FROM[this.stage.getAttribute('overlay')] ?? this.side ?? 0;
+  }
+  /**
+   * While it shuts, the page takes the presses where it no longer shows: its box is still all there,
+   * over what the visitor sees, until it hides. (Under a modal dialog the page takes none.)
+   */
+  yield() {
+    const { host } = this;
+    const edges = this.after && !host.matches(':modal') && SHUTS[this.from];
+    if (edges) {
+      const { offsetWidth: w, offsetHeight: h } = host;
+      const gone = 1 - Math.min(1, Math.max(0, this.open.x));
+      // An edge that stays clips nothing around the box (a shadow).
+      host.style.clipPath = `inset(${edges.map((part, i) => (part ? `${(gone * part * (i % 2 ? w : h) - EDGE_LIGHT).toFixed(1)}px` : '-99px')).join(' ')})`;
+    } else if (this.clipped) host.style.clipPath = '';
+    this.clipped = Boolean(edges);
+  }
   step(now, dt) {
     const moving = this.open.step(dt);
+    if (this.after) this.yield();
     if (this.heldList && !moving && this.open.x === 1) {
       this.releaseList();
       this.anchor();
@@ -299,7 +326,7 @@ export class Overlays {
       el: this.host,
       rect: this.stage.rectOf(this.stage.source),
       open: Math.max(0, Math.min(1, this.open.x)),
-      from: FROM[this.stage.getAttribute('overlay')] ?? this.side ?? 0,
+      from: this.from,
       closing: Boolean(this.after),
     });
   }

@@ -249,6 +249,36 @@ async function run(path, browser, url) {
     });
   }
 
+  await check(`${path}: where the list that shuts no longer shows, a press reaches the page under it`, async () => {
+    await openSort(page);
+    const seen = await page.evaluate((s) => new Promise((resolve) => {
+      const host = document.querySelector(s);
+      const r = host.getBoundingClientRect();
+      const under = document.createElement('button');
+      under.style.cssText = `position:fixed;left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px`;
+      document.body.append(under);
+      const at = (k) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height * k);
+      const open = [0.1, 0.9].map((k) => host.contains(at(k)));
+      window.__frames = [];
+      const look = () => {
+        const { open: k, closing } = window.__frames.at(-1) ?? {};
+        if (!closing || k > 0.7) return requestAnimationFrame(look);
+        const shutting = { k, shown: host.contains(at(k / 2)), gone: at(k + 0.15) === under, open: host.matches(':popover-open') };
+        host.addEventListener('toggle', () => {
+          under.remove();
+          resolve({ open, shutting });
+        }, { once: true });
+      };
+      document.querySelector(s).querySelectorAll('[role=option]')[1].click();
+      look();
+    }), float);
+    assert.deepEqual(seen.open, [true, true], 'open, the list takes every press');
+    const { k, ...shutting } = seen.shutting;
+    assert.deepEqual(shutting, { shown: true, gone: true, open: true }, `shut to ${k}`);
+    await page.waitForTimeout(50);
+    assert.equal(await page.evaluate((s) => document.querySelector(s).style.clipPath, float), '', 'nothing of it is left');
+  });
+
   await check(`${path}: opened again while it shuts, it opens back`, async () => {
     await openSort(page);
     const select = center(await box(page, '#sort'));
