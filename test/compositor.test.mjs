@@ -79,7 +79,8 @@ function stageFixture() {
     _sized() {},
     _pictureTop() { return 0; },
     _started() { return null; },
-    _unstretch() {},
+    unstretched: 0,
+    _unstretch() { this.unstretched++; },
     _attachCompositor(compositor) { this.compositor = compositor; },
     _detachCompositor(compositor) { if (this.compositor === compositor) this.compositor = null; },
   };
@@ -225,11 +226,14 @@ test('presented and gesture mappers keep the twins used by the presented shader 
   b.instance.destroy();
 });
 
-test('a polyfill picture maps through its fill scale and remains finite at zero height', async () => {
+test('the content under a polyfill picture of another height keeps its scale from that frame on', async () => {
   const { instance, draw, stage } = await mount(gpu());
+  draw(1, true, 1, { cssHeight: 101, sourceTexture: { width: 100, height: 100 } });
+  assert.equal(stage.unstretched, 0, 'a pixel of rounding is no other height');
   draw(1, true, 1, { cssHeight: 200, sourceTexture: { width: 100, height: 100 } });
-  assert.equal(stage.compositor.fill, 2);
-  assert.deepEqual(instance.captureInputMapper()({ x: 10, y: 12 }), { x: 10, y: 24 });
+  assert.equal(stage.unstretched, 1);
+  assert.equal(stage.compositor.fill, 1);
+  assert.deepEqual(instance.captureInputMapper()({ x: 10, y: 12 }), { x: 10, y: 12 });
 
   draw(2, true, 2, { cssHeight: 0, sourceTexture: { width: 100, height: 0 } });
   assert.equal(stage.compositor.fill, 1, 'a zero-height source has no scale');

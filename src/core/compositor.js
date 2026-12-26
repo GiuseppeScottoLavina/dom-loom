@@ -96,10 +96,6 @@ export function warmCompositor(device, format) {
   ]);
 }
 
-// After a change of height the host stretches the live content to the canvas until a picture of the
-// new size is drawn: a frame or two. A stage that leaves the screen in between draws no more.
-const STRETCHED_MS = 250;
-
 /** Frames of one stage the GPU may have in work before its next one waits. */
 const FRAMES_AHEAD = 2;
 
@@ -180,7 +176,6 @@ export function createCompositor(runtime, stage) {
       const versionWaiters = new Set();
       const frameWaiters = new Set();
       const stillRequests = new Set();
-      let stretched = 0;
       let destroyed = false;
       const pace = createPace(device, () => context.requestRender());
       let lastNow = NaN;
@@ -330,14 +325,6 @@ export function createCompositor(runtime, stage) {
         pass.end();
       }
 
-      // No newer frame came: the content goes where it is laid out, for what scrolls to it, focuses
-      // it or presses it. The picture never was stretched (see U.source).
-      function unstretch() {
-        if (destroyed || !presented) return;
-        presented.fill = 1;
-        stage._unstretch();
-      }
-
       function captureGhost(frame) {
         // The buffers still hold the last presented frame. When it was a resting, opaque
         // frame, the ghost is that frame drawn again: what leaves keeps the gauges, rings
@@ -478,7 +465,6 @@ export function createCompositor(runtime, stage) {
         get fill() {
           return presented?.fill ?? 1;
         },
-        unstretch,
         /** Draws a frame, and resolves right after it. */
         shown(timeoutMs = 250) {
           return waitForFrame(frameWaiters, null, timeoutMs);
@@ -491,7 +477,6 @@ export function createCompositor(runtime, stage) {
           sourceVersion = -1;
           sourceHeight = NaN;
           presented = null;
-          clearTimeout(stretched);
           overlays.get(stage)?.reset(device);
           fieldCopy = null;
           lastNow = NaN;
@@ -598,6 +583,13 @@ export function createCompositor(runtime, stage) {
           if (scene.tailCount) device.queue.writeBuffer(itemBuffer, tail * ITEM_BYTES, scene.tail, 0, scene.tailCount * ITEM_FLOATS);
 
           prepare?.encode(device, frame.encoder, uniformBuffer, sampler, frame.sourceView, itemBuffer, ghost.view);
+          // The polyfill's host has just stretched the live content to the canvas, as if this picture
+          // filled it. The picture keeps its scale (U.source), and so does what the page reads, scrolls
+          // to and presses: of a stage that had grown from 50 to 1800 px, a button was 1600 px tall
+          // until the next picture.
+          const tall = heightOf(frame);
+          const apart = ownSize && frame.sourceReady && Math.abs(frame.cssHeight - tall) > 2;
+          if (apart) stage._unstretch();
           presented = frame.sourceReady ? {
             tables: shader.tables,
             uniforms: uniforms.slice(),
@@ -606,15 +598,12 @@ export function createCompositor(runtime, stage) {
             // The input mapper must see the field of the frame that was drawn.
             field: field.active ? fieldCopy : null,
             opening: scene.opening ?? null,
-            // The host stretches the content as if its picture filled the canvas; this one keeps
-            // its scale (U.source), so a point of it is that much higher or lower in the content.
-            fill: frame.cssHeight > 0 && heightOf(frame) > 0 ? frame.cssHeight / heightOf(frame) : 1,
+            // Chrome's own stretches the content of a canvas kept taller than it (see heightOf): a
+            // point of the picture is that much lower in it.
+            fill: !apart && frame.cssHeight > 0 && tall > 0 ? frame.cssHeight / tall : 1,
             // Where the picture ends in a canvas that has grown since (a transition has the old one too).
             bottom: scene.turning ? Infinity : uniforms[U.source + 1] + uniforms[U.source + 2],
           } : null;
-
-          clearTimeout(stretched);
-          if (ownSize && presented && Math.abs(presented.fill - 1) > 0.005) stretched = setTimeout(unstretch, STRETCHED_MS);
 
           overlays.get(stage)?.present(device, format, sampler, frame.sourceReady ? frame.sourceView : null, uniforms);
 
@@ -665,7 +654,6 @@ export function createCompositor(runtime, stage) {
         destroy() {
           destroyed = true;
           pace.stop();
-          clearTimeout(stretched);
           overlays.get(stage)?.reset(device);
           stage._detachCompositor(compositor);
           for (const waiter of ghostRequests) waiter.finish(false);

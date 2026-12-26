@@ -7,6 +7,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Fixed
 
 - While a select's list, a combobox's or a menu shuts over the page, the page takes presses again where the list no longer shows. Its box stayed whole over the page until it hid: a press on a control that had just come back into sight did nothing for 0.1 to 0.3 seconds, in every browser. Where the list still shows, a press does not reach what is under it, as before. The same goes for every popover with an overlay stage, and for a dialog that is not modal.
+- Without native HTML-in-Canvas, the content of a stage that grows keeps its size and its place from the first frame, for what the page reads, scrolls to and presses. Until the stage had its new picture the live content was stretched to the new height: in a list that went from 1 row to 36, `getBoundingClientRect()` gave a button of 46 px as 591 px tall and 19,000 px down, and a `scrollIntoView()` at that moment took the page to its end. The picture was never stretched.
 
 ## 0.9.10 - 2026-12-26
 

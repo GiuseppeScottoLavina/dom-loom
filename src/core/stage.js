@@ -1397,8 +1397,6 @@ export class LoomStage extends ElementBase {
       if (this.#canvas !== canvas) return;
       if (came) this.#followHeight();
       else this.#fitCanvas();
-      // The host has stretched the live content to the canvas as it was when it drew this picture.
-      if (Math.abs(compositor.height - parseFloat(canvas.style.height)) < 2) compositor.unstretch();
     });
   }
 
@@ -1496,7 +1494,7 @@ export class LoomStage extends ElementBase {
     return pixels && canvas === this.#canvas ? canvasOf(pixels, width, height) : null;
   }
 
-  /** @internal The live content at its own scale again, in a canvas whose size its last picture does not have. */
+  /** @internal The live content at its own scale, in a canvas whose size its last picture does not have. */
   _unstretch() {
     this.#canvas?.updateElementGeometry?.(this.#source, { canvasTransform: { a: 1, d: 1 } });
   }

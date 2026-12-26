@@ -122,6 +122,32 @@ async function run(name) {
       assert.equal(await browser.eval(() => document.querySelector('#add').dataset.n), '1');
     });
     // In view; and just under it, where the stage above may bring it in as it gets shorter too.
+    await check('a stage that grows keeps what is in it at its size and in its place', async () => {
+      await browser.goto(`${url}test/fixtures/grow.html`);
+      await browser.eval(async () => {
+        await customElements.whenDefined('loom-stage');
+        await document.querySelector('#list').ready;
+      });
+      await sleep(1500);
+      const wrong = await browser.eval(async () => {
+        const add = document.querySelector('#add');
+        const canvas = document.querySelector('#list canvas');
+        const seen = [];
+        const start = performance.now();
+        document.querySelector('#rows').style.height = '1800px';
+        const height = add.offsetHeight;
+        const top = add.offsetTop;
+        while (performance.now() - start < 900) {
+          const box = add.getBoundingClientRect();
+          const at = box.top - canvas.getBoundingClientRect().top;
+          if (Math.abs(box.height - height) > 2 || Math.abs(at - top) > 2) seen.push([Math.round(performance.now() - start), Math.round(box.height), Math.round(at - top)]);
+          await new Promise((resolve) => setTimeout(resolve, 1));
+        }
+        return seen;
+      });
+      assert.deepEqual(wrong, [], 'read at [ms, height, px out of place]');
+    });
+
     for (const [where, top] of [['', 120], [', just out of view too', 860]]) await check(`a stage that gets shorter keeps what stands at its bottom until its new picture${where}`, async () => {
       await browser.goto(`${url}test/fixtures/grow.html`);
       await browser.eval(async (top) => {
