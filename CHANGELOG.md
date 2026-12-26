@@ -2,6 +2,28 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.12 - 2026-12-26
+
+### Added
+
+- The guide has two new pages. "Material effects" shows the optional effects of 0.8.0 at work: letters that fly, shapes that flow, glass, a control that pulls, heat, light, the hologram and the live view. "Reference" lists every attribute, event, entry, function, word, skin option, draw hook, primitive and blend, with the contracts for a behaviour and a primitive of your own. The other pages say what they had left out, and a test fails when the library has something that the guide does not name.
+- In the guide a link to a section glides there, the same way in every browser. Back returns to the place before, a scroll or a key stops it, and with reduced motion it goes at once.
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.19. Without native HTML-in-Canvas a page with several stages changes faster (on an iPad Pro the worst frame of a page change with 4 to 8 canvases went from 88 to 54 ms), and what is written on a canvas itself, a class or a colour, shows in its picture.
+
+### Fixed
+
+- A stage follows the window wherever it is laid out: it has the box its content would have as plain HTML, in every browser. In a grid column or a flex row it kept the width it had started with when the window got narrower or a tablet was turned, and stuck out of its place.
+- A stage with `fill` gets shorter when its parent does. It stayed as tall as the parent had once been, and kept the parent that tall.
+- A line of text in a stage as wide as its content (in a flex row, an inline block) stays on one line when the stage starts. About one in three went on to a second line, for a fraction of a pixel.
+- A stage as wide as its content comes back when its view is shown again. After a time in a hidden view it was 0 px wide.
+- A stage as wide as its content follows it: when a button in it gets a longer label, the stage gets wider, and narrower with a shorter one.
+- On a page whose CSS sets `scroll-behavior: smooth`, a page stage's transition puts the window in its place at once. It scrolled there in about forty steps, under the turn.
+- A list of removable items has its size from the first frame. Each item grew by the size of its remove button when the stage started, and moved what was under the list.
+- `STENCIL`, a blend that the types and the README promise, is exported by `dom-loom` and `dom-loom/core`.
+
 ## 0.9.11 - 2026-12-26
 
 ### Changed

@@ -33,7 +33,7 @@ npm run test:page        # a page stage around an app's views
 npm run test:opening     # presses on controls entering in a combobox or details opening
 npm run test:effects     # the effect suites, each in its own process
 npm run test:guide       # every example of the guide
-npm run test:browsers    # panels that change height and every control of the guide, in Chrome, Safari and Firefox
+npm run test:browsers    # panels that change size and every control of the guide, in Chrome, Safari and Firefox
 npm run test:visual      # every demo stage at rest, pixel by pixel against HEAD
 ```
 

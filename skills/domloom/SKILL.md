@@ -21,7 +21,7 @@ Start with a working HTML interaction. Put the controls that belong together ins
 
 ## Run a complete interaction
 
-This guide targets DomLoom 0.9.11. Check the installed package version before relying on the touch select focus fix. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
+This guide targets DomLoom 0.9.12. Check the installed package version before relying on the touch select focus fix. In an existing app, use its installed DomLoom package and bundler. For a blank app, use Node 22.12+ and run `npm init -y` in the app directory, then `npm install dom-loom` and `npm install -D vite@7.3.8`. npm installs the HTML-in-Canvas polyfill DomLoom depends on. Serve the app on localhost or HTTPS for WebGPU.
 
 Create these two files side by side. In a blank app run `npx vite` from that directory and open the URL it prints.
 
@@ -316,7 +316,7 @@ extendSkin('holo', {
 | A gap appeared above or below a page stage's view | A page stage keeps its content's margins inside (`display: flow-root`), so they no longer collapse with the margins outside it. Remove one of the two margins; do not set `.loom-source` back to `display: block`, or the view moves at each transition. |
 | In Safari or Firefox a page stage shows the top of the page during a transition | The app's CSS hides `.loom-source::after` with `display: none`: the polyfill reads that pseudo-element to know the scroll. Remove the skin's decoration with `content: none` instead. |
 | In Safari a large photo in a stage is missing from its first picture | It is a CSS background: Safari leaves a large one out of the stage's first picture. Use an `<img decoding="sync">` for it. |
-| A select shows the native popup on iPad | Check that its group is inside a stage with the select feature. In 0.7.4 focus navigation can still invoke the native picker; 0.7.5 supplies the combobox trigger. |
+| A select shows the native popup on iPad | Check that its group is inside a stage with the select feature: the stage gives it a combobox trigger, which takes the focus in its place. |
 | A focused field is hidden by the keyboard or the page scrolls back | Check the application reveal logic and the scroll container. On iPad compare `visualViewport.pageTop - scrollY` with `offsetTop`; the latter can repeat the document scroll. |
 | A removed row reappears | Cancel the request event and remove the row from framework state inside the adapter's `discard` callback. |
 | A lazy page initializes every stage immediately | Reading `stage.ready` or passing React's `onReady` explicitly starts a lazy stage. Read readiness only for the stage you intend to activate. |
