@@ -12,6 +12,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Fixed
 
 - A `[vessel]` narrower than 24 px keeps its waves when its layers change again while they still move. They started again from flat.
+- The first frame of a stage is no longer stretched. A stage with `fill` started with its content at its own height, and so did one whose content got taller while it started: on Chrome's own HTML-in-Canvas that frame showed the old picture pulled to the new height.
 
 ## 0.9.13 - 2026-12-26
 

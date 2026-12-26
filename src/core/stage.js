@@ -3136,6 +3136,9 @@ export class LoomStage extends ElementBase {
       if (!this.overlay && natural - this.clientWidth > 0.01 && (this.#hugs = this.#asContent())) {
         source.style.width = canvas.style.width = `${Math.ceil(natural)}px`;
         this.#fitCanvas();
+      } else if (this.hasAttribute('fill')) {
+        // Its content is as tall as the stage from the first frame, not stretched to it in that one.
+        this.#fitCanvas();
       }
       this.dataset.renderer = 'loading';
       follow(this, this.#run.signal);
@@ -3158,6 +3161,9 @@ export class LoomStage extends ElementBase {
       this.#seen = null;
       await host.addPlugin(createCompositor(runtime, this), {});
       if (generation !== this.#generation) return 'dom';
+      // The content may have got another height meanwhile (a style, a font): the observer below
+      // tells only after the first frame, which showed it stretched.
+      this.#followHeight();
 
       const run = this.#run.signal;
       const resize = new ResizeObserver(() => {

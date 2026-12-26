@@ -38,6 +38,9 @@ async function run(path, browser, url) {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // The renderer says it when a stage's first frame has a picture of another size than the stage.
+  const stretched = [];
+  page.on('console', (message) => { if (message.text().includes('stretched to fit')) stretched.push(message.text()); });
   await page.goto(`${url}test/fixtures/app.html`);
   await page.waitForFunction(() => ['#navstage', '#content', '#dock'].every((s) => document.querySelector(s).dataset.renderer === 'webgpu'));
   await page.waitForTimeout(1100); // the boot sweep
@@ -91,6 +94,38 @@ async function run(path, browser, url) {
     });
     const [r, g, b] = await pixel(page, stage.x, stage.y);
     assert.ok(Math.abs(r - 0x2a) < 6 && Math.abs(g - 0x1a) < 6 && Math.abs(b - 0x4a) < 6, `the header shows through (${r},${g},${b})`);
+  });
+
+  await check(`${path}: the first frame of a stage is not stretched: not with fill, not when the content grows as it starts`, async () => {
+    const [grown, filled] = await page.evaluate(async () => {
+      const started = async (html, change) => {
+        const box = document.createElement('div');
+        box.innerHTML = html;
+        const stage = box.querySelector('loom-stage');
+        // Told in the task of the change: before the next frame, on Chrome's own path the first.
+        const heights = await new Promise((resolve) => {
+          const watch = new MutationObserver(() => {
+            if (stage.dataset.renderer === 'loading') change?.(stage);
+            if (stage.dataset.renderer !== 'webgpu') return;
+            watch.disconnect();
+            resolve([stage.offsetHeight, stage.querySelector('canvas').firstElementChild.offsetHeight]);
+          });
+          watch.observe(stage, { attributes: true, attributeFilter: ['data-renderer'] });
+          document.querySelector('#content').before(box);
+        });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        box.remove();
+        return heights;
+      };
+      return [
+        await started('<loom-stage><p style="height: 40px">Late</p></loom-stage>', (stage) => { stage.querySelector('p').style.height = '90px'; }),
+        await started('<div style="display: grid; height: 70px"><loom-stage bare fill><nav style="height: 49px">Links</nav></loom-stage></div>'),
+      ];
+    });
+    assert.equal(grown[0], grown[1]);
+    assert.ok(grown[0] >= 90, `the stage has grown (${grown[0]})`);
+    assert.deepEqual(filled, [70, 70]);
+    assert.deepEqual(stretched, []);
   });
 
   await check(`${path}: current="line" marks the current page with a line on its bottom edge, inside the canvas, and nothing else`, async () => {
