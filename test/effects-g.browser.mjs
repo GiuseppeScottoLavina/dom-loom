@@ -58,7 +58,7 @@ const until = async (what, fn, limit = 9000) => {
 
 /** The colour in the middle of the vessel, at a share of its height (0 the bottom, 1 the top). */
 async function layerAt(page, share) {
-  const b = await page.locator('[vessel]').boundingBox();
+  const b = await page.locator('#tank [vessel]').boundingBox();
   const png = await page.screenshot({ clip: { x: b.x + 30, y: b.y + b.height - 2 - share * (b.height - 12), width: 1, height: 1 } });
   return page.evaluate(async (b64) => {
     const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
@@ -66,6 +66,21 @@ async function layerAt(page, share) {
     ctx.drawImage(bitmap, 0, 0);
     return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
   }, png.toString('base64'));
+}
+/** The colours of the ring at some shares of its length, clockwise from twelve o'clock, in the middle of it; `at`: 0 its inner edge, 1 its outer. */
+async function ringAt(page, shares, at = 0.5) {
+  const b = await page.locator('#dial [vessel]').boundingBox();
+  const png = await page.screenshot({ clip: b });
+  return page.evaluate(async ([b64, shares, at]) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+    ctx.drawImage(bitmap, 0, 0);
+    return shares.map((share) => {
+      const angle = share * 2 * Math.PI;
+      const from = 60 + 30 * at;
+      return [...ctx.getImageData(Math.floor(90 + from * Math.sin(angle)), Math.floor(90 - from * Math.cos(angle)), 1, 1).data.slice(0, 3)];
+    });
+  }, [png.toString('base64'), shares, at]);
 }
 const near = (a, b, d = 6) => a.every((v, i) => Math.abs(v - b[i]) <= d);
 const FISH = [228, 175, 88];
@@ -82,8 +97,8 @@ async function run(path, browser, url) {
   const { page, context, errors, renderers } = await open(browser, url);
 
   await check(`${path}: every stage is drawn by the compositor, on the right path`, async () => {
-    assert.deepEqual(renderers, Array(4).fill('webgpu'));
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('loom-stage')].map((s) => s.dataset.mode)), Array(4).fill(path));
+    assert.deepEqual(renderers, Array(5).fill('webgpu'));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('loom-stage')].map((s) => s.dataset.mode)), Array(5).fill(path));
   });
 
   await check(`${path}: the page's fps caps a stage, and a stage's own wins`, async () => {
@@ -141,7 +156,7 @@ async function run(path, browser, url) {
     assert.ok((await framesDuring(page, 500, '#tank')) > 8, 'it moves');
     await until('the vessel rests', async () => (await framesDuring(page, 250, '#tank')) === 0);
     assert.ok(near(await layerAt(page, 0.3), CORN) && near(await layerAt(page, 0.1), FISH) && near(await layerAt(page, 0.9), EGG));
-    await page.evaluate(() => { document.querySelector('[data-key="fish"]').style.setProperty('--share', '60'); document.querySelector('[data-key="corn"]').style.setProperty('--share', '20'); });
+    await page.evaluate(() => { document.querySelector('#tank [data-key="fish"]').style.setProperty('--share', '60'); document.querySelector('#tank [data-key="corn"]').style.setProperty('--share', '20'); });
     assert.ok((await framesDuring(page, 500, '#tank')) > 8, 'a share set in place pours too');
   });
 
@@ -152,7 +167,7 @@ async function run(path, browser, url) {
     // Under the rim there is only air, and the stream: its bluest pixel over a few frames.
     let seen = false;
     for (let i = 0; i < 12 && !seen; i++) {
-      const b = await page.locator('[vessel]').boundingBox();
+      const b = await page.locator('#tank [vessel]').boundingBox();
       const png = await page.screenshot({ clip: { x: b.x + 10, y: b.y + 5, width: b.width - 20, height: 1 } });
       seen = await page.evaluate(async ([b64, oil]) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
@@ -169,6 +184,34 @@ async function run(path, browser, url) {
     assert.ok(near(await layerAt(page, 0.7), OIL) && near(await layerAt(page, 0.2), FISH) && near(await layerAt(page, 0.95), EGG));
   });
 
+  await check(`${path}: a ring fills clockwise from twelve o'clock, as thick as it says, around what stands in it`, async () => {
+    const VOID = (await ringAt(page, [0.9]))[0];
+    const colours = await ringAt(page, [0.01, 0.25, 0.48, 0.52, 0.78, 0.82, 0.99]);
+    [FISH, FISH, FISH, CORN, CORN, VOID, VOID].forEach((c, i) => assert.ok(near(colours[i], c), `${i}: ${colours[i]}`));
+    assert.ok(!near(VOID, FISH, 40) && !near(VOID, CORN, 40), 'the last fifth is empty');
+    for (const at of [0.1, 0.9]) assert.ok(near((await ringAt(page, [0.25], at))[0], FISH), 'from edge to edge');
+    for (const at of [-0.1, 1.1]) assert.ok(!near((await ringAt(page, [0.25], at))[0], FISH, 40), 'and no further');
+    await page.locator('#total').click();
+    assert.deepEqual(await page.evaluate(() => window.__log.splice(0)), ['total']);
+  });
+
+  await check(`${path}: what a ring gains runs down it from twelve o'clock, and it rests full, closed on itself`, async () => {
+    await page.evaluate(() => { document.querySelector('#dial [vessel]').insertAdjacentHTML('beforeend', '<i data-key="oil" style="--share: 20; background: #4aa8ff"></i>'); });
+    const OIL = [74, 168, 255];
+    let fell = false;
+    for (let i = 0; i < 14 && !fell; i++) {
+      // Where there is only air until the ring is full: the stream is in it, thinner than the ring.
+      const across = await Promise.all([0.1, 0.25, 0.37, 0.5, 0.63, 0.75, 0.9].map((at) => ringAt(page, [0.97], at)));
+      const blue = across.filter(([c]) => near(c, OIL, 70)).length;
+      fell = blue > 0 && blue < 5;
+    }
+    assert.ok(fell, 'a stream in the colour of the new layer');
+    await until('the ring rests', async () => (await framesDuring(page, 250, '#dial')) === 0);
+    const colours = await ringAt(page, [0.01, 0.48, 0.52, 0.78, 0.82, 0.99]);
+    [FISH, FISH, CORN, CORN, OIL, OIL].forEach((c, i) => assert.ok(near(colours[i], c), `${i}: ${colours[i]}`));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#dial i')].map((i) => i.style.getPropertyValue('--loom-from'))), ['0', '50', '80']);
+  });
+
   await check(`${path}: no errors`, async () => assert.deepEqual(errors, []));
   await context.close();
 
@@ -180,17 +223,25 @@ async function run(path, browser, url) {
     await mix(still.page, [['corn', 100, '#8ea37b']]);
     await still.page.waitForTimeout(250);
     assert.ok(near(await layerAt(still.page, 0.3), CORN));
+    await still.page.evaluate(() => { document.querySelector('#dial i').style.setProperty('--share', '20'); });
+    await still.page.waitForTimeout(250);
+    const [first, second, empty] = await ringAt(still.page, [0.18, 0.22, 0.52]);
+    assert.ok(near(first, FISH) && near(second, CORN) && !near(empty, CORN, 40), 'and so is a ring');
     assert.deepEqual(still.errors, []);
     await still.context.close();
   });
 
   await check(`${path}: without WebGPU the page is plain HTML with the same layers`, async () => {
     const plain = await open(browser, url, { noGpu: true });
-    assert.deepEqual(plain.renderers, Array(4).fill('dom'));
+    assert.deepEqual(plain.renderers, Array(5).fill('dom'));
     assert.ok(near(await layerAt(plain.page, 0.4), FISH) && near(await layerAt(plain.page, 0.9), EGG));
     await mix(plain.page, [['corn', 100, '#8ea37b']]);
     await plain.page.waitForTimeout(150);
     assert.ok(near(await layerAt(plain.page, 0.3), CORN));
+    await plain.page.evaluate(() => { document.querySelector('#dial i').style.setProperty('--share', '20'); });
+    await plain.page.waitForTimeout(150);
+    const [first, second, empty] = await ringAt(plain.page, [0.18, 0.22, 0.52]);
+    assert.ok(near(first, FISH) && near(second, CORN) && !near(empty, CORN, 40), 'a ring too: its layers follow each other');
     assert.deepEqual(plain.errors, []);
     await plain.context.close();
   });

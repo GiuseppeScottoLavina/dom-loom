@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.14 - unreleased
+
+### Added
+
+- `[vessel][ring]`: the chart that pours, rolled up into a ring. It fills clockwise from twelve o'clock, what is poured runs down the ring from there, and the middle stays free for a total. `--vessel-ring` is how thick it is. At rest, with reduced motion and without WebGPU it is a flat ring in plain CSS; DomLoom tells each layer where it starts. The guide has an example.
+- Primitives `RING_VESSEL` (kind 47) and `RING_POUR` (kind 48); the skin's `vessel` hook gets `ring`.
+
+### Fixed
+
+- A `[vessel]` narrower than 24 px keeps its waves when its layers change again while they still move. They started again from flat.
+
 ## 0.9.13 - 2026-12-26
 
 ### Changed

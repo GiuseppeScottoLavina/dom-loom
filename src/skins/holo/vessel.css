@@ -16,3 +16,30 @@
   min-height: 0;
   background-color: var(--loom-holo);
 }
+/* Rolled up: it fills clockwise from twelve o'clock. Its padding is how thick the ring is, a length. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring]) {
+  --vessel-ring: 24px;
+  position: relative;
+  display: block;
+  width: 160px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: var(--vessel-ring);
+  border: 0;
+  /* Its soft edges lie inside: what the compositor pours covers them. */
+  -webkit-mask: radial-gradient(circle closest-side, #0000 calc(100% - var(--vessel-ring)), #000 calc(100% - var(--vessel-ring) + 1px) calc(100% - 1px), #0000 100%);
+  mask: radial-gradient(circle closest-side, #0000 calc(100% - var(--vessel-ring)), #000 calc(100% - var(--vessel-ring) + 1px) calc(100% - 1px), #0000 100%);
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring] > *) {
+  /* --loom-from: the shares before this one (behaviors/vessels.js). Its ends are soft, and lie over the
+     layer before; a layer with no share has none to show. (No min() in here: Safari 27 loses the arc.) */
+  --start: calc(var(--loom-from, 0) * 1%);
+  --end: calc((var(--loom-from, 0) + var(--share, 0)) * 1%);
+  --arc: conic-gradient(#0000 calc(var(--start) - 0.3%), #000 var(--start) var(--end), #0000 calc(var(--end) + 0.3%));
+  opacity: calc(var(--share, 0) * 1000);
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--arc);
+  mask: var(--arc);
+}

@@ -22,6 +22,10 @@
     #deep { margin-top: 1600px; }
     #deep [water] { height: 160px; background: #24506a; }
     #tank [vessel] { width: 130px; border-radius: 14px; }
+    #dial { position: absolute; left: 640px; top: 24px; width: 260px; }
+    #dial div:has(> [vessel]) { display: grid; place-items: center; }
+    #dial div > :is([vessel], button) { grid-area: 1 / 1; }
+    #dial [vessel] { --side: 180px; width: var(--side); --vessel-ring: calc(var(--side) / 6); }
   </style>
 </head>
 <body>
@@ -38,6 +42,16 @@
       <i data-key="corn" style="--share: 30; background: #8ea37b"></i>
       <i data-key="egg" style="--share: 20; background: #ce7854"></i>
     </div></div>
+  </loom-stage>
+
+  <loom-stage id="dial">
+    <div>
+      <div vessel="trip" ring aria-hidden="true">
+        <i data-key="fish" style="--share: 50; background: #e4af58"></i>
+        <i data-key="corn" style="--share: 30; background: #8ea37b"></i>
+      </div>
+      <button type="button" id="total">12</button>
+    </div>
   </loom-stage>
 
   <!-- Its own cap wins over the page's. -->

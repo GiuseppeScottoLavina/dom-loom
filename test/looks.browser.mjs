@@ -233,6 +233,23 @@ async function run(name) {
       assert.ok(seen > 100, `${seen} frames looked at`);
       assert.equal(white, 0);
     });
+
+    await show('effects.html', 'ring-example');
+    // The light of each colour, where its arc is: clockwise from twelve o'clock, in the middle of the ring.
+    const ring = async (arcs) => {
+      const rows = await pixels('#ring-example [vessel]');
+      const half = rows.length / 2;
+      for (const [part, light] of arcs) {
+        const angle = part * 2 * Math.PI;
+        const seen = rows[Math.floor(half - (half - 16) * Math.cos(angle))][Math.floor(half + (half - 16) * Math.sin(angle))];
+        assert.ok(Math.abs(seen - light) < 8, `${light} at ${part} of the ring (${seen})`);
+      }
+      assert.ok(rows[Math.floor(half * 0.6)][Math.floor(half)] < 60, 'its middle is empty');
+    };
+    await check('a ring at rest has every layer in its place', () => ring([[0.02, 154], [0.28, 154], [0.32, 180], [0.78, 180], [0.82, 156], [0.98, 156]]));
+    await click('#trip-car');
+    await sleep(3500);
+    await check('and so has the ring that has been poured', () => ring([[0.02, 154], [0.21, 154], [0.25, 180], [0.59, 180], [0.64, 156], [0.74, 156], [0.79, 136], [0.98, 136]]));
   } finally {
     await browser.close();
   }

@@ -211,3 +211,63 @@ description: Live examples of DomLoom's surface effects: tilting foil cards, car
         </script>
         <p class="try">Press Add eggs, and again while they still pour.</p>
       </section>
+
+      <h2 id="ring">A ring that fills</h2>
+      <p>
+        Add <code>ring</code> to a <code>vessel</code> and it is rolled up: it fills clockwise from twelve o'clock, and
+        what is poured runs down the ring from there. The layers are written in the same way, the first one after twelve
+        o'clock. The middle stays free, so the total can stand in it: put it over the ring in the same cell of a grid.
+        The ring is as wide as you make it, and <code>--vessel-ring</code>, a length, is how thick it is. At rest, with
+        reduced motion and without WebGPU it is a flat ring in plain CSS.
+      </p>
+      <section class="example" id="ring-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <form id="trip">
+              <div class="trip-ring">
+                <div vessel="trip" ring aria-hidden="true">
+                  <i data-key="train" style="--share: 30; background: #4aa8ff"></i>
+                  <i data-key="stay" style="--share: 50; background: #e4af58"></i>
+                  <i data-key="food" style="--share: 20; background: #8ea37b"></i>
+                </div>
+                <p><output id="trip-total">€ 600</output> in all</p>
+              </div>
+              <div class="trip-costs">
+                <ul id="trip-costs">
+                  <li style="--of: #4aa8ff">Train € 180</li>
+                  <li style="--of: #e4af58">Stay € 300</li>
+                  <li style="--of: #8ea37b">Food € 120</li>
+                </ul>
+                <label>Nights <input type="number" id="trip-nights" value="3" min="1" max="14"></label>
+                <label><input type="checkbox" id="trip-car"> Rent a car</label>
+              </div>
+            </form>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          const trip = document.querySelector('#trip');
+          trip.addEventListener('input', () => {
+            const nights = document.querySelector('#trip-nights').valueAsNumber || 1;
+            const costs = [['train', 'Train', 180, '#4aa8ff'], ['stay', 'Stay', 100 * nights, '#e4af58'], ['food', 'Food', 40 * nights, '#8ea37b']];
+            if (document.querySelector('#trip-car').checked) costs.push(['car', 'Car', 60 * nights, '#ce7854']);
+            const total = costs.reduce((sum, [, , cost]) => sum + cost, 0);
+            const each = (write) => costs.map(write).join('');
+            trip.querySelector('[vessel]').innerHTML = each(([key, , cost, color]) =>
+              `<i data-key="${key}" style="--share: ${(100 * cost) / total}; background: ${color}"></i>`);
+            document.querySelector('#trip-costs').innerHTML = each(([, name, cost, color]) => `<li style="--of: ${color}">${name} € ${cost}</li>`);
+            document.querySelector('#trip-total').textContent = `€ ${total}`;
+          });
+        </script>
+        <style class="example-css">
+          #trip { display: flex; flex-wrap: wrap; align-items: center; gap: 24px 36px; }
+          .trip-ring { display: grid; place-items: center; }
+          .trip-ring > * { grid-area: 1 / 1; }
+          .trip-ring [vessel] { width: 200px; --vessel-ring: 32px; }
+          .trip-ring p { margin: 0; text-align: center; }
+          .trip-ring output { display: block; font-size: 1.6em; font-weight: 700; }
+          .trip-costs { display: grid; gap: 16px; }
+          .trip-costs ul { margin: 0; padding: 0; list-style: none; }
+          .trip-costs li::before { content: ''; display: inline-block; width: 0.7em; height: 0.7em; margin-inline-end: 0.6em; border-radius: 50%; background: var(--of); }
+        </style>
+        <p class="try">Rent a car, then add some nights while it still pours.</p>
+      </section>

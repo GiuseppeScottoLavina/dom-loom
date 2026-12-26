@@ -11,13 +11,15 @@ const SUBSTEP = 1 / 240;
 const VISCOUS = 7; // 1/s: what smooths ripples as short as a column
 
 export class PourSim {
-  constructor(width, height) {
+  /** `gravity`: px/s², for a vessel that is not seen upright (a ring). */
+  constructor(width, height, gravity = GRAVITY) {
+    this.gravity = gravity;
     this.width = Math.max(width, 24);
     this.height = Math.max(height, 8);
     this.n = Math.round(Math.min(Math.max(this.width / 8, 6), 96));
     this.dx = this.width / this.n;
     // No wave may pass a column in one step (its speed is that of a vessel filled to the rim).
-    this.substep = Math.min(SUBSTEP, (0.5 * this.dx) / Math.sqrt(GRAVITY * this.height * 1.2));
+    this.substep = Math.min(SUBSTEP, (0.5 * this.dx) / Math.sqrt(gravity * this.height * 1.2));
     this.left = 0; // s: time that did not fill a step
     this.top = new Float32Array(this.n);
     this.under = new Float32Array(this.n);
@@ -83,7 +85,7 @@ export class PourSim {
     // Steps of one length: the same waves at any frame rate.
     const h = this.substep;
     this.left += dt;
-    const force = (GRAVITY * this.height) / 100 / dx;
+    const force = (this.gravity * this.height) / 100 / dx;
     const fastest = (0.4 * dx) / h;
     const keep = Math.exp(-drag * h);
     for (; this.left >= h; this.left -= h) {

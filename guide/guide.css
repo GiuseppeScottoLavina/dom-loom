@@ -205,7 +205,7 @@ main > table th { color: var(--dim); font: 600 0.75rem/1.4 var(--mono); letter-s
 .live label:has(> :is(input:not([type=radio], [type=checkbox]), textarea, select)) { display: grid; gap: 6px; justify-self: stretch; }
 .live label:has(> input[type=range]) { gap: 12px; }
 .live label:has(> :is(input:not([type=range], [type=file], [type=radio], [type=checkbox]), textarea, select)) { max-width: 26em; }
-.live form, .live details, .live [vessel], .live input[type=range], .live [interval], .live meter, .live progress:not([ring]), .live table, .live [split], .live [carousel] { justify-self: stretch; }
+.live form, .live details, .live [vessel]:not([ring]), .live input[type=range], .live [interval], .live meter, .live progress:not([ring]), .live table, .live [split], .live [carousel] { justify-self: stretch; }
 .try {
   margin: 12px 0 0;
   color: var(--dim);

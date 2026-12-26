@@ -81,6 +81,7 @@ interface DomLoomAttributes {
   fps?: number | string;
   exit?: 'shatter' | string;
   split?: '' | 'split';
+  /** A meter, a progress or a vessel in the shape of a ring. */
   ring?: '' | 'ring';
   /** 'focus': the reticle follows keyboard focus here, not the pointer. */
   reticle?: 'focus';

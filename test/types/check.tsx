@@ -86,7 +86,7 @@ export function Shell() {
       <LoomStage bare fill bleed="inline" boot="none"><nav aria-label="Sections" /></LoomStage>
       <LoomStage bare><ol toasts="viewport" /></LoomStage>
       <LoomStage page><main /></LoomStage>
-      <LoomStage fps={30}><section glass="" water="0.5" water-idle="60" fluid="" /><div vessel="mix" aria-hidden="true" /></LoomStage>
+      <LoomStage fps={30}><section glass="" water="0.5" water-idle="60" fluid="" /><div vessel="mix" aria-hidden="true" /><div vessel="trip" ring="" /></LoomStage>
       <LoomStage><div removable="row" /><button className="loom-plain" /></LoomStage>
     </>
   );

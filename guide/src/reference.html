@@ -26,7 +26,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>rating</code></td><td>Around radios: stars. <a href="controls.html#rating">Stars</a></td></tr>
           <tr><td><code>dropzone</code></td><td>Around a file input: files can be dropped on it. <a href="controls.html#dropzone">File drop</a></td></tr>
           <tr><td><code>segments</code></td><td>On a meter: how many chips it is cut into. <a href="feedback.html#bars">Meters and progress</a></td></tr>
-          <tr><td><code>ring</code></td><td>On a meter or a progress: a dial. <a href="feedback.html#bars">Meters and progress</a></td></tr>
+          <tr><td><code>ring</code></td><td>On a meter or a progress: a dial. <a href="feedback.html#bars">Meters and progress</a>. On a <code>vessel</code>: a ring. <a href="effects.html#ring">A ring that fills</a></td></tr>
           <tr><td><code>sortable</code>, <code>nosort</code></td><td>On a table, and on a header that opts out. A cell's <code>data-value</code> is what it sorts by. <a href="feedback.html#tables">Sortable tables</a></td></tr>
           <tr><td><code>aria-current</code></td><td>Marks the current page, place or step. <code>current="line"</code> on a navigation draws a line under it. <a href="feedback.html#current">Pages and steps</a></td></tr>
           <tr><td><code>toasts</code></td><td>Its children are toasts: <code>data-timeout</code> and <code>data-tone</code> on each, <code>toasts="viewport"</code> for a page's own. <a href="feedback.html#notifications">Notifications</a></td></tr>
@@ -41,7 +41,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>lit</code></td><td>The pointer is a light over it. <a href="effects.html#lit">A point light</a></td></tr>
           <tr><td><code>fluid</code></td><td>The pointer stirs it like water. <a href="effects.html#fluid">Stirring like water</a></td></tr>
           <tr><td><code>water</code>, <code>water-idle</code></td><td>It lies under moving water, and after how many seconds alone it rests. <a href="effects.html#water">Under moving water</a></td></tr>
-          <tr><td><code>vessel</code>, <code>data-key</code></td><td>A stacked chart whose layers pour, and the name of a layer. <code>--share</code> is a layer's height, per cent. <a href="effects.html#vessel">A chart that pours</a></td></tr>
+          <tr><td><code>vessel</code>, <code>data-key</code></td><td>A stacked chart whose layers pour, and the name of a layer. <code>--share</code> is a layer's height, per cent; <code>--vessel-ring</code>, on one with <code>ring</code>, is how thick it is. <a href="effects.html#vessel">A chart that pours</a></td></tr>
           <tr><td><code>transfer</code>, <code>transfer-duration</code></td><td>A click sends the element's text to another one. <a href="materials.html#transport">Letters that fly</a></td></tr>
           <tr><td><code>glass-thickness</code></td><td>On an element named by a stage's <code>glass-for</code>: how wide its bevel is. <code>glass="0.5"</code> halves how much it bends; on an element inside the stage, <code>glass</code> bends what that element shows. <a href="materials.html#glass">Glass</a></td></tr>
           <tr><td><code>magnetic</code></td><td>The panel is drawn in around a control. <a href="materials.html#magnetic">A control that pulls</a></td></tr>
@@ -183,7 +183,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>lit</code></td><td><code>rect</code>, <code>point</code>, <code>reach</code>, <code>power</code>, <code>open</code></td></tr>
           <tr><td><code>fluid</code></td><td><code>rect</code>, <code>strength</code></td></tr>
           <tr><td><code>water</code></td><td><code>rect</code>, <code>strength</code>, <code>amount</code> (0 still .. 1 moving), <code>time</code> (s)</td></tr>
-          <tr><td><code>vessel</code></td><td><code>rect</code> (its inside), <code>radius</code>, <code>background</code>, <code>layers</code> (from the bottom: <code>surface</code>, the y of its top in even columns across the vessel, and <code>color</code>), <code>alive</code> (0..1: how much it moves), <code>streams</code> (what falls in: <code>x</code>, <code>width</code> (half), <code>color</code>, <code>head</code> and <code>tail</code> (y), <code>surface</code> (the y it falls on), <code>bed</code> (the y of its own layer), <code>time</code> and <code>landed</code> in s)</td></tr>
+          <tr><td><code>vessel</code></td><td><code>rect</code> (its inside), <code>radius</code>, <code>background</code>, <code>layers</code> (from the bottom: <code>surface</code>, the y of its top in even columns across the vessel, and <code>color</code>), <code>alive</code> (0..1: how much it moves), <code>streams</code> (what falls in: <code>x</code>, <code>width</code> (half), <code>color</code>, <code>head</code> and <code>tail</code> (y), <code>surface</code> (the y it falls on), <code>bed</code> (the y of its own layer), <code>time</code> and <code>landed</code> in s), <code>ring</code> (null, or with <code>ring</code> <code>{ x, y, radius, thick }</code>: the others are then measured in the ring laid out straight, x from its inner edge and y from its end, back to its start at the bottom)</td></tr>
           <tr><td><code>glass</code></td><td><code>rect</code>, <code>band</code> (the bevel's width), <code>gain</code> (0..1), <code>pressure</code> (0..1), <code>radius</code></td></tr>
           <tr><td><code>magnetic</code></td><td><code>rect</code>, <code>strength</code> (0..0.8)</td></tr>
           <tr><td><code>gauge</code> with <code>ring</code></td><td>as <code>gauge</code>, with <code>ring: true</code></td></tr>
@@ -227,7 +227,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
       <p>
         The others belong to one component each: <code>APERTURE</code>, <code>ZOOM</code>, <code>ROLL</code>,
         <code>TILT</code>, <code>LOUPE</code>, <code>LIT</code>, <code>FLUID</code>, <code>WATER</code>, <code>VESSEL</code>,
-        <code>POUR</code>; and to transitions: <code>GHOST</code>, <code>MORPH</code>, <code>MATERIALIZE</code>,
+        <code>POUR</code>, <code>RING_VESSEL</code>, <code>RING_POUR</code>; and to transitions: <code>GHOST</code>, <code>MORPH</code>, <code>MATERIALIZE</code>,
         <code>SHARDS</code>, <code>CURL</code>, <code>MELT</code>. The comment over each one, in its module, says what it takes.
       </p>
       <table>

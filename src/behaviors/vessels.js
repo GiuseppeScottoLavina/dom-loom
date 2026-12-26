@@ -8,6 +8,7 @@ const ROOM = 0.55; // s: the layers that shrink make room in this time
 const DRAIN = 0.95; // s: and one that leaves runs out in this
 const PLACES = [0.37, 0.63, 0.5]; // where a stream falls, one after the other
 const LEVEL = 0.3; // px: a surface flatter than this is flat
+const RING_WAVE = 140; // px/s: a wave in a full ring, whatever its size
 
 const rgb = (value) => {
   const m = value.match(/[\d.]+/g);
@@ -66,6 +67,8 @@ const fallTime = (px) => (Math.sqrt(FIRST * FIRST + 2 * FALL * Math.max(px, 0)) 
  * where it was. A vessel that the page draws again goes on from where the old one was when both
  * have the same value (`vessel="mix"`); `data-key` names a layer across changes (else its
  * position does).
+ * With `ring` it is rolled up: its floor and its rim meet at twelve o'clock, and it fills
+ * clockwise. Here it is still a vessel, as wide as the ring is thick and as tall as it is long.
  */
 export class Vessels {
   constructor(stage) {
@@ -79,6 +82,7 @@ export class Vessels {
     return [...el.children].map((child, index) => {
       const style = getComputedStyle(child);
       return {
+        child,
         key: child.dataset.key ?? String(index),
         share: Math.min(Math.max(parseFloat(style.getPropertyValue('--share')) || 0, 0), 100),
         color: rgb(style.backgroundColor),
@@ -86,12 +90,31 @@ export class Vessels {
     }).filter((layer) => layer.share > 0);
   }
 
-  /** The vessel's inside and the part of it that the layers fill, px. */
+  /** No layout stacks the layers of a ring: the CSS of each is told how much is before it. */
+  roundUp(layers) {
+    let from = 0;
+    for (const { child, share } of layers) {
+      const before = String(Math.round(from * 1e4) / 1e4);
+      if (child.style.getPropertyValue('--loom-from') !== before) child.style.setProperty('--loom-from', before);
+      from += share;
+    }
+  }
+
+  /** The vessel's inside and the part of it that the layers fill, px. `ring`: where that is rolled up. */
   measure(el) {
     const [x, y, w, h] = this.stage.rectOf(el);
     const style = getComputedStyle(el);
     const side = (name) => parseFloat(style[name]) || 0;
     const [left, top, right, bottom] = ['Left', 'Top', 'Right', 'Bottom'].map((name) => side(`border${name}Width`));
+    if (el.hasAttribute('ring')) {
+      const radius = Math.min(w - left - right, h - top - bottom) / 2;
+      const thick = Math.min(side('paddingTop'), radius); // --vessel-ring, in px (vessel.css)
+      const long = 2 * Math.PI * (radius - thick / 2);
+      return {
+        rect: [0, 0, thick, long], radius: 0, background: rgb(style.backgroundColor), floor: long, height: long,
+        ring: { x: x + left + (w - left - right) / 2, y: y + top + (h - top - bottom) / 2, radius, thick },
+      };
+    }
     const floor = y + h - bottom - side('paddingBottom');
     return {
       rect: [x + left, y + top, w - left - right, h - top - bottom],
@@ -99,6 +122,7 @@ export class Vessels {
       background: rgb(style.backgroundColor),
       floor,
       height: floor - (y + top + side('paddingTop')),
+      ring: null,
     };
   }
 
@@ -109,9 +133,10 @@ export class Vessels {
     let moved = false;
     for (const el of stage.source.querySelectorAll(SELECTOR)) {
       const key = el.getAttribute('vessel') || el;
+      const next = this.layersOf(el);
+      if (el.hasAttribute('ring')) this.roundUp(next);
       if (seen.has(key)) continue;
       seen.add(key);
-      const next = this.layersOf(el);
       let state = this.states.get(key);
       if (!state) {
         state = { el, layers: [], sim: null, time: 0, streams: [], turn: 0, alive: 0, calm: 0, moving: false };
@@ -153,8 +178,10 @@ export class Vessels {
       this.settle(state);
       return false;
     }
-    if (!state.sim || Math.abs(state.sim.width - size.rect[2]) > 1 || Math.abs(state.sim.height - size.height) > 1) {
-      state.sim = new PourSim(size.rect[2], size.height);
+    const { rect: [, , width], height, ring } = size;
+    if (!state.sim || Math.abs(state.width - width) > 1 || Math.abs(state.height - height) > 1) {
+      state.sim = new PourSim(width, height, ring ? RING_WAVE ** 2 / height : undefined);
+      Object.assign(state, { width, height });
       for (const l of layers) l.flow = null;
     }
     state.time = 0;
@@ -185,7 +212,7 @@ export class Vessels {
       if (!falls.includes(l)) continue;
       const share = l.to - l.now;
       l.lasts = Math.min(Math.max(0.55 + share * 0.014, 0.65), 1.7);
-      l.stream = { layer: l, color: l.tint, at: PLACES[state.turn++ % PLACES.length], from: start, until: Infinity, clock: 0, in: 0, width: Math.min(5 + share * 0.1, 11, size.rect[2] * 0.05) };
+      l.stream = { layer: l, color: l.tint, at: PLACES[state.turn++ % PLACES.length], from: start, until: Infinity, clock: 0, in: 0, width: ring ? Math.min(3 + share * 0.05, width * 0.24) : Math.min(5 + share * 0.1, 11, width * 0.05) };
       state.streams.push(l.stream);
       start += 0.3;
     }
@@ -295,7 +322,7 @@ export class Vessels {
     for (const state of this.states.values()) {
       const { el, layers, sim } = state;
       if (!state.moving || !stage.visible(el)) continue;
-      const { rect, radius, background, floor, height } = this.measure(el);
+      const { rect, radius, background, floor, height, ring } = this.measure(el);
       if (rect[2] < 4 || rect[3] < 4) continue;
       state.rim = floor - height - rect[1];
       const n = sim?.n ?? 2;
@@ -305,13 +332,15 @@ export class Vessels {
         // Close to the rim a wave is held down: it does not leave the vessel.
         return Float32Array.from({ length: n }, (_, j) => {
           under[j] += l.flow ? l.flow.t[j] : l.now;
+          // A full ring closes on itself: no air is left under its rim.
+          if (ring) return Math.max(floor - under[j] * px, 0);
           const air = floor - under[j] * px - rect[1] - 1;
           return rect[1] + 1 + (air > 12 ? air : 2 * Math.log1p(Math.exp(air / 2)));
         });
       });
       const at = (surface, x) => surface[Math.min(Math.max(Math.floor(x * n), 0), n - 1)];
       stage.draw('vessel', scene, {
-        el, rect, radius, background,
+        el, rect, radius, background, ring,
         alive: state.alive,
         layers: layers.map((l, i) => ({ surface: heights[i], color: l.color })),
         streams: state.streams.filter((s) => s.head > 0).map((s) => {

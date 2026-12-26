@@ -306,6 +306,19 @@ async function run(path, browser, url) {
           const width = await page.locator('#vessel-example [vessel]').evaluate((e) => e.offsetWidth);
           assert.ok(width > 200, `${width}px wide`);
         });
+        await check(`${path}, ${file}: the ring of a trip has its total in the middle, and follows what the trip costs`, async () => {
+          await show(page, '#ring-example .live > loom-stage');
+          const middle = (selector) => page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+          const [ring, total] = [await middle('#ring-example [vessel]'), await middle('.trip-ring p')];
+          assert.ok(Math.hypot(ring[0] - total[0], ring[1] - total[1]) < 2, `${ring} and ${total}`);
+          await page.locator('#trip-car').click();
+          assert.equal(await page.locator('#trip-total').textContent(), '€ 780');
+          await page.locator('#trip-nights').fill('5');
+          assert.equal(await page.locator('#trip-total').textContent(), '€ 1180');
+          await page.waitForTimeout(400);
+          const layers = await page.locator('#ring-example [vessel] i').evaluateAll((list) => list.map((i) => [i.dataset.key, Math.round(i.style.getPropertyValue('--loom-from'))]));
+          assert.deepEqual(layers, [['train', 0], ['stay', 15], ['food', 58], ['car', 75]]);
+        });
       }
       if (file === 'feedback.html') {
         await check(`${path}, ${file}: a click on the middle of a header sorts the table, and the page hears it`, async () => {

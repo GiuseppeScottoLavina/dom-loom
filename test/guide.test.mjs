@@ -26,7 +26,7 @@ const OWN = {
   platform: ['aria-activedescendant', 'aria-autocomplete', 'aria-description', 'aria-disabled', 'aria-invalid', 'aria-live', 'aria-orientation', 'aria-required', 'contenteditable', 'drawable', 'inert'],
   polyfill: ['framecap', 'livefirst'],
   events: ['loom-behaviors', 'loom-primitives', 'loom-skin', 'loom-styles'],
-  variables: ['--loom-charge', '--loom-fill', '--loom-round', '--loom-split', '--loom-value'],
+  variables: ['--loom-charge', '--loom-fill', '--loom-round', '--loom-split', '--loom-value', '--loom-from'],
 };
 
 test('every attribute the library reads or sets is in the guide', () => {
