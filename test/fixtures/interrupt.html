@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Interrupt</title>
+  <!-- test/interrupt.browser.mjs: a motion cut short by the next one. The accordion
+       is last: nothing under it moves while it grows. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <style>
+    body { margin: 0; background: #000; }
+    loom-stage { width: 560px; }
+    #accordion p { position: relative; height: 160px; margin: 0; }
+    #inside { position: absolute; right: 0; bottom: 0; }
+    .mark { width: 40px; height: 40px; background: #0f0; }
+    #row { position: relative; height: 240px; }
+    #row .mark { position: absolute; left: 0; top: 100px; }
+    #row.moved .mark { left: 440px; }
+    #row.low .mark { top: 200px; } /* its flight leaves the panel at the bottom */
+    #flow { position: relative; height: 80px; }
+    #flow div { position: absolute; left: 0; top: 10px; width: 60px; height: 60px; border-radius: 50%; background: #0f0; }
+    #flow.moved div { left: 420px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <loom-stage id="list" boot="none" reticle="focus"><div id="row"><div class="mark"></div></div></loom-stage>
+  <loom-stage id="organic" boot="none" reticle="focus"><div id="flow"><div data-morph="shape"></div></div></loom-stage>
+  <loom-stage id="accordion" boot="none" reticle="focus">
+    <details name="a"><summary>One</summary><p>First body<button type="button" id="inside">Inside</button></p></details>
+    <details name="a"><summary>Two</summary><p>Second body</p></details>
+    <div class="mark" role="button" tabindex="0"></div>
+  </loom-stage>
+  <script type="module">
+    import '/src/index.js';
+    import '/src/components/organic.js';
+    const at = (id) => document.getElementById(id);
+    window.acts = {
+      accordion: (n) => at('accordion').querySelector(`details:nth-of-type(${n}) summary`).click(),
+      list: () => at('list').transition(() => at('row').classList.toggle('moved'), { morph: [at('row').firstElementChild], cut: false }),
+      organic: () => at('organic').transition(() => at('flow').classList.toggle('moved'), { scope: at('flow'), style: 'organic' }),
+    };
+  </script>
+</body>
+</html>

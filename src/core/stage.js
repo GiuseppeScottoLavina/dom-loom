@@ -74,6 +74,15 @@ const SHORTER_MS = 500;
 const FIRST_PICTURE_MS = 3000;
 const SWITCH_PICTURE_MS = 3000;
 
+/**
+ * A shape that was already flowing keeps its pace and slows down to the end, instead of starting
+ * from rest: how far to tell a style whose shader eases in and out (smoothstep) for that.
+ */
+function flowsOn(k) {
+  const eased = 1 - (1 - k) * (1 - k);
+  return 0.5 - Math.sin(Math.asin(1 - 2 * eased) / 3);
+}
+
 /** Where a keyed element is, `ms` into its flight from a to b: an arc, not a line. */
 function flight(a, b, index, ms) {
   const k = clamp01(ms / FLIGHT_MS);
@@ -94,11 +103,9 @@ function flight(a, b, index, ms) {
 /** How far what the old picture shows has gone in the new layout, down a column of <details> (see mapOpening). */
 function movesOf(parts) {
   const moves = [];
-  let by = 0;
-  for (const { was, height, open } of parts) {
+  for (const { was, from, line, height, open } of parts) {
     if (!open) moves.push([was, null]);
-    by += open ? height : -height;
-    moves.push([open ? was : was + height, by]);
+    moves.push([was + from, line + (open ? height : 0) - was - from]);
   }
   return moves;
 }
@@ -298,6 +305,9 @@ export class LoomStage extends ElementBase {
   #paging = false;
   #frozen = false; // in the view of a page stage that shows it as a picture: draws no frame of its own
   #frozenStages = []; // the stages a page stage froze for its transition, and the hosts it paused
+  #turning = false; // a page stage with its view in its canvas, in Chrome's own HTML-in-Canvas: the stages in it rest
+  #leaving = null; // the paused hosts of the view that leaves, until the update
+  #swap = null; // the view transition that holds the screen while the view goes into its canvas
   #kept = null; // a page stage over the polyfill: its canvas, its effect host and its compositor, paused between transitions
   #keepTimer = 0;
   #updated = null; // resolves when the update of the transition under way starts
@@ -820,6 +830,10 @@ export class LoomStage extends ElementBase {
 
   async #runTransition(update, { scope = null, direction = 1, morph = null, cut = true, sound = null, style = null, exit = null } = {}) {
     const compositor = this.#compositor;
+    // Shapes that flow and elements in flight go on from where they are: the old picture is the
+    // frame on the screen. (Not under a cut, which would leave its blade standing in it.)
+    const last = this.#transition?.ghosted && (this.#transition.morphMs || !this.#transition.cut) ? this.#transition : null;
+    const flying = new Map(this.#flights.map((f) => [f.el, f.now]));
     this.#finishVisual();
     if (!this.#canPresent()) {
       await this.#withoutVisual(update);
@@ -847,8 +861,15 @@ export class LoomStage extends ElementBase {
     const signal = this.#watchVisual();
     this.#transition = transition;
     try {
-      const captured = await compositor.captureGhost(signal);
+      const captured = await compositor.captureGhost(signal, Boolean(last));
       transition.ghosted = captured && !signal.aborted;
+      const goesOn = transition.ghosted && compositor.cutShort;
+      if (goesOn) {
+        for (const entry of before.values()) {
+          const now = flying.get(entry.el);
+          if (now) Object.assign(entry, { rect: now, flying: true });
+        }
+      }
       const version = compositor.sourceVersion;
       if (!transition.ghosted) this.#finishVisual(signal);
       else this.#holdHeight(signal);
@@ -883,14 +904,21 @@ export class LoomStage extends ElementBase {
           // A listed element that stays where it is does not change picture: it is drawn still,
           // and it takes the clicks even before the new picture is there.
           const still = movers && a.rect.every((side, i) => Math.abs(side - b.rect[i]) < 1);
-          const picture = still ? 0.998 : whole(a.rect) === whole(b.rect) ? null : whole(b.rect) ? 0.998 : 0;
-          transition.pairs.push({ a: a.rect, b: b.rect, el: b.el, picture });
+          // Half out of the panel in its flight before this one, it is not whole in the old picture.
+          const cropped = a.flying && (a.rect[0] < 0 || a.rect[1] < 0 || a.rect[0] + a.rect[2] > this.#source.clientWidth || a.rect[1] + a.rect[3] > tall);
+          const picture = still || cropped ? 0.998 : whole(a.rect) === whole(b.rect) ? null : whole(b.rect) ? 0.998 : 0;
+          transition.pairs.push({ a: a.rect, b: b.rect, el: b.el, picture, flying: a.flying });
         } else if (!b && movers) {
           transition.exits.push(a.rect);
           // An exit with its own picture breaks from where the pointer pressed, if it did just now.
           const press = this.#press && performance.now() - this.#press.at < 3000 ? this.#press.point : null;
           transition.exitFx.push({ seed: (Math.random() * 65536) | 0, origin: press });
         }
+      }
+      // What was about to leave, and had not started to, leaves now.
+      if (goesOn && last.pending && !transition.cut) {
+        transition.exits.push(...last.exits);
+        transition.exitFx.push(...last.exitFx);
       }
       if (movers) {
         for (const [key, b] of after) {
@@ -1017,7 +1045,12 @@ export class LoomStage extends ElementBase {
       toggle();
       return;
     }
-    const open = !(this.#reflow?.details === details ? this.#reflow.open : details.open);
+    const last = this.#reflow;
+    const open = !(last?.details === details && !last.ghosted ? last.open : details.open);
+    // Those on their way in the same column go on from where they are, with this one. (Not if the
+    // page itself has opened or shut one meanwhile: it is not on that way any more.)
+    let going = last?.ghosted ? last.parts : [];
+    if (!going.every(({ el, open: opens }) => el.isConnected && el.open === opens && (el === details || this.#stacked(el, details)))) going = [];
     this.#finishVisual();
     if (!this.#canPresent()) {
       await this.#withoutVisual(toggle);
@@ -1033,41 +1066,53 @@ export class LoomStage extends ElementBase {
       await this.transition(toggle, { scope: [details, group], sound: 'swipe' });
       return;
     }
-    const reflow = { details, open, pending: true, ghosted: false, start: NaN, line: 0, column: null, height: 0, rest: [], shown: 0 };
+    const reflow = { details, open, pending: true, ghosted: false, start: NaN, line: 0, column: null, height: 0, rest: [], shown: 0, from: 0 };
     const signal = this.#watchVisual();
     this.#reflow = reflow;
     try {
-      if (!(await compositor.captureGhost(signal)) || signal.aborted) {
+      if (!(await compositor.captureGhost(signal, going.length > 0)) || signal.aborted) {
         toggle();
         return;
       }
-      const summary = details.querySelector(':scope > summary');
-      if (!summary) {
+      if (!compositor.cutShort) going = [];
+      if (!details.querySelector(':scope > summary')) {
         toggle();
         return;
       }
-      const s = this.#source.getBoundingClientRect();
-      reflow.line = summary.getBoundingClientRect().bottom - s.top;
       reflow.column = this.#columnOf(details);
       reflow.ghosted = true;
       const version = compositor.sourceVersion;
-      const lineOf = (el) => el.querySelector(':scope > summary').getBoundingClientRect().bottom - this.#source.getBoundingClientRect().top;
-      const parts = [details, ...(together ? [group] : [])].map((el) => ({ el, was: lineOf(el), height: el.getBoundingClientRect().height }));
+      // In the content's own px: a panel on its way to a height can show it stretched.
+      const lineOf = (el) => {
+        const [, top, , height] = this.#layoutRect(el.querySelector(':scope > summary'), this.#source.getBoundingClientRect());
+        return top + height;
+      };
+      const heightOf = (el) => this.#layoutRect(el, this.#source.getBoundingClientRect())[3];
+      // Where the old picture shows a summary: under a body on its way there is not all of it yet.
+      const shownAt = (y) => going.reduce((at, { line, shown, open: opens, height }) => (y > line + 0.5 ? at + shown - (opens ? height : 0) : at), y);
+      const parts = [...new Set([details, ...(together ? [group] : []), ...going.map(({ el }) => el)])]
+        .map((el) => ({ el, was: shownAt(lineOf(el)), height: heightOf(el) }));
       this.#holdHeight(signal);
       reflow.open = toggle();
       for (const part of parts) {
-        const height = part.el.getBoundingClientRect().height;
-        Object.assign(part, { open: part.el === group ? false : reflow.open, line: lineOf(part.el), height: Math.abs(height - part.height) });
+        const before = going.find(({ el }) => el === part.el);
+        const opens = part.el === details ? reflow.open : part.el === group ? false : before.open;
+        const by = Math.abs(heightOf(part.el) - part.height);
+        const height = by < 1 && before ? before.height : by;
+        // from: how much of the body the old picture shows; shown: how much this frame does.
+        const from = before?.shown ?? (opens ? 0 : height);
+        Object.assign(part, { open: opens, line: lineOf(part.el), height, from, shown: from });
       }
       parts.sort((a, b) => a.was - b.was);
       reflow.parts = parts;
       const { reveal, shut } = this.skin.durations;
       this.#aimHeight(signal, reflow.open ? reveal : shut, reflow.open ? easeOutCubic : easeInOutCubic);
-      reflow.height = parts.find((part) => part.el === details).height;
-      if (together) {
-        reflow.line = parts[0].was;
-        reflow.moves = movesOf(parts);
-      }
+      const own = parts.find((part) => part.el === details);
+      reflow.line = parts[0].was;
+      if (parts.length > 1) reflow.moves = movesOf(parts);
+      // How much what is under the body has to move, and how much of the body the old picture has.
+      reflow.height = own.open ? own.height : own.from;
+      reflow.from = reflow.shown = own.open ? own.from : 0;
       // Where the controls after it are now, as far down as the picture still shows them over the
       // body that opens: a press there is for them (see mapOpening).
       if (reflow.open) {
@@ -1113,8 +1158,8 @@ export class LoomStage extends ElementBase {
     if (!canvas || this.#frozen || this.hasAttribute('fill') || this.#onBottom()) return;
     if (this.#glide) {
       this.#glide.room = null;
-      // Still on its way from the change before: from where it is.
-      Object.assign(this.#glide, { owner, held: true, start: NaN });
+      // Still on its way from the change before: from where it is, in the canvas it has.
+      Object.assign(this.#glide, { owner, held: true, start: NaN, cover: parseFloat(canvas.style.height) });
       clearTimeout(this.#glide.timer);
       return;
     }
@@ -1723,7 +1768,8 @@ export class LoomStage extends ElementBase {
 
   #canPresent() {
     const target = this.#canvas ?? this;
-    if (!this.#compositor || this.reduced || !this.isConnected || this.ownerDocument.hidden || !this.visible(target)) return false;
+    // (In a view that turns, a motion would wait for the end of the turn, and what awaits it too.)
+    if (!this.#compositor || this.reduced || this.#resting || !this.isConnected || this.ownerDocument.hidden || !this.visible(target)) return false;
     const box = target.getBoundingClientRect();
     const view = this.ownerDocument.defaultView;
     return box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0
@@ -1866,7 +1912,7 @@ export class LoomStage extends ElementBase {
   }
 
   /** @internal Called by the compositor once per frame. */
-  _step(now, dt) {
+  _step(now, dt, cutShort) {
     const version = this.#compositor?.sourceVersion;
     if (this._needsFrames() || version !== this.#copy?.version) {
       this.#news++;
@@ -1875,7 +1921,7 @@ export class LoomStage extends ElementBase {
         this.#copyTimer = setTimeout(() => this.#copyAhead(), COPY_QUIET_MS);
       }
     }
-    const frame = this.#step(now, dt);
+    const frame = this.#step(now, dt, cutShort);
     if (!this.page) {
       live.at = performance.now();
       live.moving = this._needsFrames();
@@ -1934,7 +1980,7 @@ export class LoomStage extends ElementBase {
     return copy;
   }
 
-  #step(now, dt) {
+  #step(now, dt, cutShort = false) {
     const scene = this.#scene;
     const u = this.#uniforms;
     scene.reset();
@@ -1942,6 +1988,7 @@ export class LoomStage extends ElementBase {
     const sourceRect = this.#source.getBoundingClientRect();
     this.#sourceRect = sourceRect;
     this.#flights = [];
+    const held = Boolean(this.#transition?.ghosted || this.#reflow?.ghosted || this.#changes.some((c) => c.ghosted));
     let active = this.#stepBehaviors(now, dt);
 
     const skin = this.skin;
@@ -1964,7 +2011,11 @@ export class LoomStage extends ElementBase {
       return { data: scene.data, count: 0, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: 0, uniforms: u, opening: null, turning: false };
     }
 
-    if (this.#boot && Number.isNaN(this.#boot.start) && this.#boot.wait && !this.#inView()) this.#parkBoot();
+    const resting = this.#resting;
+    if (resting) {
+      // The line of light passes when the turn is over, however long the stage has been in view by then.
+      if (this.#boot) this.#boot.due = true;
+    } else if (this.#boot && Number.isNaN(this.#boot.start) && this.#boot.wait && !this.#inView()) this.#parkBoot();
     else if (this.#boot && Number.isNaN(this.#boot.start) && !this.#boot.due && this.#late()) {
       // In view for a while before it could start (a scroll that never paused): a line now
       // would come late. The stage takes over without one.
@@ -1997,7 +2048,11 @@ export class LoomStage extends ElementBase {
       const moved = slide(0, room.top + shown, sourceRect.width, BELOW, room.by - shown);
       if (glide && !glide.held) scene.push(SHIFT, ...moved);
     }
-    if (t?.ghosted) {
+    if (cutShort) {
+      // The motion on the screen ends for the one that follows, which waits for this very frame to
+      // go on from it: the picture stands as it was, not where that motion would have ended.
+      u[U.wipeActive] = 1;
+    } else if (t?.ghosted) {
       // 2: a transition without a cut, where what does not fly stays put and keeps its lights.
       u[U.wipeActive] = t.cut ? 1 : 2;
       u[U.wipeBand] = t.band;
@@ -2045,8 +2100,9 @@ export class LoomStage extends ElementBase {
           if (k < 1) scene.push(GHOST, rect, ZERO4, ZERO4, 0, Math.sqrt(k), 1);
           end = Math.max(end, EXIT_MS);
         });
-        t.pairs.forEach(({ a, b, el, picture }, i) => {
-          const delay = t.cut ? 40 + i * 35 : 20 + Math.min(i, 14) * 24;
+        t.pairs.forEach(({ a, b, el, picture, flying }, i) => {
+          // One that was in flight already does not wait again.
+          const delay = flying ? 0 : t.cut ? 40 + i * 35 : 20 + Math.min(i, 14) * 24;
           const r = flight(a, b, i, e - delay);
           // The streak: where the element was ~90 ms ago, as a vector toward it.
           const r0 = flight(a, b, i, e - delay - 16);
@@ -2057,7 +2113,8 @@ export class LoomStage extends ElementBase {
             vx *= 160 / speed;
             vy *= 160 / speed;
           }
-          const dissolve = picture ?? (t.morphMs ? clamp01((e - delay - 60) / t.morphMs) : clamp01((e - delay - 140) / 480));
+          const dissolve = picture ?? (!t.morphMs ? clamp01((e - delay - 140) / 480)
+            : flying ? flowsOn(clamp01(e / t.morphMs)) : clamp01((e - delay - 60) / t.morphMs));
           // The trail looks back along the motion: from a point behind, ahead is the element.
           scene.push(MORPH, r, a, b, dissolve, vx, vy);
           if (el) this.#flights.push({ el, to: b, now: r });
@@ -2101,6 +2158,11 @@ export class LoomStage extends ElementBase {
     }
     this.#arrivals = this.#arrivals.filter((a) => a.el.isConnected);
     for (const a of this.#arrivals) {
+      // Half assembled, it would stand so for the whole turn.
+      if (resting) {
+        a.done = true;
+        continue;
+      }
       // Added by a transition: it assembles once the new picture is there.
       if (this.#transition?.pending && Number.isNaN(a.start)) continue;
       if (this.#glide?.room?.el === a.el && this.#glide.held) continue;
@@ -2125,8 +2187,8 @@ export class LoomStage extends ElementBase {
         // Until the new picture is on the GPU, below the summary shows the old one.
         if (r.ghosted) scene.push(GHOST, [cx, r.line, cw, BELOW]);
         // The lights stand with it.
-        for (const [i, { was, line, open, height }] of (r.parts ?? []).entries()) {
-          const after = was + (open ? 0 : height);
+        for (const [i, { was, from, line, open, height }] of (r.parts ?? []).entries()) {
+          const after = was + from;
           const next = r.parts[i + 1];
           slide(cx, after, cw, next ? next.was - after : BELOW, line + (open ? height : 0) - after);
         }
@@ -2141,7 +2203,8 @@ export class LoomStage extends ElementBase {
         r.parts.forEach((part, i) => {
           const H = part.height;
           // h: how much of the body is shown now.
-          const h = part.open ? H * e : H * (1 - e);
+          const h = part.from + ((part.open ? H : 0) - part.from) * e;
+          part.shown = h;
           const line = part.was + moved;
           const next = r.parts[i + 1];
           if (part.el === r.details) r.shown = h;
@@ -2149,7 +2212,7 @@ export class LoomStage extends ElementBase {
             // The body shuts upward; the skin may have its lowest rows crumble away.
             scene.push(GHOST, [cx, line, cw, h], [0, part.was - line, 0, 0], ZERO4, Math.min(skin.disclosure.crumble, H * 0.5));
           } else if (part.line !== line) scene.push(SHIFT, ...slide(cx, line, cw, h, part.line - line));
-          moved += part.open ? h : h - H;
+          moved += h - part.from;
           scene.push(SHIFT, ...slide(cx, line + h, cw, next ? next.was + moved - line - h : BELOW, part.line + (part.open ? H : 0) - line - h));
           this.draw('reveal', scene, { el: part.el, column: [cx, cw], line, shown: h, k, opening: part.open });
         });
@@ -2161,7 +2224,7 @@ export class LoomStage extends ElementBase {
     for (const behavior of this.#behaviors) behavior.emit(scene, now);
     this.#sourceRect = null;
     this.#animating = active;
-    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: scene.tailCount, uniforms: u, opening: this.#opening(), turning: Boolean(this.#transition) };
+    return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: scene.tailCount, uniforms: u, opening: this.#opening(), turning: cutShort || Boolean(this.#transition || r), held: cutShort || held };
   }
 
   /** What is opening in the frame being made, for the presses on it (see mapOpening); null at rest. */
@@ -2179,12 +2242,23 @@ export class LoomStage extends ElementBase {
   /** @internal What has started to open after the last frame: its picture is from before. */
   _started() {
     const opening = this.#opening();
-    return opening?.slide ? { ...opening, slide: { ...opening.slide, pending: true, shown: 0 } } : opening;
+    return opening?.slide ? { ...opening, slide: { ...opening.slide, pending: true, shown: this.#reflow?.from ?? 0 } } : opening;
   }
 
   /** @internal */
   _needsFrames() {
-    return !this.#frozen && Boolean(this.#animating || (this.#boot && !this.#boot.parked) || this.#arrivals.length);
+    return Boolean(this.#animating || (this.#boot && !this.#boot.parked) || this.#arrivals.length) && !this.#resting;
+  }
+
+  /**
+   * Whether the stage is in the view of a page stage that changes view: no motion of its own.
+   * Over the polyfill it draws nothing. In Chrome's own HTML-in-Canvas it draws the frames it is
+   * asked for, one at a time: for each of them the browser copies the whole view again, and reads
+   * every canvas in it back from the GPU while the page waits. On a Pixel 7 Pro that was 8.5 ms
+   * a canvas, and a turn ran at 30 frames a second for as long as a stage in the new view moved.
+   */
+  get #resting() {
+    return this.#frozen || Boolean(this.parentElement?.closest('loom-stage[page]')?.#turning);
   }
 
   /** Whether enough of the stage is on screen to see a line of light cross it: 30 % of what can show. */
@@ -2336,10 +2410,12 @@ export class LoomStage extends ElementBase {
       }
       this.#pageInner = true;
       await this.transition(async () => {
+        this.#endSwap();
         // The old view was the visitor's until now: a press on it ends first, and its click lands.
         if (this.#kept) await afterLiveFrame();
         await this.#released(PRESS_MS);
         await run();
+        this.#endLeaving();
         // Given back meanwhile (a failed effect, a stage taken out of the page): nothing to place.
         if (!this.#pageRestore) return;
         if (options.stay) this.#placeSameView();
@@ -2353,6 +2429,7 @@ export class LoomStage extends ElementBase {
       // No picture (a browser with WebGPU and no adapter to give): the view changes all the same.
       if (!ran) await run();
     } finally {
+      this.#endSwap();
       // The view goes back to the page: not under a press, which would lose its click.
       if (active) await this.#released();
       if (active) await this.#giveBack();
@@ -2605,12 +2682,13 @@ export class LoomStage extends ElementBase {
       swap.finished.catch(() => {}).finally(() => root.classList.remove('loom-page-swap'));
       // Skipped before it shows (a stage that could not start): its ready rejects.
       swap.ready.catch(() => {});
+      this.#swap = swap;
       try {
         await swap.updateCallbackDone;
         entered = await this.#hostPage(runtime, generation, native);
         if (entered) await this._settled(800);
       } finally {
-        swap.skipTransition();
+        if (!entered) this.#endSwap();
       }
       return entered;
     }
@@ -2689,7 +2767,38 @@ export class LoomStage extends ElementBase {
     // The stages in the view draw nothing at rest, and the browser's own HTML-in-Canvas has
     // no picture of a canvas just moved in until it draws: a frame each. (The polyfill copies
     // what a canvas shows.)
-    if (native) for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
+    if (!native) return;
+    this.#turning = true;
+    this.#leaving = [];
+    for (const stage of source.querySelectorAll('loom-stage')) void this.#drawOnce(stage);
+  }
+
+  /**
+   * A stage of the view that leaves, in Chrome's own HTML-in-Canvas: the frame it needs in its new
+   * place, and none after it. Its content has moved too, and would be drawn again as it is: one
+   * more copy of the whole view (see #resting).
+   */
+  async #drawOnce(stage) {
+    stage.#endScan();
+    const host = stage.#host;
+    if (!await stage.#compositor?.shown() || !this.#leaving || host !== stage.#host || host.paused) return;
+    host.pause();
+    this.#leaving.push([stage, host]);
+  }
+
+  /**
+   * Lets go of the screen. The end of a view transition repaints the view, and a repaint is a copy
+   * of all of it: it comes with the update, once the picture of the old view is taken.
+   */
+  #endSwap() {
+    this.#swap?.skipTransition();
+    this.#swap = null;
+  }
+
+  /** The update has run: what it has left of the old view (`stay`) is live again. */
+  #endLeaving() {
+    for (const [stage, host] of this.#leaving?.splice(0) ?? []) if (stage.#host === host) host.resume();
+    this.#leaving = null;
   }
 
   /**
@@ -2887,6 +2996,10 @@ export class LoomStage extends ElementBase {
     const restore = this.#pageRestore;
     if (!canvas || !restore) return;
     this.#pageRestore = null;
+    this.#endSwap();
+    this.#endLeaving();
+    const turned = this.#turning;
+    this.#turning = false;
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
     // plus the room left above a view that starts lower).
     const shownTop = parseFloat(canvas.style.top) - source.scrollTop + (parseFloat(source.style.paddingTop) || 0);
@@ -2913,7 +3026,11 @@ export class LoomStage extends ElementBase {
     this.style.height = restore.height;
     if (restore.entered) window.scrollBy({ top: this.getBoundingClientRect().top - shownTop, behavior: 'instant' });
     this.#letGo();
-    for (const stage of source.querySelectorAll('loom-stage')) stage._repaint?.();
+    for (const stage of source.querySelectorAll('loom-stage')) {
+      // The motion it has held back starts now.
+      if (turned && stage.#compositor) stage.wake();
+      else stage._repaint?.();
+    }
     this.dataset.renderer = 'dom';
     delete this.dataset.mode;
   }

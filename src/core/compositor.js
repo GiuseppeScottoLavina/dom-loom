@@ -231,9 +231,11 @@ export function createCompositor(runtime, stage) {
         return group;
       }
 
-      let pictureGroups = new WeakMap();
-      function pictureGroupFor(sourceView) {
-        let group = pictureGroups.get(sourceView);
+      let pictureGroups = new WeakMap(); // by the live picture's view, then by the old one's
+      function pictureGroupFor(sourceView, oldView) {
+        let byOld = pictureGroups.get(sourceView);
+        if (!byOld) pictureGroups.set(sourceView, byOld = new WeakMap());
+        let group = byOld.get(oldView);
         if (!group) {
           group = device.createBindGroup({
             layout: bindLayout,
@@ -242,12 +244,12 @@ export function createCompositor(runtime, stage) {
               { binding: 1, resource: sampler },
               { binding: 2, resource: sourceView },
               { binding: 3, resource: { buffer: itemBuffer } },
-              { binding: 4, resource: blankView },
+              { binding: 4, resource: oldView },
               { binding: 5, resource: { buffer: fieldBuffer } },
               { binding: 6, resource: { buffer: reachBuffer } },
             ],
           });
-          pictureGroups.set(sourceView, group);
+          byOld.set(oldView, group);
         }
         return group;
       }
@@ -325,13 +327,19 @@ export function createCompositor(runtime, stage) {
         pass.end();
       }
 
-      function captureGhost(frame) {
-        // The buffers still hold the last presented frame. When it was a resting, opaque
-        // frame, the ghost is that frame drawn again: what leaves keeps the gauges, rings
-        // and marks the primitives drew over it. Otherwise it is the bare page.
+      /**
+       * Keeps the old picture. When the last presented frame was opaque, it is the stage's picture
+       * drawn once more: what leaves keeps the gauges, rings and marks the primitives drew over it.
+       * Otherwise it is the bare page.
+       * `goesOn`: a motion on the screen is cut short by one that goes on from it. The old picture
+       * is then that very frame, which has the one before it in it too (`old`): it is drawn again
+       * from there, into another texture.
+       */
+      function captureGhost(frame, goesOn) {
         const u = presented?.uniforms;
-        const asShown = ghostScene && ghostScene.version === shader.version && u
-          && u[U.wipeActive] < 0.5 && u[U.alpha] < 0.5;
+        const asShown = ghostScene && ghostScene.version === shader.version && u && u[U.alpha] < 0.5;
+        const old = goesOn && asShown && presented.held ? ghost : null;
+        if (old) ghost = null;
         const width = asShown ? u[U.viewport] : frame.sourceTexture.width;
         const height = asShown ? u[U.viewport + 1] : frame.sourceTexture.height;
         if (!ghost || ghost.texture.width !== width || ghost.texture.height !== height) {
@@ -346,18 +354,26 @@ export function createCompositor(runtime, stage) {
           groups = new WeakMap();
         }
         ghost.lit = Boolean(asShown);
+        ghost.cutShort = Boolean(old);
         ghost.cssW = asShown ? u[U.viewport + 2] : frame.cssWidth;
         ghost.cssH = asShown ? u[U.viewport + 3] : heightOf(frame);
         // How tall the panel is in it: less than the canvas while that follows its content.
         ghost.panelH = asShown && u[U.glide] > 0 ? u[U.glide] : ghost.cssH;
         if (asShown) {
-          const pass = frame.encoder.beginRenderPass({
+          // The buffers still hold the last presented frame, until this one is written to them
+          // ahead of the host's encoder: that frame goes to the GPU now.
+          const encoder = old ? device.createCommandEncoder({ label: 'domloom-ghost' }) : frame.encoder;
+          const pass = encoder.beginRenderPass({
             colorAttachments: [{ view: ghost.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: u[U.bg], g: u[U.bg + 1], b: u[U.bg + 2], a: 1 } }],
           });
           pass.setPipeline(ghostScene.compiled);
-          pass.setBindGroup(0, pictureGroupFor(frame.sourceView));
+          pass.setBindGroup(0, pictureGroupFor(frame.sourceView, old?.view ?? blankView));
           pass.draw(3);
           pass.end();
+          if (old) {
+            device.queue.submit([encoder.finish()]);
+            old.texture.destroy();
+          }
           return;
         }
         let group = blitGroups.get(frame.sourceView);
@@ -416,8 +432,13 @@ export function createCompositor(runtime, stage) {
       }
 
       const compositor = {
-        captureGhost(signal) {
-          return waitForFrame(ghostRequests, null, 250, signal);
+        /** Keeps the picture of now. `goesOn`: as it is in the middle of a motion (see cutShort). */
+        captureGhost(signal, goesOn = false) {
+          return waitForFrame(ghostRequests, null, 250, signal, undefined, goesOn);
+        },
+        /** Whether the old picture is a frame of a motion, just as it was on the screen. */
+        get cutShort() {
+          return Boolean(ghost?.cutShort);
         },
         get sourceVersion() {
           return sourceVersion;
@@ -511,9 +532,9 @@ export function createCompositor(runtime, stage) {
           }
 
           const captures = ghostRequests.size && frame.sourceReady ? [...ghostRequests] : null;
-          if (captures) captureGhost(frame);
+          if (captures) captureGhost(frame, captures.some((waiter) => waiter.take));
 
-          const scene = stage._step(frame.now, dt);
+          const scene = stage._step(frame.now, dt, Boolean(captures && ghost.cutShort));
           const prepare = ghost && frame.sourceReady && scene.uniforms[U.wipeActive]
             ? primitives.get(scene.uniforms[U.wipeStyle])?.cut?.prepare?.(scene) : null;
           // The items, the slots of the cut's compute pass, the parts of the items.
@@ -533,7 +554,8 @@ export function createCompositor(runtime, stage) {
             groups = new WeakMap();
             pictureGroups = new WeakMap();
             // Earlier frames have been submitted. WebGPU keeps their storage alive until completion.
-            previous.destroy();
+            // (The old picture taken in this frame has not: it reads the buffer still.)
+            if (!captures) previous.destroy();
           }
           lastNow = stage._needsFrames() ? frame.now : NaN;
           uniforms.fill(0);
@@ -598,10 +620,13 @@ export function createCompositor(runtime, stage) {
             // The input mapper must see the field of the frame that was drawn.
             field: field.active ? fieldCopy : null,
             opening: scene.opening ?? null,
+            // Whether the old picture is in it too.
+            held: scene.held,
             // Chrome's own stretches the content of a canvas kept taller than it (see heightOf): a
             // point of the picture is that much lower in it.
             fill: !apart && frame.cssHeight > 0 && tall > 0 ? frame.cssHeight / tall : 1,
-            // Where the picture ends in a canvas that has grown since (a transition has the old one too).
+            // Where the picture ends in a canvas that has grown since (a transition, or a body that
+            // shuts, has the old one too).
             bottom: scene.turning ? Infinity : uniforms[U.source + 1] + uniforms[U.source + 2],
           } : null;
 

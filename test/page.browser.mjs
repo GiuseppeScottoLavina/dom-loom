@@ -693,6 +693,92 @@ async function run(path, browser, url) {
     }
   }
 
+  if (path === 'native') await check(`${path}: the stages in a turning view rest, so the view is copied a few times and not at every frame`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
+    await turn.waitForTimeout(1500);
+    const r = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      const seen = { frames: 0, copies: { old: 0, new: 0 }, drawn: { old: 0, new: 0 }, after: 0 };
+      let phase = 'old';
+      let fresh = null;
+      const copy = GPUQueue.prototype.drawElementImageToTexture;
+      GPUQueue.prototype.drawElementImageToTexture = function (source, ...rest) {
+        if (source.source.parentElement?.parentElement === view && phase !== 'after') seen.copies[phase]++;
+        return copy.call(this, source, ...rest);
+      };
+      const current = GPUCanvasContext.prototype.getCurrentTexture;
+      GPUCanvasContext.prototype.getCurrentTexture = function () {
+        const { canvas } = this;
+        if (canvas.parentElement === view) seen.frames++;
+        else if (phase === 'after') seen.after += canvas.parentElement === fresh ? 1 : 0;
+        else if (view.contains(canvas)) seen.drawn[phase]++;
+        return current.call(this);
+      };
+      // The stage of each view is woken at every frame, as a motion of its own would do.
+      const old = document.querySelector('#inner');
+      let done = false;
+      (function poke() {
+        if (phase === 'old') old.wake();
+        if (!done) requestAnimationFrame(poke);
+      })();
+      await view.transition(() => {
+        phase = 'new';
+        const next = window.recipes();
+        next.insertAdjacentHTML('afterbegin', '<loom-stage id="fresh" loading="eager"><p>Fresh</p><progress value="0.7"></progress></loom-stage>');
+        fresh = next.querySelector('#fresh');
+        document.querySelector('#lab').replaceWith(next);
+      }, { direction: -1 });
+      phase = 'after';
+      seen.renderer = fresh.dataset.renderer;
+      // Its line of light passes now: some forty frames.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      done = true;
+      return seen;
+    });
+    assert.ok(r.frames > 30, `frames of the turn: ${r.frames}`);
+    assert.ok(r.copies.old >= 1 && r.copies.old <= 3, `copies of the view that leaves: ${r.copies.old}`);
+    assert.ok(r.copies.new >= 1 && r.copies.new <= 8, `copies of the new view: ${JSON.stringify(r)}`);
+    assert.equal(r.renderer, 'webgpu', 'the new view\'s stage started during the turn');
+    assert.ok(r.after > 15, `its motion runs after the turn: ${r.after} frames`);
+    await turn.close();
+  });
+
+  if (path === 'native') await check(`${path}: a stage that stays in the view during a change (stay) shows what changed in it, and a transition of its own ends`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
+    await turn.waitForTimeout(1200);
+    const r = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      const inner = document.querySelector('#inner');
+      const canvas = inner.querySelector('canvas');
+      let updated = false;
+      let drawn = 0;
+      const current = GPUCanvasContext.prototype.getCurrentTexture;
+      GPUCanvasContext.prototype.getCurrentTexture = function () {
+        if (updated && this.canvas === canvas) drawn++;
+        return current.call(this);
+      };
+      let ended = 0;
+      const start = performance.now();
+      await view.transition(async () => {
+        updated = true;
+        // An app may wait for it: it must not wait for the end of the turn.
+        await inner.transition(() => inner.insertAdjacentHTML('beforeend', '<p>Added during the turn</p>'));
+        ended = performance.now() - start;
+      }, { stay: true });
+      const during = drawn;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { ended, during, renderer: inner.dataset.renderer, same: canvas === inner.querySelector('canvas'), height: Math.abs(canvas.getBoundingClientRect().height - inner.querySelector('.loom-source').offsetHeight) };
+    });
+    assert.ok(r.ended > 0 && r.ended < 1000, `the inner transition ended after ${r.ended} ms`);
+    assert.ok(r.during >= 1, `the stage was drawn with its change during the turn: ${r.during}`);
+    assert.ok(r.same && r.renderer === 'webgpu' && r.height < 1, JSON.stringify(r));
+    await turn.close();
+  });
+
   if (path === 'native') await check(`${path}: while the view transition holds the view, a stage outside the page stage stays live`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
