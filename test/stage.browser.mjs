@@ -340,7 +340,10 @@ async function run(path, browser, url) {
       for (let i = 0; i < 3; i++) {
         const ready = await p.evaluate(() => { const s = document.querySelector('#loadout'); s.toggleAttribute('static', true); return s.ready; });
         assert.equal(ready, 'dom');
-        assert.deepEqual(await holds(p), { ...before, renderer: 'dom', canvases: 0 }, `HTML, round ${i}`);
+        // On the GPU the content is as tall as whole pixels of the screen.
+        const html = await holds(p);
+        assert.ok(Math.abs(html.height - before.height) <= 1, `${html.height} px tall in HTML, ${before.height} px on the GPU`);
+        assert.deepEqual(html, { ...before, height: html.height, renderer: 'dom', canvases: 0 }, `HTML, round ${i}`);
         await p.waitForTimeout(150);
         assert.equal(await p.evaluate(() => document.querySelector('#loadout').dataset.renderer), 'dom', 'and it stays so');
         assert.equal(await p.evaluate(() => { const s = document.querySelector('#loadout'); s.removeAttribute('static'); return s.ready; }), 'webgpu');

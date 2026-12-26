@@ -108,13 +108,17 @@ function build() {
       for (const { name, pair } of cases) if (/cell that it fills/.test(name)) for (const { el } of pair) el.lastElementChild.textContent = words;
       await wait(400);
     },
-    /** The stages whose box is not the one of the plain markup, or whose canvas is not as wide as they are. */
+    /**
+     * The stages whose box is not the one of the plain markup, or whose canvas is not as wide as they are:
+     * it may go on to the end of the pixel its stage ends in, and no further.
+     */
     wrong: () => cases.flatMap(({ name, pair }) => {
       const [own, plain] = pair.map(({ stage }) => stage.getBoundingClientRect());
       const canvas = pair[0].stage.querySelector('canvas');
       const size = (r) => `${Math.round(r.width)}x${Math.round(r.height)}`;
       if (Math.abs(own.width - plain.width) > 1 || Math.abs(own.height - plain.height) > 1) return [`${name}: ${size(own)}, not ${size(plain)}`];
-      return canvas && canvas.offsetWidth !== pair[0].stage.clientWidth ? [`${name}: a canvas of ${canvas.offsetWidth} px`] : [];
+      const over = canvas ? canvas.getBoundingClientRect().width - own.width : 0;
+      return over < -0.51 || over >= 1 ? [`${name}: a canvas ${over.toFixed(2)} px wider than its stage`] : [];
     }),
     /** Where the right end of a stage's button is on the page. */
     async end(i) {

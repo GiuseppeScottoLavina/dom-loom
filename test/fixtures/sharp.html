@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Text as sharp as the page's own</title>
+<link rel="stylesheet" href="/src/loom.css">
+<style>
+  /* Sizes that are no whole pixels, at any density: as in a page of real text. */
+  body { margin: 0; background: #070b1c; color: #e8f1ff; font: 15px/1.37 system-ui, sans-serif; }
+  main { display: grid; gap: 13.3px; padding: 10.7px; }
+  .row { display: flex; gap: 10.3px; }
+  .cells { display: grid; grid-template-columns: 1fr 1.13fr; gap: 9.7px; }
+  .tall { height: 121.3px; }
+  p { margin: 0; }
+</style>
+<main>
+  <loom-stage id="block"><p>A block of text, on as many lines as it takes, in a panel as wide as the page.</p><p>And another line.</p></loom-stage>
+  <div class="row"><loom-stage id="hug" bare><p>As wide as its content</p></loom-stage><p>Next to it, plain text.</p></div>
+  <div class="cells"><loom-stage id="cell"><p>In a column of a grid.</p></loom-stage><div class="tall"><loom-stage id="fill" fill><p>It fills its parent.</p></loom-stage></div></div>
+</main>
+<script type="module">
+  // ?html: the same page without WebGPU, to compare with.
+  if (new URLSearchParams(location.search).has('html')) Object.defineProperty(navigator, 'gpu', { value: undefined });
+  await import('/src/index.js');
+</script>
+</html>

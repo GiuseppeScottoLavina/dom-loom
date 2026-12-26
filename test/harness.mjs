@@ -19,13 +19,13 @@ export async function startServer() {
   return { server, url: `http://127.0.0.1:${port}/` };
 }
 
-export async function launch({ polyfill = false, headless = true } = {}) {
+export async function launch({ polyfill = false, headless = true, args: more = [] } = {}) {
   const executablePath = [
     process.env.CHROME_PATH,
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     chromium.executablePath(),
   ].find((path) => path && existsSync(path));
-  const args = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'];
+  const args = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', ...more];
   if (polyfill) args.push('--disable-features=CanvasDrawElement');
   // Extra flags, for example a software WebGPU in CI.
   if (process.env.CHROME_ARGS) args.push(...process.env.CHROME_ARGS.split(/\s+/).filter(Boolean));

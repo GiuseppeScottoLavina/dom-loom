@@ -73,6 +73,44 @@ const SHORTER_MS = 500;
 // in the WebGPU look (see #enhance), before it goes on without it.
 const FIRST_PICTURE_MS = 3000;
 const SWITCH_PICTURE_MS = 3000;
+// The most canvas pixels per CSS pixel of a stage at rest. On Chrome's own HTML-in-Canvas the GPU draws
+// the content; the polyfill draws it on the main thread, and no sharper than 3.
+const DENSITY = { native: 4, polyfill: 3 };
+
+/** Whether the page runs on the browser's own HTML-in-Canvas. */
+const isNative = () => String(runtimeMode() ?? '').startsWith('native');
+
+/**
+ * So many pixels of the screen, in CSS pixels. A layout rounds down to 1/64 of one: 704 / 2.625 px were
+ * 703.98 of them, and could take 703 on the screen. So a length that is no whole 1/64 gets a hair more.
+ */
+const screenPixels = (count) => {
+  const px = count / devicePixelRatio;
+  return Number.isInteger(px * 64) ? px : px + 0.005 / devicePixelRatio;
+};
+
+/**
+ * A length in CSS pixels, rounded up to whole pixels of the screen. Chrome's own HTML-in-Canvas
+ * scales the content to the canvas, which has whole pixels: 703.5 px of content drawn 704 px tall had
+ * every line of text blurred.
+ */
+const wholePixels = (px) => screenPixels(Math.ceil(px * devicePixelRatio - 0.02));
+
+/**
+ * offsetHeight, clientWidth or clientHeight of a box with its fraction (they are rounded), whatever
+ * its transform.
+ */
+function exact(el, name) {
+  const style = getComputedStyle(el);
+  const side = name.endsWith('Width') ? 'width' : 'height';
+  const ends = side === 'width' ? ['Left', 'Right'] : ['Top', 'Bottom'];
+  const px = (property) => parseFloat(style[property]) || 0;
+  const border = ends.reduce((sum, end) => sum + px(`border${end}Width`), 0);
+  let size = px(side);
+  if (style.boxSizing !== 'border-box') size += ends.reduce((sum, end) => sum + px(`padding${end}`), border);
+  if (name.startsWith('client')) size -= border;
+  return Math.abs(size - el[name]) < 1 ? size : el[name];
+}
 
 /**
  * A shape that was already flowing keeps its pace and slows down to the end, instead of starting
@@ -209,20 +247,31 @@ function moveSource(parent, source, before = null) {
  */
 const started = new Set();
 let windowWidth = 0;
+let sameDensity = null;
 function followWindow() {
   const turned = innerWidth !== windowWidth;
   windowWidth = innerWidth;
+  followDensity();
   LoomStage._follow([...started], turned);
+}
+/** A window dragged to a screen of another density has the same size: no resize event tells. */
+function followDensity(on = true) {
+  sameDensity?.removeEventListener('change', followWindow);
+  sameDensity = on ? matchMedia(`(resolution: ${devicePixelRatio}dppx)`) : null;
+  sameDensity?.addEventListener('change', followWindow);
 }
 function follow(stage, signal) {
   if (!started.size) {
     windowWidth = innerWidth;
     globalThis.addEventListener('resize', followWindow, { passive: true });
+    followDensity();
   }
   started.add(stage);
   signal.addEventListener('abort', () => {
     started.delete(stage);
-    if (!started.size) globalThis.removeEventListener('resize', followWindow);
+    if (started.size) return;
+    globalThis.removeEventListener('resize', followWindow);
+    followDensity(false);
   }, { once: true });
 }
 
@@ -253,6 +302,10 @@ function holdToasts(region) {
  */
 export class LoomStage extends ElementBase {
   #source = null;
+  /** The density of the screen that the size of the content is made for (see #onPixels). */
+  #density = 0;
+  /** The width of the stage that the canvas was given (see #setWidth). */
+  #given = 0;
   #canvas = null;
   #host = null;
   #compositor = null;
@@ -379,7 +432,7 @@ export class LoomStage extends ElementBase {
    * thread (a quarter of the pixels of a DPR-2 screen, measured on an iPad: from 22 frames lost
    * to 9 while the old view's picture was made), and the display's own density over a
    * browser's own HTML-in-Canvas, which draws them on the GPU. Every other stage keeps the
-   * display's density (at most 2), and a page stage at rest is plain HTML.
+   * display's density (see DENSITY), and a page stage at rest is plain HTML.
    */
   get transitionDpr() {
     return this.#turnDpr(String(runtimeMode() ?? this.dataset.mode ?? '').startsWith('native'));
@@ -387,7 +440,7 @@ export class LoomStage extends ElementBase {
 
   #turnDpr(native) {
     const value = parseFloat(this.getAttribute('transition-dpr') ?? '');
-    // Every stage's canvas is at most 2 pixels per CSS pixel.
+    // In motion, more than 2 pixels per CSS pixel cost more than they show.
     const full = Math.min(devicePixelRatio || 1, 2);
     if (value > 0) return Math.min(value, full);
     return native ? full : Math.min(1, full);
@@ -873,7 +926,7 @@ export class LoomStage extends ElementBase {
       const version = compositor.sourceVersion;
       if (!transition.ghosted) this.#finishVisual(signal);
       else this.#holdHeight(signal);
-      const tall = this.#source?.offsetHeight;
+      const tall = this.#contentHeight();
       await update?.();
       if (signal.aborted) return;
       this.#aimHeight(signal, transition.cut ? transition.ms : FLIGHT_MS);
@@ -885,7 +938,7 @@ export class LoomStage extends ElementBase {
         const now = this.#rectsOf(scopes);
         if (r && this.#glide?.owner === signal && scopeBefore.length && now.length && scopes.every((el) => this.#columnOf(el)[1] >= this.#source.clientWidth - 1)) {
           const [from, to] = [bottom(scopeBefore), bottom(now)];
-          if (Math.abs(to - from) > 0.5 && Math.abs(to - from - (this.#source.offsetHeight - tall)) < 1) transition.slide = { from, to };
+          if (Math.abs(to - from) > 0.5 && Math.abs(to - from - (this.#contentHeight() - tall)) < 1) transition.slide = { from, to };
         }
       }
       // Map presses to where the moving elements are shown, even while the new
@@ -928,7 +981,7 @@ export class LoomStage extends ElementBase {
         }
       }
       this.play(sound ?? (!transition.cut ? 'shuffle' : scopes ? 'swipe' : 'whoosh'));
-      if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
+      if (!(await painted(compositor, version, signal, this.#contentHeight())) || signal.aborted) return;
       transition.pending = false;
       this.#letHeightGo(signal);
       if (this.page) this.#capFrames();
@@ -1025,7 +1078,7 @@ export class LoomStage extends ElementBase {
       change.rect = before ?? this.#layoutRect(el);
       change.ghosted = true;
       this.wake();
-      if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return true;
+      if (!(await painted(compositor, version, signal, this.#contentHeight())) || signal.aborted) return true;
       change.pending = false;
       this.wake();
       return true;
@@ -1123,7 +1176,7 @@ export class LoomStage extends ElementBase {
           .filter((r) => r[2] > 0 && r[3] > 0 && r[1] < reflow.line + 2 * reflow.height);
       }
       this.play(reflow.open ? 'open' : 'close');
-      if (!(await painted(compositor, version, signal, this.#source?.offsetHeight)) || signal.aborted) return;
+      if (!(await painted(compositor, version, signal, this.#contentHeight())) || signal.aborted) return;
       reflow.pending = false;
       this.#letHeightGo(signal);
       this.wake();
@@ -1165,10 +1218,10 @@ export class LoomStage extends ElementBase {
     }
     const { height, overflow } = this.style;
     const now = parseFloat(getComputedStyle(this).height);
-    const panel = this.page ? now : tall ?? this.#source.offsetHeight;
+    const panel = this.page ? now : tall ?? this.#contentHeight();
     this.#glide = { owner, held: true, start: NaN, ms: 0, ease: null, inline: { height, overflow }, cover: parseFloat(canvas.style.height), now, from: now, to: now, panel, panelFrom: panel, panelTo: panel, edge: this.#edge(), timer: 0 };
     this.style.height = `${now}px`;
-    if (!this.page) this.style.overflow = 'visible clip';
+    if (!this.page) this.style.overflow = isNative() ? 'clip' : 'visible clip';
   }
 
   /**
@@ -1181,7 +1234,7 @@ export class LoomStage extends ElementBase {
     const glide = this.#glide;
     if (glide) {
       // Already on its way: to the new height, from where it is.
-      if (glide.room && source.offsetHeight === glide.room.height) return;
+      if (glide.room && this.#contentHeight() === glide.room.height) return;
       const { held, room, ms } = glide;
       const owner = held && !room ? glide.owner : {};
       if (owner !== glide.owner) this.#holdHeight(owner);
@@ -1190,7 +1243,7 @@ export class LoomStage extends ElementBase {
       return;
     }
     const was = parseFloat(this.#canvas.style.height);
-    const by = source.offsetHeight - was;
+    const by = this.#contentHeight() - was;
     const [, top, , height] = this.#layoutRect(el, source.getBoundingClientRect());
     if (by < 2 || by > height + 48 || this.#columnOf(el)[1] < source.clientWidth - 1) return;
     const owner = {};
@@ -1199,7 +1252,7 @@ export class LoomStage extends ElementBase {
     this.#aimHeight(owner, this.skin.durations.reveal, easeOutCubic);
     // Something is moving across the panel: what is under the element is not led down as well.
     if (this.#transition) this.#letHeightGo(owner);
-    else if (this.#glide) this.#glide.room = { el, top, by, was, height: source.offsetHeight, version: this.#compositor.sourceVersion, until: performance.now() + 600 };
+    else if (this.#glide) this.#glide.room = { el, top, by, was, height: this.#contentHeight(), version: this.#compositor.sourceVersion, until: performance.now() + 600 };
     // Until the first frame tells: what is under the element is still shown where it was.
     if (this.#glide?.room) this.#slides.push([0, top + by, source.offsetWidth, BELOW, -by]);
   }
@@ -1208,7 +1261,7 @@ export class LoomStage extends ElementBase {
   #followContent() {
     const glide = this.#glide;
     if (!glide || glide.held || this.page || this.#reflow || this.#changes.length || this.#transition) return;
-    if (Math.abs(this.#source.offsetHeight - glide.panelTo) < 0.5) return;
+    if (Math.abs(this.#contentHeight() - glide.panelTo) < 0.5) return;
     const owner = {};
     this.#holdHeight(owner);
     this.#aimHeight(owner, this.skin.durations.reveal, easeOutCubic);
@@ -1241,7 +1294,7 @@ export class LoomStage extends ElementBase {
     this.style.height = `${glide.now}px`;
     glide.cover = cover;
     this.#fitCanvas();
-    const panelTo = this.#source.offsetHeight;
+    const panelTo = this.#contentHeight();
     if (Math.abs(to - glide.now) < 0.5 && Math.abs(panelTo - glide.panel) < 0.5) {
       this.#endHeight();
       return;
@@ -1265,7 +1318,7 @@ export class LoomStage extends ElementBase {
 
   /** @internal The height of the content while the canvas is taller than it; 0 when it fills the canvas. */
   get _tall() {
-    return (this.#glide || this.#settling) && !this.page ? this.#source.offsetHeight : 0;
+    return (this.#glide || this.#settling) && !this.page ? this.#contentHeight() : 0;
   }
 
   /** A frame of it: true until it ends. The page is laid out after what the frame reads. */
@@ -1463,9 +1516,7 @@ export class LoomStage extends ElementBase {
   /** Whether the stage gets narrower without its canvas: it is as wide as its content. */
   #asContent() {
     const { clientWidth } = this;
-    this.#canvas.style.marginRight = '-100000px'; // see #contentWidth
-    const own = this.clientWidth;
-    this.#canvas.style.marginRight = '';
+    const own = this.#without((stage) => stage.clientWidth);
     return own < clientWidth;
   }
 
@@ -1476,7 +1527,11 @@ export class LoomStage extends ElementBase {
     for (const stage of stages) {
       // Before the ResizeObservers are told, so that no stage changes its size during their round
       // (WebKit, when the screen is turned).
-      if (!stage.#hidden() && stage.#canvas.style.width !== `${stage.clientWidth}px`) stage.#fitCanvas();
+      if (stage.#hidden()) continue;
+      // Its canvas needs other pixels, whether its size changes or not.
+      if (isNative() && stage.#density !== devicePixelRatio) stage.wake();
+      else if (Math.abs(stage.#ownWidth() - stage.#given) < 0.1) continue;
+      stage.#fitCanvas();
     }
   }
 
@@ -1492,15 +1547,16 @@ export class LoomStage extends ElementBase {
       stage.#unasked = stage.#hidden();
       return !stage.#unasked;
     });
+    const fit = (width) => (isNative() ? width : Math.ceil(width - 0.01));
     const [most, least] = ['max-content', 'min-content'].map((width) => {
       for (const stage of stages) stage.#source.style.width = width;
-      return stages.map((stage) => `${Math.ceil(parseFloat(getComputedStyle(stage.#source).width) - 0.01)}px`);
+      return stages.map((stage) => `${fit(parseFloat(getComputedStyle(stage.#source).width))}px`);
     });
-    stages.forEach((stage, i) => Object.assign(stage.#canvas.style, { width: most[i], minWidth: least[i], maxWidth: '100%' }));
-    const widths = stages.map((stage) => `${stage.clientWidth}px`);
+    stages.forEach((stage, i) => Object.assign(stage.#canvas.style, { width: most[i], minWidth: least[i], maxWidth: '100%', marginRight: '' }));
+    const widths = stages.map((stage) => stage.#ownWidth());
     stages.forEach((stage, i) => {
-      Object.assign(stage.#canvas.style, { width: widths[i], minWidth: '', maxWidth: '' });
-      stage.#source.style.width = widths[i];
+      Object.assign(stage.#canvas.style, { minWidth: '', maxWidth: '' });
+      stage.#setWidth(widths[i]);
     });
     for (const stage of stages) stage.#fitCanvas();
   }
@@ -1515,7 +1571,7 @@ export class LoomStage extends ElementBase {
     if (!canvas || this.#hidden()) return;
     if (this.#widthLate || this.#unasked) this.#followWidth();
     const compositor = this.#compositor;
-    const height = this.#source.offsetHeight;
+    const height = this.#contentHeight();
     const box = parseFloat(canvas.style.height);
     const tall = Math.min(compositor?.height ?? 0, box);
     // A motion has the height in its own hands; and far out of view no picture comes. Just out of
@@ -1544,8 +1600,10 @@ export class LoomStage extends ElementBase {
   #fitCanvas(tall = 0) {
     const canvas = this.#canvas;
     if (!canvas) return;
-    const width = `${this.#contentWidth()}px`;
-    if (this.#source.style.width !== width) this.#source.style.width = canvas.style.width = width;
+    const again = this.#onPixels();
+    const width = this.#contentWidth();
+    // (A page stage has both from #placeCanvas and #enterPage.)
+    if (this.page ? Math.abs(width - parseFloat(this.#source.style.width)) >= 1 : again || Math.abs(width - this.#given) >= 0.1) this.#setWidth(width);
     // fill: the parent sets the stage's height, and the content takes all of it. In the parent's
     // layout the canvas counts for what the content needs and no more (the rest is a negative
     // margin): as tall as the parent once was, it would not let it get shorter.
@@ -1553,21 +1611,20 @@ export class LoomStage extends ElementBase {
     let needs = 0;
     if (fill) {
       this.#source.style.minHeight = '';
-      needs = this.#source.offsetHeight;
+      needs = this.#contentHeight();
       canvas.style.marginBottom = `${needs - parseFloat(canvas.style.height)}px`;
-      this.#source.style.minHeight = `${this.clientHeight}px`;
+      this.#source.style.minHeight = `${isNative() ? wholePixels(exact(this, 'clientHeight')) : this.clientHeight}px`;
     } else if (canvas.style.marginBottom) canvas.style.marginBottom = '';
-    const height = Math.max(this.#source.offsetHeight, this.#glide?.cover ?? 0, tall);
-    const h = `${height}px`;
+    const height = Math.max(this.#contentHeight(), this.#glide?.cover ?? 0, tall);
     if (fill) canvas.style.marginBottom = `${needs - height}px`;
-    if (canvas.style.height === h) return;
+    if (Math.abs(parseFloat(canvas.style.height) - height) < 0.1) return;
     // The frame being drawn still has the old size. Until one of the new size is drawn,
     // the old picture keeps its scale, pinned to the top (base.css): cut when the stage
     // shrinks, short when it grows, never squashed.
     const shrinks = height < parseFloat(canvas.style.height);
     canvas.style.objectFit = shrinks ? 'cover' : 'contain';
     canvas.style.objectPosition = shrinks && this.#onBottom() ? 'bottom' : '';
-    canvas.style.height = h;
+    canvas.style.height = `${height}px`;
   }
 
   /** A page's toasts stand on the bottom of the viewport: when they get shorter, it is from the top. */
@@ -1588,23 +1645,69 @@ export class LoomStage extends ElementBase {
    */
   #contentWidth() {
     const canvas = this.#canvas;
-    if (!this.overlay || !canvas) return this.clientWidth;
+    if (!this.overlay || !canvas) return this.#ownWidth();
     // A width of its own (a drawer's, set by the page) is what is left without the canvas. A margin
     // takes the canvas out, not a width of 0: the polyfill's layer is as wide as the canvas, and
     // Firefox does not lay it out again when only the canvas gets its width back. The layer stayed
     // 0 px wide, and no press reached the content.
-    canvas.style.marginRight = '-100000px';
-    const own = this.clientWidth;
-    canvas.style.marginRight = '';
+    const own = this.#without((stage) => stage.#ownWidth());
     if (own > 0) return own;
     const source = this.#source;
     const was = source.style.width;
     source.style.width = 'max-content';
-    const width = source.offsetWidth;
+    const width = isNative() ? exact(source, 'offsetWidth') : source.offsetWidth;
     source.style.width = was;
     // Clear of the sides of the screen, as anchor() places it; a drawer stands against one.
     const sides = /^(left|right)$/.test(this.getAttribute('overlay')) ? 0 : 16;
     return Math.min(width, document.documentElement.clientWidth - sides);
+  }
+
+  /** The width the stage gives its content. */
+  #ownWidth() {
+    return isNative() ? exact(this, 'clientWidth') : this.clientWidth;
+  }
+
+  /** What a stage is like without its canvas: a margin takes it out (see #contentWidth). */
+  #without(read) {
+    const { style } = this.#canvas;
+    const { marginRight } = style;
+    style.marginRight = '-100000px';
+    const value = read(this);
+    style.marginRight = marginRight;
+    return value;
+  }
+
+  /**
+   * Gives the canvas and the content a width: on Chrome's own HTML-in-Canvas, rounded up to whole
+   * pixels of the screen. In the layout the canvas counts for the width it was asked: a column as wide
+   * as what is in it would get wider with it, and the canvas again, without end. What sticks out, less
+   * than a pixel, is cut (base.css).
+   */
+  #setWidth(width, { style } = this.#canvas) {
+    const whole = isNative() ? wholePixels(width) : width;
+    this.#given = width;
+    this.#source.style.width = style.width = `${whole}px`;
+    style.marginRight = whole > width ? `${width - whole}px` : '';
+  }
+
+  /** The height of the content. A page stage gives its own a height (a window of the view). */
+  #contentHeight() {
+    const source = this.#source;
+    if (!source || this.page || !isNative()) return source?.offsetHeight;
+    // Whole pixels already (#onPixels), but a computed style has six digits.
+    return screenPixels(Math.round(exact(source, 'offsetHeight') * devicePixelRatio));
+  }
+
+  /**
+   * On Chrome's own HTML-in-Canvas, the content is as many whole pixels of the screen tall as it
+   * needs (see wholePixels): the canvas has its size, and shows it as sharp as the page would.
+   * Returns whether the density has changed.
+   */
+  #onPixels() {
+    if (this.#density === devicePixelRatio || this.page || !isNative()) return false;
+    this.#density = devicePixelRatio;
+    this.#source.style.height = `calc-size(auto, round(up, size - ${0.02 / devicePixelRatio}px, ${1 / devicePixelRatio}px) + ${screenPixels(1) - 1 / devicePixelRatio}px)`;
+    return true;
   }
 
   /**
@@ -1656,7 +1759,7 @@ export class LoomStage extends ElementBase {
   async _settled(ms = 500) {
     const compositor = this.#compositor;
     if (!compositor) return;
-    await compositor.waitForSource(compositor.sourceVersion, ms, undefined, this.#source.offsetHeight);
+    await compositor.waitForSource(compositor.sourceVersion, ms, undefined, this.#contentHeight());
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 
@@ -3121,8 +3224,10 @@ export class LoomStage extends ElementBase {
       this.#hugs = null;
       this.#unasked = this.#hidden();
       const natural = parseFloat(getComputedStyle(this).width);
-      source.style.width = canvas.style.width = `${this.#contentWidth()}px`;
-      canvas.style.height = `${source.offsetHeight}px`;
+      this.#density = 0;
+      this.#onPixels();
+      this.#setWidth(this.#contentWidth(), canvas);
+      canvas.style.height = `${this.#contentHeight()}px`;
       source.setAttribute('drawable', '');
       this.#inPlace(canvas, () => {
         this.insertBefore(canvas, source);
@@ -3134,7 +3239,7 @@ export class LoomStage extends ElementBase {
       this.#canvas = canvas;
       // As wide as its content, 119.3 px: in 119 px its text would go on to a second line.
       if (!this.overlay && natural - this.clientWidth > 0.01 && (this.#hugs = this.#asContent())) {
-        source.style.width = canvas.style.width = `${Math.ceil(natural)}px`;
+        this.#setWidth(isNative() ? natural : Math.ceil(natural));
         this.#fitCanvas();
       } else if (this.hasAttribute('fill')) {
         // Its content is as tall as the stage from the first frame, not stretched to it in that one.
@@ -3147,7 +3252,7 @@ export class LoomStage extends ElementBase {
       await Promise.resolve();
       // An overlay stage (in a dialog, a popover) is transparent around its panel; a bare
       // stage has no panel, and the page shows through it.
-      const host = await runtime.api.createHost(canvas, source, { maxDpr: 2, interposer: true, device: sharedDevice, alphaMode: this.#alphaMode() });
+      const host = await runtime.api.createHost(canvas, source, { maxDpr: isNative() ? DENSITY.native : DENSITY.polyfill, interposer: true, device: sharedDevice, alphaMode: this.#alphaMode() });
       if (generation !== this.#generation) {
         host.destroy();
         return 'dom';
@@ -3271,6 +3376,7 @@ export class LoomStage extends ElementBase {
     if (canvas && this.#source) {
       this.#source.removeAttribute('drawable');
       this.#source.style.width = '';
+      this.#source.style.height = '';
       this.#source.style.minHeight = '';
       this.#inPlace(canvas, () => {
         moveSource(this, this.#source, canvas.parentNode === this ? canvas : null);

@@ -2,6 +2,14 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.15 - unreleased
+
+### Fixed
+
+- The text of a stage is as sharp as the page's own, whatever the screen. It was drawn at 2 canvas pixels per CSS pixel at most, and enlarged on denser screens: a phone (2.6 on a Pixel, 3 on an iPhone), Windows above 200 %, a page zoomed in. Now it is up to 4 on Chrome's own HTML-in-Canvas and up to 3 on the polyfill.
+- On Chrome's own HTML-in-Canvas, text is no longer blurred when a stage's content is not a whole number of screen pixels tall or wide, at any density. Its picture was scaled by a fraction of a pixel to fit the canvas. That was about half of the guide's examples on a Mac, and more on Windows at 125 %, 150 % or 175 %.
+- A stage follows a change of the density alone, such as a window dragged to another screen: its canvas gets the new screen's pixels at once, not at its next change.
+
 ## 0.9.14 - 2026-12-26
 
 ### Added
