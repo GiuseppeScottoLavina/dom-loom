@@ -19,6 +19,18 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
   <link rel="stylesheet" href="./guide.css">
+  <script type="speculationrules">{ "prefetch": [{ "where": { "selector_matches": ".pages a, #guide-pager a" }, "eagerness": "moderate" }] }</script>
+  <script>
+    // Which way the reader goes, for the change of page in guide.css.
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      const from = globalThis.navigation?.activation?.from?.url;
+      if (!viewTransition?.types || !from) return;
+      const pages = [...document.querySelectorAll('.side .pages a')];
+      const at = (url) => pages.findIndex((a) => a.pathname === new URL(url).pathname.replace(/index.html$/, ''));
+      const way = at(location.href) - at(from);
+      if (way) viewTransition.types.add(way > 0 ? 'next' : 'previous');
+    });
+  </script>
   <script data-after-styles>for (const font of document.fonts) font.load();</script>
   <script type="module" src="./guide.js"></script>
 </head>
@@ -63,6 +75,7 @@
           <li><a href="#styles">Page turn and melt</a></li>
           <li><a href="#page">A page stage for an app's views</a></li>
           <li><a href="#discard">Remove and add with motion</a></li>
+          <li><a href="#interrupt">One change after another</a></li>
           <li><a href="#reference">Options</a></li>
         </ol>
       </nav>
@@ -95,6 +108,7 @@
           <li><a href="#styles">Page turn and melt</a></li>
           <li><a href="#page">A page stage for an app's views</a></li>
           <li><a href="#discard">Remove and add with motion</a></li>
+          <li><a href="#interrupt">One change after another</a></li>
           <li><a href="#reference">Options</a></li>
         </ol>
       </nav>
@@ -451,6 +465,7 @@ nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
       <ul>
         <li>The update waits for a press under way, 1.2 seconds at most, so its click is not lost.</li>
         <li>On the polyfill the transition is drawn with one canvas pixel per CSS pixel: <code class="short">transition-dpr="2"</code> on the stage makes it sharper and heavier, <code class="short">transition-dpr="0.5"</code> lighter. On Chrome’s own HTML-in-Canvas it has the screen’s density. <code class="short">stage.transitionDpr</code> tells the value in use.</li>
+        <li>The stages in the view hold still while it turns, and move again as soon as it has.</li>
         <li>When the page has its HTML back, a line of light crosses the stages of the new view. <code class="short">boot="none"</code> leaves it out.</li>
         <li>For the length of the transition the view lies over a sticky header that has no <code class="short">z-index</code>. Do not put a <code class="short">transform</code> or a <code class="short">filter</code> on an element around a page stage.</li>
       </ul>
@@ -526,6 +541,13 @@ stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
       <p>
         The same <code class="short">exit</code> works in a transition: <code>stage.transition(update, { morph: elements, exit: 'shatter' })</code>
         breaks the elements of <code class="short">morph</code> that the update removes.
+      </p>
+
+      <h2 id="interrupt">One change after another <a class="anchor" href="#interrupt" aria-label="Link to “One change after another”">#</a></h2>
+      <p>
+        A change asked for while the last one is still moving does not wait for it. Elements in flight, shapes that flow, and
+        a <code class="short">&lt;details&gt;</code> on its way open or shut go on from where they are on the screen. A cut (the blade,
+        <code class="short">'curl'</code>, <code class="short">'melt'</code>) starts from the finished view.
       </p>
 
       <h2 id="reference">Options <a class="anchor" href="#reference" aria-label="Link to “Options”">#</a></h2>

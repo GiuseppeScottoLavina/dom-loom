@@ -283,6 +283,14 @@ async function run(path, browser, url) {
             const b = await page.locator('#magnetic-example [magnetic]').boundingBox();
             await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
           });
+          const uplink = () => page.evaluate(() => [document.querySelector('#uplink').value, document.querySelector('#magnetic-example loom-stage output').textContent]);
+          for (const [action, value, said] of [['boost', 76, /Signal up/], ['abort', 0, /aborted/], ['boost', 0, /Reopen/], ['reopen', 64, /on the line/]]) {
+            await click(page, `#magnetic-example loom-stage [data-do=${action}]`);
+            await page.waitForTimeout(300);
+            const [now, text] = await uplink();
+            assert.equal(now, value, action);
+            assert.match(text, said);
+          }
           await drawn('heat', () => click(page, '#heat-example [data-hit]'));
           assert.ok(await page.locator('#hull').evaluate((e) => e.value) < 93, 'the hit lands');
           await drawn('emissive', () => click(page, '#emissive-example [emissive]:first-child'));
@@ -368,12 +376,53 @@ async function run(path, browser, url) {
   }
 }
 
+/** From one page of the guide to the next: the text moves the way the reader goes, or just changes. */
+async function turns(path, browser, url) {
+  const go = async (reducedMotion) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      addEventListener('pagereveal', ({ viewTransition }) => {
+        window.__turn = viewTransition ? 'other' : 'none';
+        viewTransition?.ready.then(() => { window.__turn = [...viewTransition.types].join() || 'other'; }, (error) => { window.__turn = String(error); });
+        viewTransition?.finished.then(() => { window.__turned = true; });
+      });
+    });
+    const turned = async (act, title) => {
+      await act();
+      await page.waitForFunction((title) => document.title.startsWith(title) && window.__turn && (window.__turn === 'none' || window.__turned), title);
+      return page.evaluate(() => window.__turn);
+    };
+    await page.goto(`${url}guide/controls.html`);
+    await page.evaluate(() => scrollTo(0, 1200));
+    const link = (name) => page.locator('.side .pages a', { hasText: name });
+    const result = [
+      await turned(() => link('Material effects').click(), 'Material effects'),
+      await page.evaluate(() => scrollY),
+      await turned(() => link('Getting started').click(), 'Getting started'),
+      await turned(() => page.goBack(), 'Material effects'),
+    ];
+    await context.close();
+    assert.deepEqual(errors, []);
+    return result;
+  };
+  await check(`${path}: the text of the next page comes in from the side it is on`, async () => {
+    assert.deepEqual(await go('no-preference'), ['next', 0, 'previous', 'next']);
+  });
+  await check(`${path}: with reduced motion the page just changes`, async () => {
+    assert.deepEqual(await go('reduce'), ['none', 0, 'none', 'none']);
+  });
+}
+
 const { server, url } = await startServer();
 try {
   for (const path of only) {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
       await run(path, browser, url);
+      if (pages.includes('index.html')) await turns(path, browser, url);
     } finally {
       await browser.close();
     }

@@ -97,7 +97,10 @@ description: Live examples of DomLoom's optional material effects: letters that 
             stage.transition(() => show(event.target.value), { scope: insignia, style: 'organic' });
           });
         </script>
-        <p class="try">Choose Medic, then Breacher: the eye flows into a cross, and the cross into a shield.</p>
+        <p class="try">
+          Choose Medic, then Breacher: the eye flows into a cross, and the cross into a shield. Do not wait for one to end:
+          the next starts from the shape on the screen.
+        </p>
       </section>
 
       <h2 id="glass">Glass over the content</h2>
@@ -165,17 +168,39 @@ description: Live examples of DomLoom's optional material effects: letters that 
             <label for="uplink">Uplink</label>
             <progress id="uplink" max="100" value="64">64 %</progress>
             <div>
-              <button type="button">Patch hull</button>
-              <button type="button" magnetic>Abort mission</button>
-              <button type="button">Call support</button>
+              <button type="button" data-do="boost">Boost signal</button>
+              <button type="button" data-do="abort" magnetic>Abort mission</button>
+              <button type="button" data-do="reopen">Reopen channel</button>
             </div>
-            <p>The squad has two minutes of air left on this channel.</p>
+            <p><output>The squad is on the line.</output></p>
           </loom-stage>
         </script>
         <script type="text/plain" class="example-js">
           import 'dom-loom/magnetic';
+
+          const stage = document.querySelector('#magnetic-example loom-stage');
+          const uplink = stage.querySelector('progress');
+          const report = stage.querySelector('output');
+          const set = (value, text) => {
+            uplink.value = value;
+            uplink.textContent = `${value} %`;
+            report.textContent = text;
+          };
+          stage.addEventListener('click', (event) => {
+            const action = event.target.closest('button')?.dataset.do;
+            if (action === 'boost') {
+              if (!uplink.value) set(0, 'No answer. Reopen the channel first.');
+              else if (uplink.value < 100) set(Math.min(uplink.value + 12, 100), 'Signal up. They can hear you better.');
+              else set(100, 'Full signal.');
+            }
+            if (action === 'abort') set(0, 'Mission aborted. The channel is shut.');
+            if (action === 'reopen') set(64, 'The squad is on the line.');
+          });
         </script>
-        <p class="try">Point at Abort mission: the bar above it bends down and its neighbours lean in.</p>
+        <p class="try">
+          Point at Abort mission, or tap it: the bar above it bends down and its neighbours lean in. Then press it: the
+          uplink drops to nothing, and Reopen channel brings it back.
+        </p>
       </section>
 
       <h2 id="heat">Heat</h2>

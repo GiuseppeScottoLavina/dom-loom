@@ -19,6 +19,18 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
   <link rel="stylesheet" href="./guide.css">
+  <script type="speculationrules">{ "prefetch": [{ "where": { "selector_matches": ".pages a, #guide-pager a" }, "eagerness": "moderate" }] }</script>
+  <script>
+    // Which way the reader goes, for the change of page in guide.css.
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      const from = globalThis.navigation?.activation?.from?.url;
+      if (!viewTransition?.types || !from) return;
+      const pages = [...document.querySelectorAll('.side .pages a')];
+      const at = (url) => pages.findIndex((a) => a.pathname === new URL(url).pathname.replace(/index.html$/, ''));
+      const way = at(location.href) - at(from);
+      if (way) viewTransition.types.add(way > 0 ? 'next' : 'previous');
+    });
+  </script>
   <script data-after-styles>for (const font of document.fonts) font.load();</script>
   <script type="module" src="./guide.js"></script>
 </head>
@@ -247,7 +259,10 @@ stage.addEventListener(<span class="tok-string">'change'</span>, (event) =&gt; {
             stage.transition(() => show(event.target.value), { scope: insignia, style: 'organic' });
           });
         </script>
-        <p class="try">Choose Medic, then Breacher: the eye flows into a cross, and the cross into a shield.</p>
+        <p class="try">
+          Choose Medic, then Breacher: the eye flows into a cross, and the cross into a shield. Do not wait for one to end:
+          the next starts from the shape on the screen.
+        </p>
       </section>
 
       <h2 id="glass">Glass over the content <a class="anchor" href="#glass" aria-label="Link to “Glass over the content”">#</a></h2>
@@ -346,27 +361,68 @@ document.querySelector(<span class="tok-string">'#strip-on'</span>).addEventList
   <label for="uplink">Uplink</label>
   <progress id="uplink" max="100" value="64">64 %</progress>
   <div>
-    <button type="button">Patch hull</button>
-    <button type="button" magnetic>Abort mission</button>
-    <button type="button">Call support</button>
+    <button type="button" data-do="boost">Boost signal</button>
+    <button type="button" data-do="abort" magnetic>Abort mission</button>
+    <button type="button" data-do="reopen">Reopen channel</button>
   </div>
-  <p>The squad has two minutes of air left on this channel.</p>
+  <p><output>The squad is on the line.</output></p>
 </loom-stage></div>
         <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"uplink"</span><span class="tok-punct">&gt;</span>Uplink<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;</span><span class="tok-tag">progress</span> <span class="tok-attr">id</span>=<span class="tok-string">"uplink"</span> <span class="tok-attr">max</span>=<span class="tok-string">"100"</span> <span class="tok-attr">value</span>=<span class="tok-string">"64"</span><span class="tok-punct">&gt;</span>64 %<span class="tok-punct">&lt;/</span><span class="tok-tag">progress</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
-    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Patch hull<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
-    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">magnetic</span><span class="tok-punct">&gt;</span>Abort mission<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
-    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span><span class="tok-punct">&gt;</span>Call support<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"boost"</span><span class="tok-punct">&gt;</span>Boost signal<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"abort"</span> <span class="tok-attr">magnetic</span><span class="tok-punct">&gt;</span>Abort mission<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-do</span>=<span class="tok-string">"reopen"</span><span class="tok-punct">&gt;</span>Reopen channel<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
-  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>The squad has two minutes of air left on this channel.<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>The squad is on the line.<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
 <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
-<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> <span class="tok-string">'dom-loom/magnetic'</span>;</code></pre></figure></div>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> <span class="tok-string">'dom-loom/magnetic'</span>;
+
+<span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#magnetic-example loom-stage'</span>);
+<span class="tok-key">const</span> uplink = stage.querySelector(<span class="tok-string">'progress'</span>);
+<span class="tok-key">const</span> report = stage.querySelector(<span class="tok-string">'output'</span>);
+<span class="tok-key">const</span> set = (value, text) =&gt; {
+  uplink.value = value;
+  uplink.textContent = <span class="tok-string">`${value} %`</span>;
+  report.textContent = text;
+};
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> action = event.target.closest(<span class="tok-string">'button'</span>)?.dataset.do;
+  <span class="tok-key">if</span> (action === <span class="tok-string">'boost'</span>) {
+    <span class="tok-key">if</span> (!uplink.value) set(<span class="tok-num">0</span>, <span class="tok-string">'No answer. Reopen the channel first.'</span>);
+    <span class="tok-key">else</span> <span class="tok-key">if</span> (uplink.value &lt; <span class="tok-num">100</span>) set(Math.min(uplink.value + <span class="tok-num">12</span>, <span class="tok-num">100</span>), <span class="tok-string">'Signal up. They can hear you better.'</span>);
+    <span class="tok-key">else</span> set(<span class="tok-num">100</span>, <span class="tok-string">'Full signal.'</span>);
+  }
+  <span class="tok-key">if</span> (action === <span class="tok-string">'abort'</span>) set(<span class="tok-num">0</span>, <span class="tok-string">'Mission aborted. The channel is shut.'</span>);
+  <span class="tok-key">if</span> (action === <span class="tok-string">'reopen'</span>) set(<span class="tok-num">64</span>, <span class="tok-string">'The squad is on the line.'</span>);
+});</code></pre></figure></div>
         <script type="text/plain" class="example-js">
           import 'dom-loom/magnetic';
+
+          const stage = document.querySelector('#magnetic-example loom-stage');
+          const uplink = stage.querySelector('progress');
+          const report = stage.querySelector('output');
+          const set = (value, text) => {
+            uplink.value = value;
+            uplink.textContent = `${value} %`;
+            report.textContent = text;
+          };
+          stage.addEventListener('click', (event) => {
+            const action = event.target.closest('button')?.dataset.do;
+            if (action === 'boost') {
+              if (!uplink.value) set(0, 'No answer. Reopen the channel first.');
+              else if (uplink.value < 100) set(Math.min(uplink.value + 12, 100), 'Signal up. They can hear you better.');
+              else set(100, 'Full signal.');
+            }
+            if (action === 'abort') set(0, 'Mission aborted. The channel is shut.');
+            if (action === 'reopen') set(64, 'The squad is on the line.');
+          });
         </script>
-        <p class="try">Point at Abort mission: the bar above it bends down and its neighbours lean in.</p>
+        <p class="try">
+          Point at Abort mission, or tap it: the bar above it bends down and its neighbours lean in. Then press it: the
+          uplink drops to nothing, and Reopen channel brings it back.
+        </p>
       </section>
 
       <h2 id="heat">Heat <a class="anchor" href="#heat" aria-label="Link to “Heat”">#</a></h2>

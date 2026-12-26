@@ -232,6 +232,7 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
       <ul>
         <li>The update waits for a press under way, 1.2 seconds at most, so its click is not lost.</li>
         <li>On the polyfill the transition is drawn with one canvas pixel per CSS pixel: <code>transition-dpr="2"</code> on the stage makes it sharper and heavier, <code>transition-dpr="0.5"</code> lighter. On Chrome's own HTML-in-Canvas it has the screen's density. <code>stage.transitionDpr</code> tells the value in use.</li>
+        <li>The stages in the view hold still while it turns, and move again as soon as it has.</li>
         <li>When the page has its HTML back, a line of light crosses the stages of the new view. <code>boot="none"</code> leaves it out.</li>
         <li>For the length of the transition the view lies over a sticky header that has no <code>z-index</code>. Do not put a <code>transform</code> or a <code>filter</code> on an element around a page stage.</li>
       </ul>
@@ -282,6 +283,13 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
       <p>
         The same <code>exit</code> works in a transition: <code>stage.transition(update, { morph: elements, exit: 'shatter' })</code>
         breaks the elements of <code>morph</code> that the update removes.
+      </p>
+
+      <h2 id="interrupt">One change after another</h2>
+      <p>
+        A change asked for while the last one is still moving does not wait for it. Elements in flight, shapes that flow, and
+        a <code>&lt;details&gt;</code> on its way open or shut go on from where they are on the screen. A cut (the blade,
+        <code>'curl'</code>, <code>'melt'</code>) starts from the finished view.
       </p>
 
       <h2 id="reference">Options</h2>

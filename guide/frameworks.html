@@ -19,6 +19,18 @@
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <style>html { background: #0a0e24; color: #e8f4ff; }</style>
   <link rel="stylesheet" href="./guide.css">
+  <script type="speculationrules">{ "prefetch": [{ "where": { "selector_matches": ".pages a, #guide-pager a" }, "eagerness": "moderate" }] }</script>
+  <script>
+    // Which way the reader goes, for the change of page in guide.css.
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      const from = globalThis.navigation?.activation?.from?.url;
+      if (!viewTransition?.types || !from) return;
+      const pages = [...document.querySelectorAll('.side .pages a')];
+      const at = (url) => pages.findIndex((a) => a.pathname === new URL(url).pathname.replace(/index.html$/, ''));
+      const way = at(location.href) - at(from);
+      if (way) viewTransition.types.add(way > 0 ? 'next' : 'previous');
+    });
+  </script>
   <script data-after-styles>for (const font of document.fonts) font.load();</script>
   <script type="module" src="./guide.js"></script>
 </head>

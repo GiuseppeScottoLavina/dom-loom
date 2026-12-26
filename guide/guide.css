@@ -269,6 +269,23 @@ figure.code code { padding: 0; background: none; color: var(--text); font: 450 0
 #guide-pager a:only-child { flex: 0 1 calc(50% - 8px); }
 #guide-pager span { display: block; margin-bottom: 2px; color: var(--dim); font: 500 0.75rem/1.4 var(--mono); }
 
+/* ---------------------------------------------------------------- from page to page */
+/* The bar and the list of pages stay where they are. The text goes, and the next one comes in from
+   the side it is on. A browser that has no view transitions between documents changes page as ever. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.bar { view-transition-name: guide-bar; }
+.side .pages { view-transition-name: guide-pages; }
+.menu { view-transition-name: guide-menu; }
+:root:active-view-transition-type(next) { --way: 1; }
+:root:active-view-transition-type(previous) { --way: -1; }
+:root:active-view-transition-type(next, previous)::view-transition { background: var(--void); pointer-events: none; }
+:root:active-view-transition-type(next, previous)::view-transition-old(root) { animation: guide-out 130ms ease-in both; mix-blend-mode: normal; }
+:root:active-view-transition-type(next, previous)::view-transition-new(root) { animation: guide-in 320ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both; mix-blend-mode: normal; }
+@keyframes guide-out { to { opacity: 0; translate: calc(var(--way) * -14px) 0; } }
+@keyframes guide-in { from { opacity: 0; translate: calc(var(--way) * 28px) 0; } }
+
 /* ---------------------------------------------------------------- narrower screens */
 /* Two columns: the sections go under the pages. */
 @media (max-width: 1159px) {
