@@ -2,12 +2,16 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.9.14 - unreleased
+## 0.9.14 - 2026-12-26
 
 ### Added
 
 - `[vessel][ring]`: the chart that pours, rolled up into a ring. It fills clockwise from twelve o'clock, what is poured runs down the ring from there, and the middle stays free for a total. `--vessel-ring` is how thick it is. It looks like a glass tube, lit from the upper left, at rest too, with reduced motion and without WebGPU: there it is plain CSS. DomLoom tells each layer where it starts. The guide has an example.
 - Primitives `RING_VESSEL` (kind 47), `RING_POUR` (kind 48) and `RING_GLASS` (kind 49); the skin's `vessel` hook gets `ring`.
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.21. In Safari on a high density screen, the boxes, borders, shadows and icons of a picture are on the screen pixels where the page puts them.
 
 ### Fixed
 
