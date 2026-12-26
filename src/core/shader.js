@@ -622,15 +622,18 @@ ${chain(posts, (d) => d.post.wgsl)}
   ].join('\n');
 }
 
-// Copies the source picture into the ghost texture before a transition changes the DOM.
+// Copies a whole picture into a texture of any size: the source into the ghost before a transition
+// changes the DOM, a frame into the pixels of a smaller copy.
 export const BLIT_WGSL = /* wgsl */ `
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var src: texture_2d<f32>;
-@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+struct Corner { @builtin(position) at: vec4f, @location(0) uv: vec2f }
+@vertex fn vs(@builtin(vertex_index) i: u32) -> Corner {
   var corners = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
-  return vec4f(corners[i], 0.0, 1.0);
+  let c = corners[i];
+  // The place in the target, not the pixel over the size of the source: the target may be smaller.
+  return Corner(vec4f(c, 0.0, 1.0), vec2f(c.x + 1.0, 1.0 - c.y) * 0.5);
 }
-@fragment fn fs(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
-  let dims = vec2f(textureDimensions(src));
-  return textureSampleLevel(src, samp, pixel.xy / dims, 0.0);
+@fragment fn fs(corner: Corner) -> @location(0) vec4f {
+  return textureSampleLevel(src, samp, corner.uv, 0.0);
 }`;

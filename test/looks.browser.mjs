@@ -179,6 +179,36 @@ async function run(name) {
       });
     }
 
+    // A page turn shows each stage of the view that leaves by its copy (in Safari), made with fewer
+    // pixels than a dense screen has: smaller, it is the whole stage all the same, not its corner.
+    await panel('ops');
+    await check('a copy of a stage with half the pixels shows the whole stage', async () => {
+      const { apart, spread, sizes } = await browser.eval(async () => {
+        const stage = document.querySelector('#ops canvas').closest('loom-stage');
+        const canvas = document.querySelector('#ops canvas');
+        const full = canvas.width / canvas.offsetWidth;
+        const grey = async (density) => {
+          const { image } = await stage._copy(density);
+          const small = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }).getContext('2d', { willReadFrequently: true });
+          small.imageSmoothingQuality = 'high';
+          small.drawImage(image, 0, 0, 60, 40);
+          const { data } = small.getImageData(0, 0, 60, 40);
+          return { size: image.naturalWidth, light: Array.from({ length: 2400 }, (_, i) => (data[4 * i] + data[4 * i + 1] + data[4 * i + 2]) / 3) };
+        };
+        const [whole, half] = [await grey(full), await grey(full / 2)];
+        const mean = (list) => list.reduce((sum, x) => sum + x, 0) / list.length;
+        const middle = mean(whole.light);
+        return {
+          apart: mean(whole.light.map((x, i) => Math.abs(x - half.light[i]))),
+          spread: mean(whole.light.map((x) => Math.abs(x - middle))),
+          sizes: half.size / whole.size,
+        };
+      });
+      assert.ok(Math.abs(sizes - 0.5) < 0.01, `half as wide (${sizes})`);
+      assert.ok(spread > 4, `there is something to compare (${spread})`);
+      assert.ok(apart < spread / 3, `the same picture: ${apart.toFixed(1)} apart, ${spread.toFixed(1)} from flat`);
+    });
+
     // A blow bends the whole panel: no frame of it may be white or empty.
     await panel('ops');
     await browser.eval(() => {

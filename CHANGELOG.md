@@ -6,6 +6,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- In Safari, on a screen of density 2 (every iPad, iPhone and recent Mac), the stages of the view that leaves in a page turn are whole. Since 0.9.8 each showed only its top left quarter, twice as large, for as long as the turn lasted: their copies are made with a quarter of the pixels, and the shader that scales them took its coordinates from the size of the original.
 - While a select's list, a combobox's or a menu shuts over the page, the page takes presses again where the list no longer shows. Its box stayed whole over the page until it hid: a press on a control that had just come back into sight did nothing for 0.1 to 0.3 seconds, in every browser. Where the list still shows, a press does not reach what is under it, as before. The same goes for every popover with an overlay stage, and for a dialog that is not modal.
 - Without native HTML-in-Canvas, the content of a stage that grows keeps its size and its place from the first frame, for what the page reads, scrolls to and presses. Until the stage had its new picture the live content was stretched to the new height: in a list that went from 1 row to 36, `getBoundingClientRect()` gave a button of 46 px as 591 px tall and 19,000 px down, and a `scrollIntoView()` at that moment took the page to its end. The picture was never stretched.
 
