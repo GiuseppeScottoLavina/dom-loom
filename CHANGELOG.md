@@ -6,12 +6,13 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
-- `[vessel][ring]`: the chart that pours, rolled up into a ring. It fills clockwise from twelve o'clock, what is poured runs down the ring from there, and the middle stays free for a total. `--vessel-ring` is how thick it is. At rest, with reduced motion and without WebGPU it is a flat ring in plain CSS; DomLoom tells each layer where it starts. The guide has an example.
-- Primitives `RING_VESSEL` (kind 47) and `RING_POUR` (kind 48); the skin's `vessel` hook gets `ring`.
+- `[vessel][ring]`: the chart that pours, rolled up into a ring. It fills clockwise from twelve o'clock, what is poured runs down the ring from there, and the middle stays free for a total. `--vessel-ring` is how thick it is. It looks like a glass tube, lit from the upper left, at rest too, with reduced motion and without WebGPU: there it is plain CSS. DomLoom tells each layer where it starts. The guide has an example.
+- Primitives `RING_VESSEL` (kind 47), `RING_POUR` (kind 48) and `RING_GLASS` (kind 49); the skin's `vessel` hook gets `ring`.
 
 ### Fixed
 
 - A `[vessel]` narrower than 24 px keeps its waves when its layers change again while they still move. They started again from flat.
+- A ring gauge (`<meter ring>`, `<progress ring>`) no longer has a line across it, level with its middle. In Chrome it had one when its middle was the middle of a pixel, and so did the ticks of the loupe and the `focus` lines, upright.
 - The first frame of a stage is no longer stretched. A stage with `fill` started with its content at its own height, and so did one whose content got taller while it started: on Chrome's own HTML-in-Canvas that frame showed the old picture pulled to the new height.
 
 ## 0.9.13 - 2026-12-26

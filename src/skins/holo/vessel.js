@@ -1,6 +1,6 @@
 // Holo: vessel.
 import { extendSkin } from '../../core/skin.js';
-import { POUR, RING_POUR, RING_VESSEL, VESSEL } from '../../primitives/vessel.js';
+import { POUR, RING_GLASS, RING_POUR, RING_VESSEL, VESSEL } from '../../primitives/vessel.js';
 
 /** The surface of a layer as the parts of its item: 16 columns each. */
 function parts(surface) {
@@ -27,5 +27,6 @@ extendSkin('holo', {
       const box = [left, rect[1], Math.min(x + 80, rect[0] + rect[2]) - left, Math.min(Math.max(bed, surface) + 8 - rect[1], rect[3])];
       scene.push(STREAM, ring ? place : box, [x, tail, head, width], [...color, time], surface, Math.max(bed, surface), landed);
     }
+    if (ring) scene.push(RING_GLASS, place, [0, 0, 0, 0], background);
   },
 });

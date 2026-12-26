@@ -8,7 +8,7 @@ import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
 import { buildShader } from '../src/core/shader.js';
 import { WATER, waterShift } from '../src/primitives/water.js';
 import { PourSim } from '../src/behaviors/pour-sim.js';
-import { POUR, RING_POUR, RING_VESSEL, VESSEL } from '../src/primitives/vessel.js';
+import { POUR, RING_GLASS, RING_POUR, RING_VESSEL, VESSEL } from '../src/primitives/vessel.js';
 
 const W = 640;
 const H = 400;
@@ -40,7 +40,7 @@ test('the swell maps a click to what is shown there, stays within its size and i
 test('the primitives are in the shader the page builds, each helper once', () => {
   const code = buildShader(primitives.all());
   for (const part of ['fn swellAt(', 'fn causticAt(', 'fn vesselTop(', 'fn pourOn(', 'fn ringPoint(']) assert.equal(code.split(part).length, 2, part);
-  for (const kind of [WATER, VESSEL, POUR, RING_VESSEL, RING_POUR]) assert.ok(code.includes(`kind == ${kind}u`));
+  for (const kind of [WATER, VESSEL, POUR, RING_VESSEL, RING_POUR, RING_GLASS]) assert.ok(code.includes(`kind == ${kind}u`));
 });
 
 /** A page with one [water] element, and the user and the clock in the test's hands. */

@@ -43,3 +43,34 @@
   -webkit-mask: var(--arc);
   mask: var(--arc);
 }
+/* Its glass, over all it holds: darker towards its edges, and lit from the upper left. RING_GLASS
+   (primitives/vessel.js) draws the same shade while the ring moves: a change here goes there too. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring])::before,
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring])::before {
+  background: radial-gradient(circle closest-side,
+    rgb(0 0 0 / 0.34) calc(100% - var(--vessel-ring)), rgb(0 0 0 / 0.234) calc(100% - 0.975 * var(--vessel-ring)), rgb(0 0 0 / 0.161) calc(100% - 0.925 * var(--vessel-ring)),
+    rgb(0 0 0 / 0.097) calc(100% - 0.85 * var(--vessel-ring)), rgb(0 0 0 / 0.046) calc(100% - 0.75 * var(--vessel-ring)), rgb(0 0 0 / 0.011) calc(100% - 0.625 * var(--vessel-ring)),
+    rgb(0 0 0 / 0) calc(100% - 0.5 * var(--vessel-ring)), rgb(0 0 0 / 0.011) calc(100% - 0.375 * var(--vessel-ring)), rgb(0 0 0 / 0.046) calc(100% - 0.25 * var(--vessel-ring)),
+    rgb(0 0 0 / 0.097) calc(100% - 0.15 * var(--vessel-ring)), rgb(0 0 0 / 0.161) calc(100% - 0.075 * var(--vessel-ring)), rgb(0 0 0 / 0.234) calc(100% - 0.025 * var(--vessel-ring)),
+    rgb(0 0 0 / 0.34) 100%);
+}
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where([vessel][ring])::after {
+  --light: conic-gradient(from -45deg,
+    #000 25deg, rgb(0 0 0 / 0.965) 40deg, rgb(0 0 0 / 0.882) 50deg, rgb(0 0 0 / 0.741) 60deg, rgb(0 0 0 / 0.449) 75deg, rgb(0 0 0 / 0.156) 90deg, #0000 108deg,
+    #0000 252deg, rgb(0 0 0 / 0.156) 270deg, rgb(0 0 0 / 0.449) 285deg, rgb(0 0 0 / 0.741) 300deg, rgb(0 0 0 / 0.882) 310deg, rgb(0 0 0 / 0.965) 320deg, #000 335deg);
+  background: radial-gradient(circle closest-side,
+    rgb(255 255 255 / 0) calc(100% - 0.485 * var(--vessel-ring)), rgb(255 255 255 / 0.015) calc(100% - 0.435 * var(--vessel-ring)), rgb(255 255 255 / 0.071) calc(100% - 0.395 * var(--vessel-ring)),
+    rgb(255 255 255 / 0.191) calc(100% - 0.36 * var(--vessel-ring)), rgb(255 255 255 / 0.316) calc(100% - 0.335 * var(--vessel-ring)), rgb(255 255 255 / 0.459) calc(100% - 0.305 * var(--vessel-ring)),
+    rgb(255 255 255 / 0.52) calc(100% - 0.275 * var(--vessel-ring)), rgb(255 255 255 / 0.459) calc(100% - 0.245 * var(--vessel-ring)), rgb(255 255 255 / 0.316) calc(100% - 0.215 * var(--vessel-ring)),
+    rgb(255 255 255 / 0.191) calc(100% - 0.19 * var(--vessel-ring)), rgb(255 255 255 / 0.071) calc(100% - 0.155 * var(--vessel-ring)), rgb(255 255 255 / 0.015) calc(100% - 0.115 * var(--vessel-ring)),
+    rgb(255 255 255 / 0) calc(100% - 0.065 * var(--vessel-ring)));
+  -webkit-mask: var(--light);
+  mask: var(--light);
+}

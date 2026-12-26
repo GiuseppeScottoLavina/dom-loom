@@ -74,6 +74,9 @@ fn sdBox(p: vec2f, b: vec2f, radius: f32) -> f32 {
   let q = abs(p) - b + vec2f(radius);
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
+// The angle of v, as atan2(v.y, v.x), and also where v.x is 0: there Chrome on a Mac gave any angle,
+// and a ring whose middle is the middle of a pixel had a line across it.
+fn angleOf(v: vec2f) -> f32 { return atan2(v.y, select(v.x, 1e-3, abs(v.x) < 1e-3)); }
 fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
 // Paint on the picture with coverage a: INK (3) multiplies, so black stays black and paper
 // takes the colour; INVERT (4) reverses the picture, ink to paper and paper to ink; any

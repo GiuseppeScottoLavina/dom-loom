@@ -3,3 +3,4 @@ export declare const VESSEL: number;
 export declare const POUR: number;
 export declare const RING_VESSEL: number;
 export declare const RING_POUR: number;
+export declare const RING_GLASS: number;

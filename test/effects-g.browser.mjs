@@ -189,7 +189,8 @@ async function run(path, browser, url) {
     const colours = await ringAt(page, [0.01, 0.25, 0.48, 0.52, 0.78, 0.82, 0.99]);
     [FISH, FISH, FISH, CORN, CORN, VOID, VOID].forEach((c, i) => assert.ok(near(colours[i], c), `${i}: ${colours[i]}`));
     assert.ok(!near(VOID, FISH, 40) && !near(VOID, CORN, 40), 'the last fifth is empty');
-    for (const at of [0.1, 0.9]) assert.ok(near((await ringAt(page, [0.25], at))[0], FISH), 'from edge to edge');
+    // Darker there, as a tube is.
+    for (const at of [0.1, 0.9]) assert.ok(near((await ringAt(page, [0.25], at))[0], FISH, 40), 'from edge to edge');
     for (const at of [-0.1, 1.1]) assert.ok(!near((await ringAt(page, [0.25], at))[0], FISH, 40), 'and no further');
     await page.locator('#total').click();
     assert.deepEqual(await page.evaluate(() => window.__log.splice(0)), ['total']);
@@ -210,6 +211,90 @@ async function run(path, browser, url) {
     const colours = await ringAt(page, [0.01, 0.48, 0.52, 0.78, 0.82, 0.99]);
     [FISH, FISH, CORN, CORN, OIL, OIL].forEach((c, i) => assert.ok(near(colours[i], c), `${i}: ${colours[i]}`));
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#dial i')].map((i) => i.style.getPropertyValue('--loom-from'))), ['0', '50', '80']);
+  });
+
+  await check(`${path}: a ring is a glass tube, and the drawing and the CSS at rest are the same`, async () => {
+    const ring = page.locator('#dial [vessel]');
+    // An odd size, half a pixel lower: the middle of the ring is the middle of a pixel, and a row of
+    // it had a wrong angle (angleOf, core/shader.js); and the browser paints the box on whole pixels.
+    await ring.evaluate((el) => { el.style.setProperty('--side', '181px'); el.style.marginBlock = '0.5px'; });
+    await page.waitForTimeout(400);
+    const { x, y } = await ring.boundingBox();
+    const clip = { x: Math.floor(x + 0.5), y: Math.floor(y + 0.5), width: 181, height: 181 };
+    const shot = async () => (await page.screenshot({ clip })).toString('base64');
+    const rest = await shot();
+    // The compositor draws it once more, with nothing that moves.
+    await page.evaluate(async () => {
+      const vessels = document.querySelector('#dial').behavior('vessels');
+      vessels.flow = () => {};
+      for (const state of vessels.states.values()) state.moving = true;
+      document.querySelector('#dial').wake();
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    });
+    assert.ok((await framesDuring(page, 250, '#dial')) > 4, 'it is drawn');
+    const drawn = await shot();
+    await page.evaluate(() => {
+      const vessels = document.querySelector('#dial').behavior('vessels');
+      delete vessels.flow;
+      for (const state of vessels.states.values()) state.moving = false;
+      Object.assign(document.querySelector('#dial [vessel]').style, { marginBlock: '' }).removeProperty('--side');
+    });
+    const seen = await page.evaluate(async (shots) => {
+      const [rest, drawn] = await Promise.all(shots.map(async (b64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      }));
+      const { width: w, height: h } = rest;
+      const [outer, thick] = [w / 2, w / 6]; // see the fixture
+      let far = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const [dx, dy] = [x + 0.5 - w / 2, y + 0.5 - h / 2];
+        const across = Math.hypot(dx, dy) - outer + thick;
+        // Not the edges of the ring, nor where one colour ends and the next begins.
+        const turn = ((Math.atan2(dx, -dy) / (2 * Math.PI) + 1) % 1) * 100;
+        if (across < 2 || across > thick - 2 || [0, 50, 80, 100].some((end) => Math.abs(turn - end) < 1.5)) continue;
+        for (let c = 0; c < 3; c++) far = Math.max(far, Math.abs(rest.data[(y * w + x) * 4 + c] - drawn.data[(y * w + x) * 4 + c]));
+      }
+      // The light of the tube on one ray: `at` 0..1 from its inner edge.
+      const light = (angle, at) => {
+        const r = outer - thick + at * thick;
+        const i = (Math.floor(h / 2 - Math.cos(angle) * r) * w + Math.floor(w / 2 + Math.sin(angle) * r)) * 4;
+        return (rest.data[i] + rest.data[i + 1] + rest.data[i + 2]) / 3;
+      };
+      const ray = (angle) => [0.07, 0.5, 0.725, 0.93].map((at) => Math.round(light(angle, at)));
+      return { far, lit: ray(-Math.PI / 4), dark: ray((3 * Math.PI) / 4) };
+    }, [rest, drawn]);
+    console.log(`       drawing and CSS at most ${seen.far} of 255 apart`);
+    assert.ok(seen.far <= 6, `no jump when it comes to rest (${seen.far} of 255)`);
+    for (const [inner, middle, , rim] of [seen.lit, seen.dark]) assert.ok(inner < middle - 10 && rim < middle - 10, `darker at its edges ${JSON.stringify(seen)}`);
+    assert.ok(seen.lit[2] > seen.lit[1] + 25, `a reflection on the upper left ${JSON.stringify(seen)}`);
+    assert.ok(Math.abs(seen.dark[2] - seen.dark[1]) < 12, `and none across from it ${JSON.stringify(seen)}`);
+  });
+
+  await check(`${path}: a ring gauge has no line across it when its middle is the middle of a pixel`, async () => {
+    await page.evaluate(async () => {
+      const stage = document.createElement('loom-stage');
+      stage.id = 'gauge';
+      stage.innerHTML = '<div style="display: flex"><meter ring min="0" max="100" value="60" style="flex: none; min-width: 0; width: 61px; height: 61px"></meter></div>';
+      document.querySelector('#dial').after(stage);
+      await stage.ready;
+      stage.scrollIntoView({ block: 'center' });
+    });
+    await page.waitForTimeout(1500);
+    const png = await page.locator('#gauge meter').screenshot();
+    const apart = await page.evaluate(async (b64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+      const row = (y) => ctx.getImageData(0, y, bitmap.width, 1).data;
+      const [above, middle] = [row(29), row(30)];
+      return [bitmap.width, bitmap.height, Math.max(...middle.map((v, i) => Math.abs(v - above[i])))];
+    }, png.toString('base64'));
+    assert.deepEqual(apart.slice(0, 2), [61, 61]);
+    assert.ok(apart[2] < 40, `its middle row is like the one above (${apart[2]} of 255 apart)`);
+    await page.evaluate(() => document.querySelector('#gauge').remove());
   });
 
   await check(`${path}: no errors`, async () => assert.deepEqual(errors, []));

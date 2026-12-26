@@ -143,7 +143,7 @@ const around = (d, b) => {
  * A layer of liquid in a vessel rolled up into a ring: its floor and its rim meet at twelve
  * o'clock, and it fills clockwise. r: the middle of the ring, its outer radius, how thick it is;
  * p and q as in VESSEL, with y the px under the rim, along the middle of the ring; h.z: how much
- * it moves. A vessel is seen from the front, a ring as a tube.
+ * it moves. RING_GLASS goes over all of them.
  */
 export const RING_VESSEL = definePrimitive({
   kind: 47,
@@ -152,11 +152,15 @@ export const RING_VESSEL = definePrimitive({
 // The point of the vessel at p: the px from the inner edge of the ring, the px under its rim. z: how
 // much of the pixel is in the ring.
 fn ringPoint(r: vec4f, p: vec2f) -> vec3f {
-  let at = p - r.xy;
-  let across = length(at) - r.z + r.w;
+  // On whole pixels, where the browser paints the box of the ring: it does not shift as it comes to rest.
+  let low = floor((r.xy - r.z) * u.misc.z + 0.5) / u.misc.z;
+  let high = floor((r.xy + r.z) * u.misc.z + 0.5) / u.misc.z;
+  let at = p - (low + high) * 0.5;
+  let outer = min(high.x - low.x, high.y - low.y) * 0.5;
+  let across = length(at) - outer + r.w;
   let inside = clamp(min(across, r.w - across) * u.misc.z + 0.5, 0.0, 1.0);
   if (inside <= 0.0) { return vec3f(0.0); }
-  return vec3f(across, 6.2831853 * (r.z - r.w * 0.5) * (1.0 - fract(atan2(at.x, -at.y) / 6.2831853 + 1.0)), inside);
+  return vec3f(across, 6.2831853 * (r.z - r.w * 0.5) * (1.0 - fract(angleOf(vec2f(-at.y, at.x)) / 6.2831853 + 1.0)), inside);
 }`,
   light: {
     reach: around,
@@ -165,11 +169,7 @@ fn ringPoint(r: vec4f, p: vec2f) -> vec3f {
       if (rq.z <= 0.0 || rq.y < it.p.z - 1.0 || u.wipe.x > 0.5) { continue; }
       var rdepth = rq.y - it.p.w;
       if (it.p.y > 0.5 && rdepth < 90.0) { rdepth = vesselDepth(it, rq.x, rq.y, it.r.w).x; }
-      // Lit from the upper left: lighter along the middle of the tube, with a thin reflection on it.
-      let rside = clamp(rq.x / it.r.w * 2.0 - 1.0, -1.0, 1.0);
-      let rshine = exp(-pow((rside - 0.45) / 0.16, 2.0)) * 0.22 * smoothstep(-0.3, 0.9, dot(normalize(p - it.r.xy), vec2f(-0.7071, -0.7071)));
-      var rtone = it.q.rgb * mix(1.0, 0.8 + 0.3 * sqrt(1.0 - rside * rside), it.h.z) + vec3f(rshine * it.h.z * step(0.5, it.p.y));
-      rtone *= 1.0 + it.h.z * 0.16 * exp(-max(rdepth, 0.0) / 7.0);
+      var rtone = it.q.rgb * (1.0 + it.h.z * 0.16 * exp(-max(rdepth, 0.0) / 7.0));
       rtone = mix(rtone, vec3f(1.0), exp(-pow((rdepth - 1.3) / 1.1, 2.0)) * 0.55 * it.h.z * step(0.5, it.p.y));
       base = mix(base, rtone, clamp(rdepth * u.misc.z + 0.5, 0.0, 1.0) * rq.z);`,
   },
@@ -185,5 +185,25 @@ export const RING_POUR = definePrimitive({
       let sq = ringPoint(it.r, p);
       if (sq.z <= 0.0 || u.wipe.x > 0.5) { continue; }
       base = mix(base, pourOn(base, it, sq.xy, 0.0, vec3f(6.0, 34.0, 0.7)), sq.z);`,
+  },
+});
+
+/**
+ * The glass of a ring, over all it holds: darker towards its edges, and lit from the upper left. r:
+ * the ring, as in RING_VESSEL. The skin's CSS draws the same shade at rest (vessel.css): a change
+ * here goes there too.
+ */
+export const RING_GLASS = definePrimitive({
+  kind: 49,
+  name: 'ringGlass',
+  light: {
+    reach: around,
+    wgsl: /* wgsl */ `
+      let gq = ringPoint(it.r, p);
+      if (gq.z <= 0.0 || u.wipe.x > 0.5) { continue; }
+      let gside = clamp(gq.x / it.r.w * 2.0 - 1.0, -1.0, 1.0);
+      let glit = smoothstep(-0.3, 0.9, dot((p - it.r.xy) / max(length(p - it.r.xy), 1e-3), vec2f(-0.7071, -0.7071)));
+      base *= 1.0 - 0.34 * (1.0 - sqrt(1.0 - gside * gside)) * gq.z;
+      base = mix(base, vec3f(1.0), 0.52 * exp(-pow((gside - 0.45) / 0.17, 2.0)) * glit * gq.z);`,
   },
 });

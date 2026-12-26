@@ -161,7 +161,7 @@ fn loupeSrc(q: vec2f) -> vec3f {
           // The reticle: a ring of ticks, with a longer one every 30 degrees.
           if (it.h.w > 0.0 && gdist > gr - 20.0 && gdist < gr - 7.0) {
             let tau = 6.28318530718;
-            let ta = fract(atan2(gd.y, gd.x) / tau + it.h.z / tau) * 72.0;
+            let ta = fract(angleOf(gd) / tau + it.h.z / tau) * 72.0;
             let ti = floor(ta + 0.5);
             let across = (ta - ti) * (tau * gdist / 72.0);
             let major = (u32(ti) % 6u) == 0u;
