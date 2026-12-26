@@ -2,7 +2,11 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.11 - 2026-12-26
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.18. Without native HTML-in-Canvas, a canvas that grows and leaves the screen before its new picture is drawn keeps its live elements in place, and Chrome 159 no longer warns about a CSS value it has renamed.
 
 ### Fixed
 
