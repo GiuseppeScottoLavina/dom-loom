@@ -8,6 +8,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 - On Chrome's own HTML-in-Canvas, the rest of the page keeps moving while a page stage gets ready to turn. Its view goes into the canvas under a view transition, and Chrome draws no frame of the page while it takes the picture for one: right after the tap, the press on the nav stood still. Now only the stage is held, with `Element.startViewTransition()`. On a Mac slowed down six times, the longest frame of a turn went from about 66 to about 31 ms, and the motion starts about 40 ms sooner. Versions of Chrome without that method hold the page, as before.
 
+### Fixed
+
+- On the polyfill, a press or the focus on a stage of the new view no longer starts it while the page stage around it still turns. It is plain HTML until then, and takes the press; it starts when the turn is over. In Playwright's WebKit such a stage stayed empty after the turn. A real iPad was not seen to do it.
+
 ## 0.9.15 - 2026-12-27
 
 ### Changed

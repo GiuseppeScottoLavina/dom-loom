@@ -473,6 +473,36 @@ async function run(path, browser, url) {
     });
   }
 
+  // Started by the press, its canvas was born in the view that turned: in WebKit it stayed empty.
+  if (path === 'polyfill') await check(`${path}: a press or the focus on a stage of the new view does not start it before the turn is over`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    const seen = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      const stages = () => ['#eager', '#lazy'].map((id) => document.querySelector(id));
+      const seen = { pressed: 0, during: [] };
+      const turned = view.transition(() => document.querySelector('#lab').replaceWith(window.panels()), { cut: 'page' });
+      while (!stages()[0]) await new Promise(requestAnimationFrame);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const [eager, lazy] = stages();
+      eager.addEventListener('pointerdown', () => seen.pressed++);
+      for (const type of ['pointerdown', 'pointerup']) eager.querySelector('*').dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId: 1 }));
+      const field = lazy.querySelector('.loom-source > *');
+      field.tabIndex = 0;
+      field.focus({ preventScroll: true });
+      while (view.dataset.mode) {
+        seen.during.push(...stages().map((stage) => stage.dataset.renderer));
+        await new Promise(requestAnimationFrame);
+      }
+      await turned;
+      const until = performance.now() + 5000;
+      while (stages().some((stage) => stage.dataset.renderer !== 'webgpu') && performance.now() < until) await new Promise(requestAnimationFrame);
+      return { pressed: seen.pressed, frames: seen.during.length > 20, during: [...new Set(seen.during)], after: stages().map((stage) => stage.dataset.renderer) };
+    });
+    assert.deepEqual(seen, { pressed: 1, frames: true, during: ['dom'], after: ['webgpu', 'webgpu'] });
+    await turn.close();
+  });
+
   if (path === 'polyfill') await check(`${path}: the pieces of the last picture show the new view's stages`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));

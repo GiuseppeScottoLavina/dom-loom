@@ -177,8 +177,8 @@ export function scheduleLazyStage(stage, start, connectionSignal) {
     if (!waiting) return;
     waiting = false;
     queue.remove(stage);
-    stage.removeEventListener('focusin', startNow, true);
-    stage.removeEventListener('pointerdown', startNow, true);
+    stage.removeEventListener('focusin', onInput, true);
+    stage.removeEventListener('pointerdown', onInput, true);
     connectionSignal.removeEventListener('abort', cancel);
   }
   function startNow() {
@@ -187,9 +187,14 @@ export function scheduleLazyStage(stage, start, connectionSignal) {
     cancel();
     start();
   }
+  // In a view that is turning it waits all the same (see _held): its content is live HTML, and takes
+  // the press. A canvas that started there stayed empty in WebKit after the turn too.
+  function onInput() {
+    if (!stage._held) startNow();
+  }
   connectionSignal.addEventListener('abort', cancel, { once: true });
-  stage.addEventListener('focusin', startNow, true);
-  stage.addEventListener('pointerdown', startNow, { capture: true, passive: true });
+  stage.addEventListener('focusin', onInput, true);
+  stage.addEventListener('pointerdown', onInput, { capture: true, passive: true });
   queue.add(stage, startNow);
   return startNow;
 }
