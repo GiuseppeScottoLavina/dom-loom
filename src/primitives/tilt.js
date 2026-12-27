@@ -64,20 +64,20 @@ fn tiltPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     if (cut && (p.x < it.h.z || p.x > it.h.w)) { continue; }
     let l = tiltLocal(p, it);
     let c = it.r.xy + it.r.zw * 0.5;
-    if (l.z < 0.5) {
+    // The part of the card the scroller hides is not in the picture: its edge stands in.
+    var q = c + l.xy;
+    if (cut) { q.x = clamp(q.x, it.h.z + 0.5, it.h.w - 0.5); }
+    let flat = l.z < 0.5;
+    var col = livePicture(select(q, p, flat));
+    if (flat) {
       // The shadow: the flat card, pushed away from the light, blurred. Where the card lay
       // flat and turned away from, what is behind it; around it, the page.
       let off = vec2f(it.p.y, -it.p.x) * 40.0 + vec2f(0.0, 6.0);
       let d = sdBox(p - c - off, it.r.zw * 0.5, 6.0);
       let shade = exp(-max(d, 0.0) / 9.0) * 0.45 * clamp((abs(it.p.x) + abs(it.p.y)) * 6.0, 0.0, 1.0);
-      var under = livePicture(p);
-      if (insideR(p, it.r)) { under = u.bg.rgb; }
-      return vec4f(under * (1.0 - shade), 1.0);
+      if (insideR(p, it.r)) { col = u.bg.rgb; }
+      return vec4f(col * (1.0 - shade), 1.0);
     }
-    var q = c + l.xy;
-    // The part of the card the scroller hides is not in the picture: its edge stands in.
-    if (cut) { q.x = clamp(q.x, it.h.z + 0.5, it.h.w - 0.5); }
-    var col = livePicture(q);
     // The card's normal against a light up and to the left: the far side dims. As the glare
     // fades the shading goes with it, to the page as it is.
     let sa = sin(it.p.x);

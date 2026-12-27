@@ -182,39 +182,44 @@ fn organicClean(p: vec2f, ghostSide: bool) -> vec3f {
 
 fn organicCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<function, vec3f>) -> vec3f {
   let t = clamp(front / (1.0 + u.wipe.z), 0.0, 1.0);
-  if (t <= 0.0) { return organicClean(p, true); }
-  if (t >= 1.0) { return organicClean(p, false); }
-  let y = (p.y - sc.y) / sc.w;
-  let swell = t * (1.0 - t);
-  let edge = t + swell * (0.53 * sin(y * 10.0 + t * 5.0) + 0.19 * cos(y * 23.0 - t * 8.0));
-  let d = (s - edge) * sc.z;
-  // Sized for a page: over a small region (one insignia) the flow and the rim are gentler.
-  let reach = clamp(min(sc.z, sc.w) / 420.0, 0.12, 1.0);
-  let rim = exp(-abs(d) / 13.0) * swell * reach;
-  // Over a small region (one insignia) the band only swaps the pictures, which are the same
-  // around the matched shapes: its rim would cross the box as a band of scanlines and its
-  // flow smear the old shape's glow into streaks.
-  let flows = smoothstep(0.3, 0.6, reach);
-  *light += u.holo.rgb * rim * 1.4 * flows;
-  if (d < 0.0) { return organicClean(p, false); }
-  if (d > 70.0) { return organicClean(p, true); }
-  // Estimate local motion from the old luminance gradient and the change
-  // in brightness. Bound the correction in low-contrast areas.
-  let a = clamp(p, sc.xy, sc.xy + sc.zw);
-  let uv = a / u.ghost.xy;
-  let h = vec2f(2.0, 0.0) / u.ghost.xy;
-  let v = vec2f(0.0, 2.0) / u.ghost.xy;
-  let gx = luma(textureSampleLevel(ghostTex, samp, uv + h, 0.0).rgb -
-                textureSampleLevel(ghostTex, samp, uv - h, 0.0).rgb);
-  let gy = luma(textureSampleLevel(ghostTex, samp, uv + v, 0.0).rgb -
-                textureSampleLevel(ghostTex, samp, uv - v, 0.0).rgb);
-  let gradient = vec2f(gx, gy) * 0.25;
-  let old = textureSampleLevel(ghostTex, samp, uv, 0.0);
-  let next = textureSampleLevel(src, samp, (a - vec2f(0.0, u.source.z)) / u.source.xy, 0.0);
-  let motion = gradient * luma(next.rgb - old.rgb) / (dot(gradient, gradient) + 0.003);
-  let flow = vec2f(-dir * 65.0, sin(y * 17.0 + t * 6.0) * 44.0) * reach;
-  let q = clamp(p + rim * flows * (flow + 4.0 * motion), sc.xy, sc.xy + sc.zw);
-  return organicClean(q, true);
+  // Which picture is here, and from where: organicClean is called in one place, at the end. Each
+  // call is a copy of all that moves the picture, and the program took twice as long to compile.
+  var old = t < 1.0;
+  var at = p;
+  if (t > 0.0 && t < 1.0) {
+    let y = (p.y - sc.y) / sc.w;
+    let swell = t * (1.0 - t);
+    let edge = t + swell * (0.53 * sin(y * 10.0 + t * 5.0) + 0.19 * cos(y * 23.0 - t * 8.0));
+    let d = (s - edge) * sc.z;
+    // Sized for a page: over a small region (one insignia) the flow and the rim are gentler.
+    let reach = clamp(min(sc.z, sc.w) / 420.0, 0.12, 1.0);
+    let rim = exp(-abs(d) / 13.0) * swell * reach;
+    // Over a small region (one insignia) the band only swaps the pictures, which are the same
+    // around the matched shapes: its rim would cross the box as a band of scanlines and its
+    // flow smear the old shape's glow into streaks.
+    let flows = smoothstep(0.3, 0.6, reach);
+    *light += u.holo.rgb * rim * 1.4 * flows;
+    old = d >= 0.0;
+    if (old && d <= 70.0) {
+      // Estimate local motion from the old luminance gradient and the change
+      // in brightness. Bound the correction in low-contrast areas.
+      let a = clamp(p, sc.xy, sc.xy + sc.zw);
+      let uv = a / u.ghost.xy;
+      let h = vec2f(2.0, 0.0) / u.ghost.xy;
+      let v = vec2f(0.0, 2.0) / u.ghost.xy;
+      let gx = luma(textureSampleLevel(ghostTex, samp, uv + h, 0.0).rgb -
+                    textureSampleLevel(ghostTex, samp, uv - h, 0.0).rgb);
+      let gy = luma(textureSampleLevel(ghostTex, samp, uv + v, 0.0).rgb -
+                    textureSampleLevel(ghostTex, samp, uv - v, 0.0).rgb);
+      let gradient = vec2f(gx, gy) * 0.25;
+      let was = textureSampleLevel(ghostTex, samp, uv, 0.0);
+      let next = textureSampleLevel(src, samp, (a - vec2f(0.0, u.source.z)) / u.source.xy, 0.0);
+      let motion = gradient * luma(next.rgb - was.rgb) / (dot(gradient, gradient) + 0.003);
+      let flow = vec2f(-dir * 65.0, sin(y * 17.0 + t * 6.0) * 44.0) * reach;
+      at = clamp(p + rim * flows * (flow + 4.0 * motion), sc.xy, sc.xy + sc.zw);
+    }
+  }
+  return organicClean(at, old);
 }`,
     js(x, y, sc, s, front, dir, u) {
       if (front <= 0) return null;

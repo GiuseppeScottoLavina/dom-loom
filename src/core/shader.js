@@ -353,9 +353,12 @@ fn composeTransition(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
   return c;
 }
 
+// Each call of cutBody and of livePicture is a copy of all they call in what the driver compiles,
+// and the compile takes seconds on a phone: as few places as can be call them.
 fn composeCut(p: vec2f, light: ptr<function, vec3f>) -> vec3f {
+  let base = cutBody(p, light, !(/*MATCHES*/));
 /*MATCHED*/
-  return cutBody(p, light, true);
+  return base;
 }
 
 fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
@@ -380,7 +383,7 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
   // The cut runs over the scope: the whole stage, or one region of it (twin of mapThrough).
   var sc = vec4f(0.0, 0.0, u.view.z, u.view.w);
   if (u.scope.z > 0.0) { sc = u.scope; }
-  if (!insideR(p, sc)) { return livePicture(p); }
+  let cuts = insideR(p, sc);
   let w = sc.z;
   let h = sc.w;
   let slant = u.wipe.w;
@@ -390,8 +393,10 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
   let s = (lx + (p.y - sc.y) * slant) / (w + h * slant);
   let front = u.wipe.y;
   let band = u.wipe.z;
+  if (cuts) {
 /*CUTS*/
-  if (s > front) {
+  }
+  if (cuts && s > front) {
     // Ahead of the cut the lights wait for it. Without a cut (u.wipe.x 2) the old picture shows
     // only while the new one is on its way, and what does not fly stands where it was: its
     // lights are those of the old picture when it has them, or else drawn now.
@@ -410,7 +415,8 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
     return oldPage(gp) * (1.0 - push * 0.35);
   }
   var live = u.bg.rgb;
-  if (!inMorphDest(p, false)) { live = livePicture(p); }
+  if (!cuts || !inMorphDest(p, false)) { live = livePicture(p); }
+  if (!cuts) { return live; }
   let behind = (front - s) / band;
   if (behind < 1.0) {
     // The blade: a hot band with a bright leading edge and a hatch, then the
@@ -541,28 +547,32 @@ ${chain(views, (d) => d.view.wgsl)}
   var light = vec3f(0.0);
   var base = vec3f(0.0);
   findFlights(p);
+  // Whether the page itself shows here, and what is left of an old picture over it.
+  var live = false;
+  var over = vec4f(0.0, 0.0, 0.0, -1.0);
   // Most of the stage is often far from what a transition draws, and shows just the page: past the
   // region of the cut, or all of it without a cut (u.wipe.x 2) once the new picture is in, where no
   // flight reaches and no picture is drawn over the transition.
   let calm = (u.scope.z > 0.0 && !insideR(p, u.scope)) || (u.wipe.x > 1.5 && u.wipe.y > 1.0 && u.wipe2.y < 0.5);
   if (u.wipe.x > 0.5 && calm && flyTo == 0u${overCut.length ? ` && !present(${maskOf(overCut)})` : ''}) {
-    base = livePicture(p);
+    live = true;
   } else if (u.wipe.x > 0.5) {
     base = composeTransition(p, &light);
   } else {
     var done = false;${pictureCalls}
     if (!done) {
-      let g = ghostPicture(p);
-      if (g.w >= 1.0) {
-        base = g.rgb;
-      } else if (g.w >= 0.0) {
-        let left = shownAlpha;
-        shownAlpha = 0.0;
-        base = mix(livePicture(p), g.rgb, g.w);
-        shownAlpha = mix(shownAlpha, left, g.w);
-      } else {
-        base = livePicture(p);
-      }
+      over = ghostPicture(p);
+      live = over.w < 1.0;
+      if (!live) { base = over.rgb; }
+    }
+  }
+  if (live) {
+    let left = shownAlpha;
+    if (over.w >= 0.0) { shownAlpha = 0.0; }
+    base = livePicture(p);
+    if (over.w >= 0.0) {
+      base = mix(base, over.rgb, over.w);
+      shownAlpha = mix(shownAlpha, left, over.w);
     }
   }
 
@@ -599,9 +609,8 @@ ${cuts.map((d) => `    if (style == ${d.kind}u) { return ${d.cut.fn}(p, sc, s, f
     functions,
     offsetAt,
     // A style with its own matched elements draws them over its cut (see primitives.js).
-    CORE.replace('/*MATCHED*/', cuts.filter(d => d.cut.matched).map(d => /* wgsl */ `
+    CORE.replace('/*MATCHES*/', cuts.filter((d) => d.cut.matched).map((d) => `u32(u.wipe2.y + 0.5) == ${d.kind}u`).join(' || ') || 'false').replace('/*MATCHED*/', cuts.filter(d => d.cut.matched).map(d => /* wgsl */ `
   if (u32(u.wipe2.y + 0.5) == ${d.kind}u) {
-    let base = cutBody(p, light, false);
     let under = shownAlpha;
     shownAlpha = 0.0;
     let over = ${d.cut.matched}(p, light);

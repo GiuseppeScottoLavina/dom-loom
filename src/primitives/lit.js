@@ -15,24 +15,24 @@ export const LIT = definePrimitive({
   kind: 25,
   name: 'lit',
   functions: /* wgsl */ `
-fn litHeight(q: vec2f) -> f32 {
-  return luma(livePicture(q));
-}
-// The slope of the height field at p over a step of e px (a Sobel kernel); z: the lowest
-// height among the eight neighbours.
-fn litSlope(p: vec2f, e: f32) -> vec3f {
-  let tl = litHeight(p + vec2f(-e, -e));
-  let tc = litHeight(p + vec2f(0.0, -e));
-  let tr = litHeight(p + vec2f(e, -e));
-  let ml = litHeight(p + vec2f(-e, 0.0));
-  let mr = litHeight(p + vec2f(e, 0.0));
-  let bl = litHeight(p + vec2f(-e, e));
-  let bc = litHeight(p + vec2f(0.0, e));
-  let br = litHeight(p + vec2f(e, e));
-  let gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
-  let gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
-  let low = min(min(min(tl, tc), min(tr, ml)), min(min(mr, bl), min(bc, br)));
-  return vec3f(gx / (8.0 * e), gy / (8.0 * e), low);
+// The relief at p, with the live picture's luminance as the height. xy: its slope, a Sobel kernel
+// over 1 px and a little of one over 2 px; z: the lowest of the eight neighbours; w: p itself.
+// One loop over the 17 points: every call of livePicture is a copy of all that moves the picture,
+// and with one for each point this light took a third of the whole program's compile.
+fn litRelief(p: vec2f) -> vec4f {
+  var slope = vec2f(0.0);
+  var low = 1e9;
+  var own = 0.0;
+  for (var i = 0; i < 18; i++) {
+    let d = vec2f(f32(i % 3) - 1.0, f32((i / 3) % 3) - 1.0);
+    let far = i > 8;
+    if (far && i == 13) { continue; }
+    let height = luma(livePicture(p + d * select(1.0, 2.0, far)));
+    if (i == 4) { own = height; continue; }
+    if (!far) { low = min(low, height); }
+    slope += height * d * (2.0 - abs(d.yx)) * select(1.0 / 8.0, 0.3 / 16.0, far);
+  }
+  return vec4f(slope, low, own);
 }`,
   light: {
     reach: 'rect',
@@ -46,14 +46,11 @@ fn litSlope(p: vec2f, e: f32) -> vec3f {
         // Falls off smoothly to nothing at the reach.
         let fall = 1.0 - smoothstep(0.0, reach, ldist);
         let att = fall * fall;
-        let s1 = litSlope(p, 1.0);
-        let s2 = litSlope(p, 2.0);
-        let slope = s1.xy + s2.xy * 0.3;
+        let relief = litRelief(p);
         // The relief only changes the brightness of pixels that are themselves part of it
         // (a glyph, a border): the weight is how far this pixel rises above its neighbours.
-        let own = litHeight(p);
-        let part = clamp((own - s1.z) * 5.0, 0.0, 1.0);
-        let nrm = normalize(vec3f(-slope * 2.2, 1.0));
+        let part = clamp((relief.w - relief.z) * 5.0, 0.0, 1.0);
+        let nrm = normalize(vec3f(-relief.xy * 2.2, 1.0));
         let ldir = normalize(vec3f(toLight, it.q.x));
         let hlf = normalize(ldir + vec3f(0.0, 0.0, 1.0));
         let diffuse = dot(nrm, ldir) - ldir.z;

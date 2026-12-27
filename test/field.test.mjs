@@ -320,7 +320,7 @@ test('the shader chains the registered cut styles after the scope check', () => 
   const code = buildShader(primitives.all());
   assert.ok(code.includes('fn testCut('));
   assert.ok(code.includes(`if (style == ${CUT_KIND}u) { return testCut(p, sc, s, front, dir, light); }`));
-  assert.ok(code.indexOf('let style = u32(u.wipe2.y + 0.5)') < code.indexOf('if (s > front)'));
+  assert.ok(code.indexOf('let style = u32(u.wipe2.y + 0.5)') < code.indexOf('if (cuts && s > front)'));
   assert.ok(!buildShader([]).includes('let style = u32'), 'no styles, no chain');
 });
 
