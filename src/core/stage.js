@@ -2766,8 +2766,9 @@ export class LoomStage extends ElementBase {
       if (entered) await this.#compositor?.waitForSource(-1, 800, undefined, place.height);
       return entered;
     }
-    const move = () => {
+    const move = (translate = '') => {
       this.#placeCanvas(runtime, place, native);
+      this.#canvas.style.translate = translate;
       this.#enterPage(place, native);
     };
     // A canvas just moved in shows nothing until its first picture is drawn, a frame or two
@@ -2798,9 +2799,10 @@ export class LoomStage extends ElementBase {
         place = this.#pageWindow() ?? place;
         this.style.height = height;
         Object.assign(this.#source.style, { position: '', top: '' });
-        move();
-        // Until it ends, the stage is what a fixed box in it is placed from, not the screen.
-        this.#canvas.style.translate = `${-place.box.x - this.clientLeft}px ${-place.box.y - this.clientTop}px`;
+        // Until it ends, the stage is what a fixed box in it is placed from, not the screen. Written
+        // before the view goes in: it takes its focus along, and Chrome scrolls the page to where
+        // the focused control is then.
+        move(`${-place.box.x - this.clientLeft}px ${-place.box.y - this.clientTop}px`);
         this.#followScroll(following);
       });
       swap.finished.catch(() => {}).finally(() => {

@@ -263,6 +263,37 @@ async function run(path, browser, url) {
     assert.ok(Math.abs(after.tops['card-4'] - before.tops['card-4']) < 1);
   });
 
+  await check(`${path}: with a focused control in a scrolled view the page stays where it is, and the focus with it`, async () => {
+    // Moved with its focus, Chrome scrolls to show the control: the canvas has to be over it by then.
+    for (const [where, card] of [['on the screen', 6], ['above it', 0], ['below it', 11]]) {
+      await book(12, '#card-4');
+      const seen = await page.evaluate(async (card) => {
+        const view = document.querySelector('#view');
+        const button = document.querySelector(`#card-${card} button`);
+        button.focus({ preventScroll: true });
+        const places = [scrollY];
+        const steps = [];
+        let on = true;
+        const look = () => {
+          if (scrollY !== places.at(-1)) places.push(scrollY);
+          const top = document.querySelector('#card-4').getBoundingClientRect().top;
+          if (Math.abs(top - (steps.at(-1) ?? 1e9)) > 1) steps.push(top);
+          if (on) requestAnimationFrame(look);
+        };
+        look();
+        await view.discard(document.querySelector('#card-5'));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        on = false;
+        const kept = document.activeElement === button;
+        button.blur();
+        return { places, steps, kept };
+      }, card);
+      assert.equal(seen.places.length, 1, `focus ${where}: the page went to ${seen.places.join(', ')}`);
+      assert.equal(seen.steps.length, 1, `focus ${where}: the card above went to ${seen.steps.join(', ')}`);
+      assert.ok(seen.kept, `focus ${where}: it is still there`);
+    }
+  });
+
   await check(`${path}: a card an update adds assembles, with the page where it is (morph as a function, stay)`, async () => {
     await book(12, '#card-4');
     const before = { scrollY: await page.evaluate(() => scrollY), tops: await tops() };
