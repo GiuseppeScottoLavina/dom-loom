@@ -465,23 +465,6 @@ export function createCompositor(runtime, stage) {
           return (await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined,
             (encoder, texture) => readBack(encoder, texture, width, height))) || null;
         },
-        /**
-         * Draws a frame, and shows parts of it in canvases of the page: `parts` are
-         * `{ canvas, x, y }`, in the frame's pixels, each as large as its canvas. Resolves with
-         * whether it did. The pixels never leave the GPU.
-         */
-        async show(parts, timeoutMs = 250) {
-          return Boolean(await waitForFrame(stillRequests, null, timeoutMs, undefined, undefined, (encoder, texture) => {
-            for (const { canvas, x, y } of parts) {
-              const { width, height } = canvas;
-              const target = x + width <= texture.width && y + height <= texture.height && canvas.getContext('webgpu');
-              if (!target) return false;
-              target.configure({ device, format, alphaMode: context.alphaMode ?? 'opaque', usage: TexUsage.RENDER_ATTACHMENT | TexUsage.COPY_DST });
-              encoder.copyTextureToTexture({ texture, origin: [x, y] }, { texture: target.getCurrentTexture() }, [width, height]);
-            }
-            return true;
-          }));
-        },
         /** The vertical scale the host gives the content, to fit a picture of another height to the canvas. */
         get fill() {
           return presented?.fill ?? 1;

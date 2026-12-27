@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.19 - unreleased
+
+### Fixed
+
+- On the polyfill, a new view is as sharp as the page as soon as a page stage's transition is over. The last picture of the transition, which has one pixel per CSS pixel, stayed over each stage until all of them had drawn: for up to a second their text was blurred, and the edge of that picture cut across the titles next to them. The stages now start under their own HTML, as they do when a page loads, and nothing is left over the view. On an iPad Pro 11" (M1), a title inside a stage is sharp 1.5 seconds after the tap instead of 2.3. The line of light passes a moment sooner, too.
+
 ## 0.9.18 - 2026-12-27
 
 ### Changed

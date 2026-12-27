@@ -463,11 +463,15 @@ async function leaves(browser, url) {
       const view = document.querySelector('#view');
       for (let i = 0; i < n; i++) await view.transition(() => view.querySelector('section').replaceWith(i % 2 ? window.recipes() : window.stock()), moving ? { style: i % 3 ? null : 'curl' } : { cut: false, morph: [] });
     }, [n, moving]);
-    const held = () => page.evaluate(() => ({
-      textures: window.__held.textures.size, buffers: window.__held.buffers.size, listeners: window.__held.listeners.size,
-      canvases: document.querySelectorAll('canvas').length, hosted: window[Symbol.for('hic.installed')].report().canvases.length,
-      nodes: document.querySelectorAll('*').length,
-    }));
+    const held = () => page.evaluate(async () => {
+      // The polyfill takes its own marker away in the frame after its last canvas has gone.
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return {
+        textures: window.__held.textures.size, buffers: window.__held.buffers.size, listeners: window.__held.listeners.size,
+        canvases: document.querySelectorAll('canvas').length, hosted: window[Symbol.for('hic.installed')].report().canvases.length,
+        nodes: document.querySelectorAll('*').length,
+      };
+    });
     await turns(6);
     // The first view's stage is gone: the polyfill forgets its canvas after some seconds.
     await page.waitForTimeout(7000);

@@ -257,26 +257,6 @@ test('the pixels of a frame are drawn apart and read without waiting, never from
   instance.destroy();
 });
 
-test('parts of a frame are shown in canvases on the GPU, and not past its edges', async () => {
-  const device = gpu();
-  const { instance, draw, stage } = await mount(device);
-  const shown = [];
-  const canvas = (width, height) => ({
-    width, height,
-    getContext: (kind) => kind === 'webgpu' && { configure: (options) => shown.push(options.usage), getCurrentTexture: () => ({ of: width }) },
-  });
-  const good = stage.compositor.show([{ canvas: canvas(30, 20), x: 70, y: 80 }]);
-  draw();
-  assert.equal(await good, true);
-  assert.deepEqual(device.log.copies.map((c) => [c.from.origin, c.to.texture.of, c.size]), [[[70, 80], 30, [30, 20]]]);
-  assert.equal(shown.length, 1);
-  const bad = stage.compositor.show([{ canvas: canvas(30, 20), x: 71, y: 80 }]);
-  draw();
-  assert.equal(await bad, false);
-  assert.equal(device.log.copies.length, 1);
-  instance.destroy();
-});
-
 test('a see-through picture is given back its own colours', () => {
   assert.deepEqual([...straighten(new Uint8ClampedArray([64, 32, 0, 128, 9, 8, 7, 255, 0, 0, 0, 0]), false)], [128, 64, 0, 128, 9, 8, 7, 255, 0, 0, 0, 0]);
   assert.deepEqual([...straighten(new Uint8ClampedArray([64, 32, 0, 128]), true)], [64, 32, 0, 255]);

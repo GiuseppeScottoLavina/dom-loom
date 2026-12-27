@@ -17,10 +17,8 @@ loom-stage > .loom-canvas {
  * one more than the stage (see #setWidth): it must not make the page scroll sideways. */
 loom-stage[data-mode^=native]:not([page]) { overflow-x: clip; }
 
-/* Pictures over a page stage's view: the last one of a transition, until the stages in the new
- * view have drawn; and, in Safari, a copy over each stage of a view that is in the canvas. */
+/* In Safari, a copy over each stage of a page stage's view that is in the canvas (see #cover). */
 loom-stage > .loom-cover {
-  position: fixed;
   z-index: 1;
   margin: 0;
   pointer-events: none;

@@ -168,6 +168,11 @@ function queueFor(doc) {
   return queue;
 }
 
+/** The page has a long frame of its own now: the next start waits, as it does after another one. */
+export function putOffStarts(doc) {
+  documents.get(doc)?.started();
+}
+
 /** Schedule automatic enhancement and return the same immediate start used by input and ready. */
 export function scheduleLazyStage(stage, start, connectionSignal) {
   if (connectionSignal.aborted) return () => {};

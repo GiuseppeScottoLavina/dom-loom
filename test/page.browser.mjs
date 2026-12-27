@@ -413,7 +413,7 @@ async function run(path, browser, url) {
   });
 
   if (path === 'polyfill') for (const vendor of ['Google Inc.', 'Apple Computer, Inc.']) {
-    await check(`${path}: the stages of a new view start after the transition, under its last picture (${vendor})`, async () => {
+    await check(`${path}: the stages of a new view start after the transition, under their own HTML (${vendor})`, async () => {
       const turn = await open(browser, url, { vendor });
       turn.on('pageerror', (e) => errors.push(e.message));
       await turn.evaluate(() => scrollTo(0, document.querySelector('#inner').getBoundingClientRect().top + scrollY - 150));
@@ -422,8 +422,7 @@ async function run(path, browser, url) {
         const view = document.querySelector('#view');
         const lab = document.querySelector('#lab');
         const inner = document.querySelector('#inner');
-        const seen = { early: 0, copies: 0, misplaced: 0, covers: 0, late: 0, gap: 0 };
-        const pieces = [];
+        const seen = { early: 0, copies: 0, misplaced: 0, covers: 0 };
         const { U } = await import('/src/core/scene.js');
         const prototype = customElements.get('loom-stage').prototype;
         const step = prototype._step;
@@ -450,31 +449,22 @@ async function run(path, browser, url) {
             if (n.className !== 'loom-cover') continue;
             if (n.parentElement && n.parentElement.localName !== 'loom-stage') seen.misplaced++;
             else if (r.target === inner) seen.copies += ink(n) > 50;
-            else if (r.target === view) {
-              if (!view.dataset.mode) seen.late++;
-              (seen.over ??= []).push(n.getBoundingClientRect().toJSON());
-              pieces.push(n);
-            }
+            else if (r.target === view) seen.covers++;
           }
         }).observe(view, { childList: true, subtree: true });
         (function watch() {
           const started = ['#eager', '#lazy'].some((id) => document.querySelector(id)?.dataset.renderer !== 'dom' && document.querySelector(id));
           if (view.dataset.mode && started) seen.early++;
-          // The first frame with the view back in the page: the pieces are there (what they show: the next check).
-          if (!view.dataset.mode && pieces.length) for (const piece of pieces.splice(0)) seen.covers += piece.isConnected;
           if (running) requestAnimationFrame(watch);
         })();
         await view.transition(() => lab.replaceWith(window.panels()), { cut: 'page' });
         seen.mode = view.dataset.mode ?? 'none';
         for (let i = 0; i < 300; i++) {
           const drawn = ['#eager', '#lazy'].every((id) => document.querySelector(id).dataset.renderer === 'webgpu');
-          const covered = !!view.querySelector(':scope > .loom-cover');
-          if (covered && !seen.stages) seen.stages = ['#eager', '#lazy'].map((id) => document.querySelector(id).getBoundingClientRect().toJSON());
-          if (!drawn && !covered) seen.gap++;
-          if (drawn && !covered) break;
+          if (drawn) break;
           await new Promise((resolve) => requestAnimationFrame(resolve));
         }
-        // The cover is gone before the scan ends; keep recording its whole pass.
+        // The whole pass of the line of light.
         await new Promise((resolve) => setTimeout(resolve, 850));
         running = false;
         seen.left = document.querySelectorAll('.loom-cover').length;
@@ -484,22 +474,15 @@ async function run(path, browser, url) {
         seen.reads = window.__gpuCanvasReads;
         return seen;
       });
-      const { over = [], stages = [] } = seen;
       const scan = seen.scan ?? [];
       delete seen.scan;
-      delete seen.over;
-      delete seen.stages;
-      // One piece of the last picture over each stage that waits, and nothing else: the rest of
-      // the page is its HTML at once.
-      const expected = { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 2, late: 0, gap: 0, reads: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false };
+      // Nothing is left over the view: the page is its HTML at once.
+      const expected = { early: 0, copies: vendor.startsWith('Apple') ? 1 : 0, misplaced: 0, covers: 0, reads: 0, mode: 'none', left: 0, started: 'webgpu,webgpu', own: false };
       assert.deepEqual(seen, expected);
       const lit = scan.filter(([active]) => active === 2);
       assert.ok(lit.length > 10, `the landing scan runs for multiple frames (${lit.length})`);
       assert.ok(lit.at(-1)[1] > lit[0][1] + 100, `the light travels over the content (${lit[0][1]} to ${lit.at(-1)[1]})`);
       assert.ok(scan.every(([active]) => active !== 1), 'the content is not hidden under a second boot sweep');
-      const inside = (a, b) => a.left <= b.left + 1 && a.top <= b.top + 1 && a.right >= b.right - 1 && a.bottom >= b.bottom - 1;
-      assert.ok(stages.every((stage) => over.some((cover) => inside(cover, stage))) && over.every((cover) => cover.width < 900 && cover.height < 300),
-        `a piece of the picture over each stage: ${JSON.stringify({ over, stages })}`);
       await turn.close();
     });
   }
@@ -534,44 +517,68 @@ async function run(path, browser, url) {
     await turn.close();
   });
 
-  if (path === 'polyfill') await check(`${path}: the pieces of the last picture show the new view's stages`, async () => {
-    const turn = await open(browser, url);
+  // The picture of a turn has one pixel per CSS pixel on the polyfill: left over the stages until they
+  // had drawn, it blurred them and cut across the titles next to them, for up to a second.
+  if (path === 'polyfill') await check(`${path}: when the turn is over the view is as sharp as the page, and no stage is empty until it has drawn`, async () => {
+    const turn = await open(browser, url, { deviceScaleFactor: 2 });
     turn.on('pageerror', (e) => errors.push(e.message));
-    await turn.evaluate(async () => {
-      // The pieces stay, and what is under them turns red: only they can show the stages.
-      const { remove, animate } = Element.prototype;
-      Element.prototype.remove = function () { if (this.className !== 'loom-cover') remove.call(this); };
-      Element.prototype.animate = function (frames, options) {
-        return animate.call(this, this.className === 'loom-cover' ? [{ opacity: 1 }, { opacity: 1 }] : frames, options);
-      };
-      await document.querySelector('#view').transition(() => document.querySelector('#lab').replaceWith(window.panels()), { cut: 'page' });
-      const style = document.createElement('style');
-      style.textContent = '#panels loom-stage { background: red !important } #panels loom-stage > * { opacity: 0 !important }';
-      document.head.append(style);
+    await turn.evaluate(() => document.documentElement.setAttribute('boot', 'none'));
+    const cdp = await turn.context().newCDPSession(turn);
+    const frames = [];
+    cdp.on('Page.screencastFrame', (f) => {
+      frames.push({ at: f.metadata.timestamp * 1000, data: f.data });
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
-    await turn.waitForTimeout(600);
-    const boxes = await turn.evaluate(() => ['#eager', '#lazy'].map((id) => document.querySelector(id).getBoundingClientRect().toJSON()));
-    // A WebGPU canvas on screen cannot be read back: the screen is.
-    const shot = (await turn.screenshot()).toString('base64');
-    const shown = await turn.evaluate(async ({ shot, boxes }) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${shot}`;
-      await image.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-      const context = canvas.getContext('2d');
-      context.drawImage(image, 0, 0);
-      return boxes.map(({ x, y, width, height }) => {
-        const { data } = context.getImageData(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
-        let red = 0;
-        let ink = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i] > 200 && data[i + 1] < 60 && data[i + 2] < 60) red++;
-          else if (data[i] + data[i + 1] + data[i + 2] > 300) ink++;
-        }
-        return { red, ink: ink > 50 };
-      });
-    }, { shot, boxes });
-    assert.deepEqual(shown, [{ red: 0, ink: true }, { red: 0, ink: true }]);
+    // The stages wait here, on the page's HTML, until the photo is taken.
+    await turn.evaluate(() => {
+      window.__go = Promise.withResolvers();
+      return document.querySelector('#view').transition(() => {
+        document.querySelector('#lab').replaceWith(window.panels());
+        const { ready } = document.fonts;
+        Object.defineProperty(document.fonts, 'ready', { configurable: true, get: () => window.__go.promise.then(() => ready) });
+      }, { cut: 'page' });
+    });
+    const clip = await turn.evaluate(() => { const b = document.querySelector('#panels').getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, innerHeight - b.y) }; });
+    const waiting = await turn.evaluate(() => ['#eager', '#lazy'].map((id) => document.querySelector(id).dataset.renderer));
+    // Of the whole window: after a photo of a part, the first frame of the screencast may still have its size.
+    const after = (await turn.screenshot()).toString('base64');
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    await turn.evaluate(() => window.__go.resolve());
+    await turn.waitForFunction(() => ['#eager', '#lazy'].every((id) => document.querySelector(id).dataset.renderer === 'webgpu'), null, { timeout: 8000, polling: 'raf' });
+    await turn.waitForTimeout(500);
+    await cdp.send('Page.stopScreencast');
+    // The same view, never drawn by a stage.
+    const plain = await open(browser, url, { deviceScaleFactor: 2, noGpu: true });
+    await plain.evaluate(() => { document.querySelector('#lab').replaceWith(window.panels()); scrollTo(0, 0); });
+    await plain.waitForTimeout(300);
+    const html = (await plain.screenshot()).toString('base64');
+    await plain.close();
+    const r = await turn.evaluate(async ({ after, html, frames, clip }) => {
+      const read = async (png) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const scale = bitmap.width / innerWidth;
+        return { context, scale, panels: () => context.getImageData(clip.x * scale, clip.y * scale, clip.width * scale, clip.height * scale).data };
+      };
+      const [a, b] = [(await read(after)).panels(), (await read(html)).panels()];
+      let off = 0;
+      for (let i = 0; i < a.length; i++) off += Math.abs(a[i] - b[i]) > 24;
+      const boxes = ['#eager button', '#lazy button'].map((id) => document.querySelector(id).getBoundingClientRect());
+      const ink = await Promise.all(frames.map(async (png) => {
+        const { context, scale } = await read(png);
+        return boxes.map((q) => {
+          const { data } = context.getImageData(q.x * scale, q.y * scale, q.width * scale, q.height * scale);
+          let n = 0;
+          for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2] > 300;
+          return n / scale / scale;
+        });
+      }));
+      return { off, least: [0, 1].map((i) => Math.min(...ink.map((frame) => frame[i]))), frames: ink.length };
+    }, { after, html, clip, frames: frames.map((f) => f.data) });
+    assert.deepEqual(waiting, ['dom', 'dom'], 'the photo is of stages that have not started');
+    assert.ok(r.off < 60, `colour values that are not the page's own: ${r.off}`);
+    assert.ok(r.frames >= 2 && r.least.every((n) => n > 20), `light pixels of each button in the emptiest frame: ${JSON.stringify(r)}`);
     await turn.close();
   });
 
@@ -637,8 +644,7 @@ async function run(path, browser, url) {
         const view = document.querySelector('#view');
         view.transition(() => document.querySelector('#lab').replaceWith(window.panels()), { cut: 'page' });
       }, mode);
-      await turn.waitForFunction(() => document.querySelector('#eager')?.dataset.renderer === 'webgpu'
-        && !document.querySelector('#view').querySelector(':scope > .loom-cover'), null, { timeout: 10000, polling: 'raf' });
+      await turn.waitForFunction(() => document.querySelector('#eager')?.dataset.renderer === 'webgpu', null, { timeout: 10000, polling: 'raf' });
       await turn.waitForTimeout(850);
       const frames = await turn.evaluate(() => window.__scanFrames);
       assert.ok(frames.length > 0, `${mode}: the stage drew (${frames.length} frames)`);
@@ -1108,7 +1114,7 @@ async function run(path, browser, url) {
     await turn.close();
   });
 
-  if (path === 'polyfill') await check(`${path}: a press takes the last picture away at once, and lands`, async () => {
+  if (path === 'polyfill') await check(`${path}: a press right after the turn, before its stage has started, lands`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
     await turn.evaluate(() => document.querySelector('#view').transition(() => {
@@ -1116,11 +1122,9 @@ async function run(path, browser, url) {
       view.querySelector('#eager button').onclick = () => (window.__pressed = true);
       document.querySelector('#lab').replaceWith(view);
     }, { cut: 'page' }));
-    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 2);
     const box = await turn.evaluate(() => { const b = document.querySelector('#eager button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
     await turn.mouse.move(...box);
     await turn.mouse.down();
-    assert.equal(await turn.evaluate(() => document.querySelectorAll('.loom-cover').length), 0);
     await turn.mouse.up();
     await turn.waitForFunction(() => window.__pressed, null, { timeout: 3000 });
     await turn.close();
