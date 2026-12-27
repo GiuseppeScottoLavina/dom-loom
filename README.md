@@ -220,7 +220,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 - `update` waits for a press under way, on the view or elsewhere in the page (a nav), so its click is not lost: 1.2 s at most.
 - With reduced motion, without WebGPU, or with `static`, `update` runs at once.
 - On the polyfill the pictures of the old and the new view are made on the main thread, where they compete with the other stages of the page (a nav's press). There the canvas has one pixel per CSS pixel for the transition, a quarter of the pixels of a DPR-2 screen: `transition-dpr="2"` asks for more, `transition-dpr="0.5"` for fewer. On Chrome's own HTML-in-Canvas, which makes them on the GPU, it has the screen's density. At rest the view is plain HTML, at the screen's density.
-- While its canvas comes in, the stages outside the page stage (a nav) stay live. On the polyfill the old view stays too, as the HTML it is: a press, typing or a scroll there still works, and the view changes after it. On Chrome's own HTML-in-Canvas a view transition holds the view for those frames.
+- While its canvas comes in, the stages outside the page stage (a nav) stay live. On the polyfill the old view stays too, as the HTML it is: a press, typing or a scroll there still works, and the view changes after it. On Chrome's own HTML-in-Canvas a view transition holds the view for those frames: the stage's own where Chrome has `Element.startViewTransition()`, else the document's, and then the whole page draws no frame while Chrome takes its picture.
 - On the polyfill the canvas and its GPU memory (about 20 MB, 80 at `transition-dpr="2"`) are kept for 30 s after a transition, so the next one starts sooner.
 
 ### Attributes and API

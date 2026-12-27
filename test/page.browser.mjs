@@ -116,7 +116,7 @@ async function run(path, browser, url) {
       // Whether a view transition holds the screen when the canvas comes in (it shows nothing yet).
       window.__held = [];
       new MutationObserver((records) => {
-        if (records.some((r) => [...r.addedNodes].some((n) => n.localName === 'canvas'))) window.__held.push(Boolean(document.activeViewTransition));
+        if (records.some((r) => [...r.addedNodes].some((n) => n.localName === 'canvas'))) window.__held.push(Boolean(document.activeViewTransition || document.querySelector('#view').activeViewTransition));
       }).observe(document.querySelector('#view'), { childList: true });
       window.__done = false;
       // From right to left: the inner stage, on the left, is the old page the longest.
@@ -779,6 +779,78 @@ async function run(path, browser, url) {
     await turn.close();
   });
 
+  // Chrome holds the stage alone where it can (Element.startViewTransition), or else the whole page.
+  if (path === 'native') for (const whole of [false, true]) await check(`${path}: nothing changes on the screen while the view goes into its canvas (${whole ? 'the page' : 'the stage'} held)`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    for (const top of [0, 2500]) {
+      await turn.evaluate(([whole, top]) => {
+        if (whole) delete Element.prototype.startViewTransition;
+        // No stage in the view: this is about its picture.
+        for (const stage of document.querySelectorAll('#view loom-stage')) stage.remove();
+        scrollTo(0, top);
+      }, [whole, top]);
+      await turn.waitForTimeout(500);
+      const cdp = await turn.context().newCDPSession(turn);
+      const frames = [];
+      cdp.on('Page.screencastFrame', (f) => {
+        frames.push({ at: f.metadata.timestamp * 1000, data: f.data });
+        cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+      });
+      await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+      await turn.waitForTimeout(200);
+      const { asked, updated } = await turn.evaluate(async () => {
+        const asked = Date.now();
+        let updated;
+        await document.querySelector('#view').transition(async () => {
+          updated = Date.now();
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }, { stay: true });
+        return { asked, updated };
+      });
+      await cdp.send('Page.stopScreencast');
+      await cdp.detach();
+      assert.ok(updated - asked < 500, `at ${top} px the canvas had its picture after ${updated - asked} ms`);
+      const [before, during] = [frames.filter((f) => f.at < asked), frames.filter((f) => f.at >= asked && f.at < updated + 280)];
+      assert.ok(before.length, 'a frame before the change');
+      const changed = await turn.evaluate(async ([before, during]) => {
+        const read = async (png) => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+          const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+          c.drawImage(bitmap, 0, 0);
+          return c.getImageData(0, 0, bitmap.width, bitmap.height).data;
+        };
+        const was = await read(before);
+        return Promise.all(during.map(async (png) => (await read(png)).reduce((n, v, i) => n + (Math.abs(v - was[i]) > 24), 0)));
+      }, [before.at(-1).data, during.map((f) => f.data)]);
+      assert.ok(changed.every((n) => n < 60), `at ${top} px, colour values that changed in each frame: ${changed}`);
+    }
+    await turn.close();
+  });
+
+  // With the stage held alone the page goes on, and a finger may still scroll it.
+  if (path === 'native') await check(`${path}: a page that scrolls while the stage is held shows the view where it is scrolled`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    const seen = await turn.evaluate(async () => {
+      const view = document.querySelector('#view');
+      scrollTo(0, 2500);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const top = () => Math.round(view.querySelector('#lab').getBoundingClientRect().top - view.getBoundingClientRect().top);
+      const seen = { place: top() };
+      const turned = view.transition(() => {
+        seen.held = top();
+        seen.at = scrollY;
+      }, { stay: true });
+      while (!view.querySelector('.loom-canvas .loom-source')) await new Promise((resolve) => setTimeout(resolve));
+      scrollBy({ top: 120, behavior: 'instant' });
+      await turned;
+      return { ...seen, after: top(), end: scrollY };
+    });
+    assert.deepEqual(seen, { place: seen.place, held: seen.place, at: 2620, after: seen.place, end: 2620 });
+    await turn.close();
+  });
+
   if (path === 'native') await check(`${path}: while the view transition holds the view, a stage outside the page stage stays live`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
@@ -808,13 +880,14 @@ async function run(path, browser, url) {
         return compile.apply(this, args);
       };
       const held = { from: 0, to: 0 };
+      const holds = () => document.activeViewTransition || view.activeViewTransition;
       (function watch() {
-        if (document.activeViewTransition && !held.from) {
+        if (holds() && !held.from) {
           held.from = Date.now();
           // The nav changes while the view is held: a live stage shows it.
           document.querySelector('#nav-button').style.background = 'rgb(255, 0, 0)';
         }
-        if (!document.activeViewTransition && held.from && !held.to) held.to = Date.now();
+        if (!holds() && held.from && !held.to) held.to = Date.now();
         if (!held.to) requestAnimationFrame(watch);
       })();
       await view.transition(() => document.querySelector('#lab').replaceWith(window.recipes()));

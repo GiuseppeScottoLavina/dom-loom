@@ -2775,14 +2775,39 @@ export class LoomStage extends ElementBase {
     // transition holds the picture of the screen (base.css), and lets go once the canvas has
     // drawn. Only the move happens in its callback: the browser draws no frame of the page while
     // the callback runs; the compositor starts after it.
-    if (typeof document.startViewTransition === 'function' && !document.activeViewTransition) {
-      const root = document.documentElement;
+    // While the browser takes that picture it draws nothing, of the whole page: up to a tenth of a
+    // second on a phone, with the press on the nav standing still. The transition of an element
+    // (newer versions of Chrome) holds the stage alone, and the rest of the page goes on.
+    const scope = typeof this.startViewTransition === 'function' ? this : document;
+    if (typeof scope.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition) {
+      const alone = scope === this;
+      const root = alone ? this : document.documentElement;
+      const { height } = this.style;
+      // Of an element much taller than the screen Chrome takes the top, wherever the page is
+      // scrolled: the view becomes the window of its visible part now, still in the page.
+      if (alone) {
+        this.#windowOf(place);
+        Object.assign(this.#source.style, { position: 'relative', top: `${place.top - place.box.top}px` });
+        this.#scrollTo(place);
+      }
       root.classList.add('loom-page-swap');
       let entered = false;
-      const swap = document.startViewTransition(() => {
+      const swap = scope.startViewTransition(() => {
+        if (!alone) return move();
+        // The page goes on, and may have scrolled since.
+        place = this.#pageWindow() ?? place;
+        this.style.height = height;
+        Object.assign(this.#source.style, { position: '', top: '' });
         move();
+        // Until it ends, the stage is what a fixed box in it is placed from, not the screen.
+        this.#canvas.style.translate = `${-place.box.x - this.clientLeft}px ${-place.box.y - this.clientTop}px`;
+        this.#followScroll(following);
       });
-      swap.finished.catch(() => {}).finally(() => root.classList.remove('loom-page-swap'));
+      swap.finished.catch(() => {}).finally(() => {
+        root.classList.remove('loom-page-swap');
+        // Ended by somebody else: a transition of the document, a stage taken out of the page.
+        if (this.#swap === swap) this.#endSwap();
+      });
       // Skipped before it shows (a stage that could not start): its ready rejects.
       swap.ready.catch(() => {});
       this.#swap = swap;
@@ -2851,22 +2876,33 @@ export class LoomStage extends ElementBase {
     canvas.setAttribute('content', 'drawable');
   }
 
-  /** The move of #activatePage: the view into its canvas. */
-  #enterPage({ box, top, height, full }, native) {
+  /**
+   * The content becomes a window of the visible part (with room under a view that ends above the
+   * bottom of the screen), and the stage keeps its place in the page.
+   */
+  #windowOf({ box, top, height, full }) {
     const source = this.#source;
-    const canvas = this.#canvas;
-    // The stage keeps its place in the page while its content is in the canvas.
     this.style.height = `${full}px`;
-    this.#pageRestore.entered = true;
-    // The content becomes a window of the visible part, scrolled to where the page is (with
-    // room under a view that ends above the bottom of the screen).
     Object.assign(source.style, {
       width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
     });
+  }
+
+  /** That window, scrolled to where the page is. */
+  #scrollTo({ box, top }) {
+    if (top > box.top) this.#source.scrollTop = top - box.top;
+  }
+
+  /** The move of #activatePage: the view into its canvas. */
+  #enterPage(place, native) {
+    const source = this.#source;
+    const canvas = this.#canvas;
+    this.#pageRestore.entered = true;
+    this.#windowOf(place);
     source.setAttribute('drawable', '');
     canvas.style.opacity = canvas.style.pointerEvents = '';
     moveSource(canvas, source);
-    if (top > box.top) source.scrollTop = top - box.top;
+    this.#scrollTo(place);
     // The stages in the view draw nothing at rest, and the browser's own HTML-in-Canvas has
     // no picture of a canvas just moved in until it draws: a frame each. (The polyfill copies
     // what a canvas shows.)
@@ -2894,8 +2930,12 @@ export class LoomStage extends ElementBase {
    * of all of it: it comes with the update, once the picture of the old view is taken.
    */
   #endSwap() {
-    this.#swap?.skipTransition();
+    if (!this.#swap) return;
+    this.#swap.skipTransition();
     this.#swap = null;
+    // In the same frame as the picture goes.
+    this.classList.remove('loom-page-swap');
+    if (this.#canvas) this.#canvas.style.translate = '';
   }
 
   /** The update has run: what it has left of the old view (`stay`) is live again. */

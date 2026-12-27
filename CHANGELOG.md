@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.16 - unreleased
+
+### Changed
+
+- On Chrome's own HTML-in-Canvas, the rest of the page keeps moving while a page stage gets ready to turn. Its view goes into the canvas under a view transition, and Chrome draws no frame of the page while it takes the picture for one: right after the tap, the press on the nav stood still. Now only the stage is held, with `Element.startViewTransition()`. On a Mac slowed down six times, the longest frame of a turn went from about 66 to about 31 ms, and the motion starts about 40 ms sooner. Versions of Chrome without that method hold the page, as before.
+
 ## 0.9.15 - 2026-12-27
 
 ### Changed

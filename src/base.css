@@ -63,9 +63,15 @@ loom-stage[fill] .loom-source { display: grid; grid-template-rows: minmax(0, 1fr
  * picture of the screen stays over the page until the canvas has drawn (the stage ends the
  * view transition then, well before this hold runs out). */
 @keyframes loom-hold { from { opacity: 1; } to { opacity: 1; } }
-html.loom-page-swap::view-transition-group(*) { animation: none; }
-html.loom-page-swap::view-transition-old(*) { animation: loom-hold 2s step-end; }
-html.loom-page-swap::view-transition-new(*) { animation: none; opacity: 0; }
+.loom-page-swap::view-transition-group(*) { animation: none; }
+.loom-page-swap::view-transition-old(*) { animation: loom-hold 2s step-end; }
+.loom-page-swap::view-transition-new(*) { animation: none; opacity: 0; }
+/* An element's own transition: the view that leaves is held, and the canvas comes in under it. The
+ * stage itself is not in it: of a tall element Chrome takes only a part, and stretches it. */
+loom-stage.loom-page-swap { view-transition-name: none; }
+loom-stage.loom-page-swap > .loom-source { view-transition-name: loom-view; }
+/* Under the picture it would be drawn twice: the text looked bolder for a frame or two. */
+loom-stage.loom-page-swap > .loom-canvas { opacity: 0 !important; }
 /* Only the page stage's view is held: every other stage stays live meanwhile (a nav's press
  * keeps playing). Each is captured on its own and shown as it is now. Where a browser has
  * neither name, the whole screen is held, as before. */
