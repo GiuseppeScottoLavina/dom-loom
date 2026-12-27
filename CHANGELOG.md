@@ -2,11 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.9.16 - unreleased
+## 0.9.16 - 2026-12-27
 
 ### Changed
 
 - On Chrome's own HTML-in-Canvas, the rest of the page keeps moving while a page stage gets ready to turn. Its view goes into the canvas under a view transition, and Chrome draws no frame of the page while it takes the picture for one: right after the tap, the press on the nav stood still. Now only the stage is held, with `Element.startViewTransition()`. On a Pixel 7 Pro the longest frame of a turn went from about 110 to about 52 ms, and the motion starts about 45 ms sooner. Versions of Chrome without that method hold the page, as before.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.22. In Safari on a high density screen, the boxes and borders inside a closed `<details>` are no longer drawn over what comes after it, `overflow-x: clip` and `overflow-y: clip` cut one axis only, and an element that clips its overflow keeps its own `clip-path`.
 
 ### Fixed
 
