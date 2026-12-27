@@ -96,14 +96,14 @@ fn holoPlanes(c: vec3f, f: vec3f) -> vec2f {
   return vec2f(line, label);
 }
 // What is under a line, a mark or a label at p: the darkest of the picture 3 and 7 px around it.
-fn holoUnder(p: vec2f) -> vec3f {
-  var under = sampleSrc(p + vec2f(3.0, 0.0));
+fn holoUnder(p: vec2f) -> vec4f {
+  var under = srcAt(p + vec2f(3.0, 0.0));
   for (var i = 1; i < 8; i++) {
     let a = f32(i) * 1.5708 + select(0.0, 0.7854, i >= 4);
-    let c = sampleSrc(p + select(3.0, 7.0, i >= 4) * vec2f(cos(a), sin(a)));
-    if (luma(c) < luma(under)) { under = c; }
+    let c = srcAt(p + select(3.0, 7.0, i >= 4) * vec2f(cos(a), sin(a)));
+    if (luma(overBg(c)) < luma(overBg(under))) { under = c; }
   }
-  return under;
+  return vec4f(overBg(under), under.a);
 }`,
   offset: {
     whole: true,
@@ -196,17 +196,20 @@ fn holoUnder(p: vec2f) -> vec3f {
         let here = base;
         // Each plane, closer to the eye, is larger around the element's centre.
         let centre = it.r.xy + it.r.zw * 0.5;
-        let atLine = sampleSrc(centre + (p - shift - centre) / (1.0 + 0.04 * it.h.w));
-        let atLabel = sampleSrc(centre + (p - 2.0 * shift - centre) / (1.0 + 0.08 * it.h.w));
+        let lineAt = srcAt(centre + (p - shift - centre) / (1.0 + 0.04 * it.h.w));
+        let labelAt = srcAt(centre + (p - 2.0 * shift - centre) / (1.0 + 0.08 * it.h.w));
+        let atLine = overBg(lineAt);
+        let atLabel = overBg(labelAt);
         let own = holoPlanes(here, f);
         let line = holoPlanes(atLine, f).x * it.p.x;
         let label = holoPlanes(atLabel, f).y * it.p.y;
         let glow = 1.0 + 0.7 * it.q.w;
         // Where a line or a label was, what is under it: the floor, the grid, a tinted area.
         let lifted = min(own.x + own.y, 1.0);
-        var under = here;
+        var under = vec4f(here, shownAlpha);
         if (lifted > 0.0) { under = holoUnder(p); }
-        base = mix(here, under, lifted)
+        shownAlpha = max(mix(shownAlpha, under.a, lifted), max(lineAt.a * line, labelAt.a * label));
+        base = mix(here, under.rgb, lifted)
           + (atLine - f) * line * glow
           + (atLabel - f) * label * glow;
         // While they float, the planes give off a little of their light.
@@ -226,8 +229,8 @@ fn holoUnder(p: vec2f) -> vec3f {
         let away = p - (c + clamp(p - c, -half, half));
         let dir = away / max(length(away), 0.001);
         let e = 1.5;
-        let gx = luma(sampleSrc(p + vec2f(e, 0.0))) - luma(sampleSrc(p - vec2f(e, 0.0)));
-        let gy = luma(sampleSrc(p + vec2f(0.0, e))) - luma(sampleSrc(p - vec2f(0.0, e)));
+        let gx = luma(peekSrc(p + vec2f(e, 0.0))) - luma(peekSrc(p - vec2f(e, 0.0)));
+        let gy = luma(peekSrc(p + vec2f(0.0, e))) - luma(peekSrc(p - vec2f(0.0, e)));
         // Brightness that rises away from the lamp: an edge that faces it.
         let facing = dot(vec2f(gx, gy), dir);
         let reach = gap / it.p.z;

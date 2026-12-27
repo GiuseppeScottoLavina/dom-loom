@@ -51,9 +51,10 @@ fn fluidAt(p: vec2f, it: Item) -> vec2f {
       if (split > 0.05 && m > 0.05) {
         let dir = o / m;
         let sp = clamp(p + o, vec2f(0.0), u.view.zw);
-        let r = sampleSrc(clamp(sp + dir * split, vec2f(0.0), u.view.zw)).r;
-        let b = sampleSrc(clamp(sp - dir * split, vec2f(0.0), u.view.zw)).b;
-        base = vec3f(r, base.g, b);
+        let r = srcAt(clamp(sp + dir * split, vec2f(0.0), u.view.zw));
+        let b = srcAt(clamp(sp - dir * split, vec2f(0.0), u.view.zw));
+        base = vec3f(overBg(r).r, base.g, overBg(b).b);
+        shownAlpha = max((r.a + shownAlpha + b.a) / 3.0, max(max(r.r, base.g), b.b));
       }
       // Caustics: where the flow converges (the picture is drawn together) it throws light, in thin
       // bright lines where the map folds. A glint rides the slopes that face the light.

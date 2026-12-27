@@ -93,6 +93,8 @@ fn organicPair(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     // of fill and edge, which would show rings.
     var colA = vec4f(overBg(ea.rgba), ca);
     var colB = vec4f(overBg(eb.rgba), cb);
+    var opaqueA = ea.rgba.a;
+    var opaqueB = eb.rgba.a;
     // Twelve taps on a golden-angle disc, 9% of the box out.
     for (var k = 1u; k <= 12u; k++) {
       let r = 0.09 * sqrt(f32(k) / 12.0);
@@ -102,8 +104,8 @@ fn organicPair(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
       let tb = organicTap(it.q, m.zw + o, false, bgB);
       fa += ta.a;
       fb += tb.a;
-      if (ta.a > colA.a) { colA = vec4f(overBg(ta.rgba), ta.a); }
-      if (tb.a > colB.a) { colB = vec4f(overBg(tb.rgba), tb.a); }
+      if (ta.a > colA.a) { colA = vec4f(overBg(ta.rgba), ta.a); opaqueA = ta.rgba.a; }
+      if (tb.a > colB.a) { colB = vec4f(overBg(tb.rgba), tb.a); opaqueB = tb.rgba.a; }
     }
     fa /= 13.0;
     fb /= 13.0;
@@ -120,7 +122,9 @@ fn organicPair(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     let rgb = mix(exact, mix(flowA, flowB, t), liquidShare);
     let rim = 4.0 * alpha * (1.0 - alpha) * w;
     *light += u.holo.rgb * rim * 0.6;
-    shownAlpha = max(shownAlpha, alpha);
+    // As opaque as the colours it is made of; how much of the pixel it covers is in w.
+    let flowing = mix(select(opaqueB, opaqueA, colA.a > 1e-3), select(opaqueA, opaqueB, colB.a > 1e-3), t);
+    shownAlpha = mix(mix(ea.rgba.a, eb.rgba.a, t), flowing, liquidShare);
     return vec4f(rgb, alpha);
   }
   return vec4f(0.0);
@@ -175,7 +179,9 @@ fn organicClean(p: vec2f, ghostSide: bool) -> vec3f {
       if (cv < least) { least = cv; ring = c; }
     }
     let fill = mix(ring, mix(l, r, k), smoothstep(0.1, 0.5, least));
-    return mix(col, overBg(fill), smoothstep(0.0, 0.6, cover));
+    let filled = smoothstep(0.0, 0.6, cover);
+    shownAlpha = mix(shownAlpha, fill.a, filled);
+    return mix(col, overBg(fill), filled);
   }
   return col;
 }

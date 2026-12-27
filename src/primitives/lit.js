@@ -20,6 +20,7 @@ export const LIT = definePrimitive({
 // One loop over the 17 points: every call of livePicture is a copy of all that moves the picture,
 // and with one for each point this light took a third of the whole program's compile.
 fn litRelief(p: vec2f) -> vec4f {
+  let shown = shownAlpha;
   var slope = vec2f(0.0);
   var low = 1e9;
   var own = 0.0;
@@ -32,6 +33,8 @@ fn litRelief(p: vec2f) -> vec4f {
     if (!far) { low = min(low, height); }
     slope += height * d * (2.0 - abs(d.yx)) * select(1.0 / 8.0, 0.3 / 16.0, far);
   }
+  // The neighbours are measured, not shown.
+  shownAlpha = shown;
   return vec4f(slope, low, own);
 }`,
   light: {

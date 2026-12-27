@@ -66,6 +66,7 @@ fn meltCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
   // The old page below the front, pulled downward from it: its own colours, stretched.
   let source = sc.y + d * (1.0 - 0.5 * progress);
   let stretched = oldPage(vec2f(p.x, source));
+  let own = shownAlpha;
   // Bright pixels run: each leaves a thin trail down its own column (no horizontal filter),
   // fading with distance, never brighter than the pixel it comes from. The longer the
   // column's own drip, the longer the trail; it grows as the melt goes on.
@@ -79,6 +80,8 @@ fn meltCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
   // The trail runs colder the further it is from its glyph.
   let cold = trail * (vec3f(0.55) + u.holo.rgb * 0.6);
   var c = mix(stretched, max(stretched, cold), 0.65);
+  // On a transparent canvas the trail is light: as opaque as it is bright.
+  shownAlpha = mix(own, max(own, max(max(cold.r, cold.g), cold.b)), 0.65);
   // A thin hot edge at the front, glowing a little; a bead at the tip of the longest columns.
   let bead = smoothstep(0.62, 0.85, n) * exp(-pow((d - 3.0) / 4.0, 2.0));
   *light += u.holo.rgb * exp(-d / 1.7) * 1.1 + vec3f(1.0, 0.95, 0.97) * exp(-d / 0.8) * 0.55

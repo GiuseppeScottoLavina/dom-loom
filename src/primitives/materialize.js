@@ -8,7 +8,9 @@ export const MATERIALIZE = definePrimitive({
     reach: 'rect',
     wgsl: /* wgsl */ `
       if (!insideR(p, it.r)) { continue; }
+      shownAlpha = 0.0;
       let c = crumbleFrom(p, it.p.x, vec2f(0.0, 22.0), true);
-      base = mix(u.bg.rgb, c.rgb, c.w);`,
+      shownAlpha *= c.w;
+      base = mix(noPicture(), c.rgb, c.w);`,
   },
 });

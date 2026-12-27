@@ -75,7 +75,10 @@ fn tiltPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
       let off = vec2f(it.p.y, -it.p.x) * 40.0 + vec2f(0.0, 6.0);
       let d = sdBox(p - c - off, it.r.zw * 0.5, 6.0);
       let shade = exp(-max(d, 0.0) / 9.0) * 0.45 * clamp((abs(it.p.x) + abs(it.p.y)) * 6.0, 0.0, 1.0);
-      if (insideR(p, it.r)) { col = u.bg.rgb; }
+      if (insideR(p, it.r)) {
+        col = noPicture();
+        shownAlpha = 0.0;
+      }
       return vec4f(col * (1.0 - shade), 1.0);
     }
     // The card's normal against a light up and to the left: the far side dims. As the glare
@@ -94,8 +97,8 @@ fn tiltPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
     if (it.q.x > 0.0) {
       let e = vec2f(1.0, 0.0);
       let f = vec2f(0.0, 1.0);
-      let gx = luma(sampleSrc(q + e)) - luma(sampleSrc(q - e));
-      let gy = luma(sampleSrc(q + f)) - luma(sampleSrc(q - f));
+      let gx = luma(peekSrc(q + e)) - luma(peekSrc(q - e));
+      let gy = luma(peekSrc(q + f)) - luma(peekSrc(q - f));
       let edge = clamp(length(vec2f(gx, gy)) * 2.2, 0.0, 1.0);
       let hue = l.x * 0.004 + l.y * 0.003 + it.p.y * 2.2 - it.p.x * 1.6;
       let rainbow = 0.5 + 0.5 * cos(6.28318530718 * (hue + vec3f(0.0, 0.33, 0.67)));

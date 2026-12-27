@@ -74,15 +74,13 @@ fn loupeMap(d: vec2f, radius: f32, mag: f32, open: f32) -> vec2f {
 }
 // Five taps along the radial direction, spread over what one pixel of the glass covers
 // there: the squeezed band is averaged, not aliased.
-fn loupeBand(focus: vec2f, dir: vec2f, reach: f32, spread: f32) -> vec3f {
-  var acc = vec3f(0.0);
+fn loupeBand(focus: vec2f, dir: vec2f, reach: f32, spread: f32) -> vec4f {
+  var acc = vec4f(0.0);
   for (var k = -2; k <= 2; k++) {
-    acc += loupeSrc(focus + dir * (reach + f32(k) * spread * 0.5));
+    let c = srcAt(clamp(focus + dir * (reach + f32(k) * spread * 0.5), vec2f(0.0), u.view.zw));
+    acc += vec4f(overBg(c), c.a);
   }
   return acc * 0.2;
-}
-fn loupeSrc(q: vec2f) -> vec3f {
-  return sampleSrc(clamp(q, vec2f(0.0), u.view.zw));
 }`,
   offset: {
     whole: true,
@@ -135,9 +133,11 @@ fn loupeSrc(q: vec2f) -> vec3f {
             let sdir = s / max(reach, 0.001);
             let spread = max(slope - 1.0, 0.0);
             let disp = gopen * 0.007 * rimBand * rimBand;
-            base.g = loupeBand(focus, sdir, reach, spread).g;
-            base.r = loupeBand(focus, sdir, reach * (1.0 - disp), spread).r;
-            base.b = loupeBand(focus, sdir, reach * (1.0 + disp), spread).b;
+            let g = loupeBand(focus, sdir, reach, spread);
+            let r = loupeBand(focus, sdir, reach * (1.0 - disp), spread);
+            let b = loupeBand(focus, sdir, reach * (1.0 + disp), spread);
+            base = vec3f(r.r, g.g, b.b);
+            shownAlpha = (r.a + g.a + b.a) / 3.0;
           }
           // Glass: a little dark toward the edge, a faint cool haze.
           base *= 1.0 - 0.16 * gopen * r * r * r * r;

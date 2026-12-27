@@ -85,9 +85,12 @@ fn curlOver(p: vec2f, n: vec2f, x: f32, xp: f32, A: f32, r: f32, sc: vec4f) -> f
   return max(curlRect(su, sc), curlRect(sl, sc));
 }
 
-// The old page sampled over a span of du px along n (a sheet seen edge-on is minified).
-fn curlGhost(q: vec2f, n: vec2f, du: f32) -> vec3f {
-  return (oldPage(q) * 2.0 + oldPage(q + n * du * 0.34) + oldPage(q - n * du * 0.34)) * 0.25;
+// The old page sampled over a span of du px along n (a sheet seen edge-on is minified). w: its alpha.
+fn curlGhost(q: vec2f, n: vec2f, du: f32) -> vec4f {
+  let a = oldAt(q);
+  let b = oldAt(q + n * du * 0.34);
+  let c = oldAt(q - n * du * 0.34);
+  return vec4f(overBg(a) * 2.0 + overBg(b) + overBg(c), a.a * 2.0 + b.a + c.a) * 0.25;
 }
 
 // The back of the sheet: paper washed toward the holo palette, the print showing
@@ -138,8 +141,9 @@ fn curlCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
     let sb = p + n * (2.0 * A - CURL_PI * r - 2.0 * x);
     let cb = curlRect(sb, sc);
     if (cb > 0.0) {
-      let back = curlBack(curlGhost(sb, n, 1.0), p);
-      c = mix(c, back, cb);
+      let g = curlGhost(sb, n, 1.0);
+      c = mix(c, curlBack(g.rgb, p), cb);
+      shownAlpha = mix(shownAlpha, g.w, cb);
       let e = curlSd(sb, sc);
       *light += u.holo.rgb * exp(-pow(e / 1.6, 2.0)) * 0.55 * cb;
     }
@@ -172,8 +176,9 @@ fn curlCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
   if (c1 > 0.0) {
     let g = curlGhost(s1, n, span);
     let diff = max(-0.5 * sn + 0.86 * cf, 0.0);
-    let inner = g * (0.16 + 0.84 * diff) * (0.4 + 0.6 * cf);
+    let inner = g.rgb * (0.16 + 0.84 * diff) * (0.4 + 0.6 * cf);
     c = mix(c, inner, c1);
+    shownAlpha = mix(shownAlpha, g.w, c1);
     *light += u.holo.rgb * exp(-pow(curlSd(s1, sc) / 1.6, 2.0)) * 0.5 * c1;
   }
 
@@ -189,7 +194,8 @@ fn curlCut(p: vec2f, sc: vec4f, s: f32, front: f32, dir: f32, light: ptr<functio
     let nh = max(dot(nrm, H), 0.0);
     let spec = pow(nh, 220.0) * 1.1 + pow(nh, 32.0) * 0.22;
     let rim = pow(1.0 - cf, 3.0);
-    c = mix(c, curlBack(g, p) * shade, c2);
+    c = mix(c, curlBack(g.rgb, p) * shade, c2);
+    shownAlpha = mix(shownAlpha, g.w, c2);
     *light += (tint * spec + u.holo.rgb * rim * 0.7) * c2;
     *light += u.holo.rgb * exp(-pow(curlSd(s2, sc) / 1.6, 2.0)) * 0.55 * c2;
   }

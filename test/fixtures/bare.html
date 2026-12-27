@@ -1,0 +1,38 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/loom.css">
+<style>
+/* Everything here is bright: a dark pixel is one the stage has made opaque without a colour. */
+body { margin: 0; background: #ece6d8; }
+loom-stage { width: 560px; margin: 24px; font: 700 26px/1.5 sans-serif; }
+loom-stage * { color: #e0590c; background: none; border-color: #e0590c; }
+#view { height: 260px; }
+#box { position: relative; height: 200px; }
+#shape { position: absolute; left: 20px; top: 20px; width: 70px; height: 70px; border-radius: 50%; background: #e0590c; }
+#box.moved #shape { left: 300px; top: 110px; border-radius: 8px; }
+ul { margin: 0; padding: 0; list-style: none; }
+</style>
+<loom-stage bare boot="none" reticle="none" id="stage">
+  <div id="view"></div>
+</loom-stage>
+<script type="module">
+import '/src/index.js';
+import '/src/components/material.js';
+import '/src/components/organic.js';
+const stage = document.querySelector('#stage');
+const view = document.querySelector('#view');
+const text = (title) => `<h2 style="margin:0">${title}</h2><p>Forty raw materials and eleven recipes, in nobody's book.</p><p>Tiger nut is the last one tried.</p>`;
+const list = '<ul><li id="first">Quest: the salt road</li><li id="second">Quest: the night ferry</li><li>Quest: the lighthouse</li></ul>';
+// What each scene shows at rest, and what sets it going.
+window.scenes = {
+  ping: [`<button type="button" id="lamp" emissive="#19f2d1" style="border: 2px solid; font: inherit">Ping</button>${text('Intercept 0412')}`, () => document.querySelector('#lamp').click()],
+  melt: [text('Recipes'), () => stage.transition(() => (view.innerHTML = text('Shelves')), { style: 'melt' })],
+  cut: [text('Recipes'), () => stage.transition(() => (view.innerHTML = text('Shelves')))],
+  organic: ['<div id="box"><div id="shape" data-morph="shape"></div></div>', () => stage.transition(() => document.querySelector('#box').classList.toggle('moved'), { scope: document.querySelector('#box'), style: 'organic' })],
+  discard: [list, () => stage.discard(document.querySelector('#first'))],
+};
+window.show = async (name) => {
+  view.innerHTML = window.scenes[name][0];
+  await stage.ready;
+};
+</script>

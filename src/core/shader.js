@@ -112,10 +112,14 @@ fn overBg(c: vec4f) -> vec3f {
   if (u.alpha.x > 0.5) { return c.rgb; }
   return c.rgb + u.bg.rgb * (1.0 - c.a);
 }
+// Where there is no picture: the panel, or nothing at all on a transparent canvas.
+fn noPicture() -> vec3f { return overBg(vec4f(0.0)); }
 // The live picture keeps its own size: just after the stage changes height it can be
 // the older picture for a few frames, shown at its scale and empty past its edge.
 // On a transparent canvas a pixel is as opaque as the pictures it shows: the live page, the
-// old one (a transition, a ghost), or both. Each sample records its alpha here.
+// old one (a transition, a ghost), or both. Each sample records its alpha here. What changes a
+// colour by a share changes this by the same share, and what only looks at the picture (peekSrc)
+// leaves it alone: a pixel with more alpha than colour is a black one.
 var<private> shownAlpha: f32 = 0.0;
 // During a transition, how much of the pixel is the old page (0..1). The lights are drawn
 // for the new layout: where the old page still shows, they wait for the cut like the rest.
@@ -126,17 +130,32 @@ var<private> oldShare: f32 = 0.0;
 var<private> plainView: bool = false;
 // source.z: where its top is drawn. Not 0 only for a page's toasts that lost one: they stand on
 // the bottom of the viewport, so the older, taller picture stays at the bottom.
-fn sampleSrc(at: vec2f) -> vec3f {
+fn srcAt(at: vec2f) -> vec4f {
   let p = vec2f(at.x, at.y - u.source.z);
-  if (p.x > u.source.x + 0.5 || p.y > u.source.y + 0.5) { return overBg(vec4f(0.0)); }
-  let c = textureSampleLevel(src, samp, p / u.source.xy, 0.0);
+  if (p.x > u.source.x + 0.5 || p.y > u.source.y + 0.5) { return vec4f(0.0); }
+  return textureSampleLevel(src, samp, p / u.source.xy, 0.0);
+}
+fn sampleSrc(at: vec2f) -> vec3f {
+  let c = srcAt(at);
   shownAlpha = max(shownAlpha, c.a);
   return overBg(c);
 }
+// The live picture at a point near the one that is drawn, to measure it (a slope, an edge).
+fn peekSrc(at: vec2f) -> vec3f { return overBg(srcAt(at)); }
+// Red, green and blue taken apart, each at its own place.
+fn splitSrc(red: vec2f, green: vec2f, blue: vec2f) -> vec3f {
+  let r = srcAt(red);
+  let g = srcAt(green);
+  let b = srcAt(blue);
+  shownAlpha = max(shownAlpha, max((r.a + g.a + b.a) / 3.0, max(max(r.r, g.g), b.b)));
+  return vec3f(overBg(r).r, overBg(g).g, overBg(b).b);
+}
+fn ghostAt(p: vec2f) -> vec4f {
+  if (u.ghost.z < 0.5 || p.x > u.ghost.x + 0.5 || p.y > u.ghost.y + 0.5) { return vec4f(0.0); }
+  return textureSampleLevel(ghostTex, samp, p / u.ghost.xy, 0.0);
+}
 fn sampleGhost(p: vec2f) -> vec3f {
-  if (u.ghost.z < 0.5) { return u.bg.rgb; }
-  if (p.x > u.ghost.x + 0.5 || p.y > u.ghost.y + 0.5) { return u.bg.rgb; }
-  let c = textureSampleLevel(ghostTex, samp, p / u.ghost.xy, 0.0);
+  let c = ghostAt(p);
   shownAlpha = max(shownAlpha, c.a);
   return overBg(c);
 }
@@ -151,6 +170,7 @@ fn glided(p: vec2f, height: f32) -> vec2f {
 }
 // The old page at p of the panel (sampleGhost: at p of its own picture).
 fn oldPage(p: vec2f) -> vec3f { return sampleGhost(glided(p, u.glide.w)); }
+fn oldAt(p: vec2f) -> vec4f { return ghostAt(glided(p, u.glide.w)); }
 `;
 
 const CORE = /* wgsl */ `
@@ -169,10 +189,7 @@ fn livePicture(p: vec2f) -> vec3f {
   if (mag < 0.05) { return sampleSrc(sp); }
   let dir = warp / mag;
   let k = min(mag * 0.16, 3.0) * u.style.y;
-  let g = sampleSrc(sp);
-  let r = sampleSrc(clamp(sp + dir * k, vec2f(0.0), u.view.zw)).r;
-  let b = sampleSrc(clamp(sp - dir * k, vec2f(0.0), u.view.zw)).b;
-  return vec3f(r, g.g, b);
+  return splitSrc(clamp(sp + dir * k, vec2f(0.0), u.view.zw), sp, clamp(sp - dir * k, vec2f(0.0), u.view.zw));
 }
 
 // How opaque the live picture is at p (a transparent canvas only).
@@ -230,12 +247,15 @@ fn ghostPicture(p: vec2f) -> vec4f {
     if (it.h.y > 0.0 && dist < it.h.y) { t = max(t, 1.0 - dist / it.h.y); }
     // p.xy: how far from here it was (what stands lower while something opens above it).
     let at = p + it.p.xy;
-    var c = vec4f(oldPage(at), 1.0);
+    var c: vec4f;
     if (t > 0.0) {
       c = crumble(at, t, select(vec2f(0.0, -26.0), vec2f(36.0, -18.0), it.h.w > 0.5));
+    } else {
+      c = vec4f(oldPage(at), 1.0);
     }
     if (it.h.w > 0.5) { return c; }
-    return vec4f(mix(u.bg.rgb, c.rgb, c.w), 1.0);
+    shownAlpha *= c.w;
+    return vec4f(mix(noPicture(), c.rgb, c.w), 1.0);
   }
   return vec4f(0.0, 0.0, 0.0, -1.0);
 }
@@ -404,17 +424,18 @@ fn cutBody(p: vec2f, light: ptr<function, vec3f>, pairs: bool) -> vec3f {
     // The old page, pushed along the cut as the blade arrives.
     let push = clamp(1.0 - (s - front) / 0.25, 0.0, 1.0) * step(1e-4, front);
     let gp = p + vec2f(push * push * 18.0 * dir, 0.0);
-    if (inMorphDest(gp, true)) { return u.bg.rgb; }
+    if (inMorphDest(gp, true)) { return noPicture(); }
     // Just ahead of the blade the old page breaks up and is blown away.
     let ahead = (s - front) / 0.13;
     // (Not while the cut waits for the new picture: the blade has not left yet.)
     if (ahead < 1.0 && u.style.z > 0.5 && front > 0.0) {
       let c = crumble(gp, 1.0 - ahead, vec2f(80.0 * dir, -30.0));
-      return mix(u.bg.rgb, c.rgb, c.w) * (1.0 - push * 0.35);
+      shownAlpha *= c.w;
+      return mix(noPicture(), c.rgb, c.w) * (1.0 - push * 0.35);
     }
     return oldPage(gp) * (1.0 - push * 0.35);
   }
-  var live = u.bg.rgb;
+  var live = noPicture();
   if (!cuts || !inMorphDest(p, false)) { live = livePicture(p); }
   if (!cuts) { return live; }
   let behind = (front - s) / band;
@@ -446,7 +467,10 @@ const TAIL = /* wgsl */ `
 
   if (u.boot.x > 0.5) {
     let dy = p.y - u.boot.y;
-    if (dy > 0.0 && u.boot.x < 1.5) { color = u.bg.rgb; }
+    if (dy > 0.0 && u.boot.x < 1.5) {
+      color = noPicture();
+      if (transparent) { alpha = 0.0; }
+    }
     color += u.holo.rgb * exp(-pow(dy / 1.3, 2.0)) * 0.9;
     color += u.holo.rgb * exp(-abs(min(dy, 0.0)) / 40.0) * 0.12 * scan;
   }
@@ -578,6 +602,7 @@ ${chain(views, (d) => d.view.wgsl)}
 
   if (present(${maskOf(lights)})) {
     let before = base;
+    let beforeAlpha = shownAlpha;
     let lit = light;
     let n = u32(u.wipe2.z);
     for (var j = 0u; j < n; j++) {
@@ -590,6 +615,7 @@ ${chain(lights, (d) => d.light.wgsl)}
     // Where the cut still shows the old page, the lights of the new layout wait.
     if (oldShare > 0.0) {
       base = mix(base, before, oldShare);
+      shownAlpha = mix(shownAlpha, beforeAlpha, oldShare);
       light = mix(light, lit, oldShare);
     }
   }
@@ -614,12 +640,15 @@ ${cuts.map((d) => `    if (style == ${d.kind}u) { return ${d.cut.fn}(p, sc, s, f
     let under = shownAlpha;
     shownAlpha = 0.0;
     let over = ${d.cut.matched}(p, light);
-    shownAlpha = mix(under, max(under, shownAlpha), over.a);
+    shownAlpha = mix(under, shownAlpha, over.a);
     return mix(base, over.rgb, over.a);
   }`).join('\n')).replace('/*CUTS*/', cutChain).replace('/*TRANSITION*/', overCut.map((d) => /* wgsl */ `
   if (present(${maskOf([d])})) {
+    let under = shownAlpha;
+    shownAlpha = 0.0;
     let over = ${d.picture.name}(p, light);
     if (over.w >= 0.0) { c = mix(c, over.rgb, over.w); }
+    shownAlpha = mix(under, shownAlpha, max(over.w, 0.0));
   }`).join('')),
     pictureFns,
     fs + TAIL.replace('/*POST*/', posts.length ? /* wgsl */ `

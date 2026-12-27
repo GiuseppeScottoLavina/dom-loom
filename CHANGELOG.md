@@ -2,6 +2,13 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.17 - unreleased
+
+### Fixed
+
+- On Chrome's own HTML-in-Canvas, the page no longer jumps when a view that holds the focus changes while it is scrolled. The view takes its focus into the canvas, and Chrome scrolled the page to a place where the canvas was for a moment. It came with 0.9.16: a card discarded with its own button could send the page several hundred pixels up.
+- The effects of a stage with `bare` no longer leave black on the page that shows through it. Text without a background got a black outline for about a second after an `[emissive]` press, black streaks ran under every line in a `melt` transition, and an `organic` one left a black copy of the old shape. The blade of a cut, what crumbles or assembles, shards, a page turn, a hologram, the foil of a tilted card and the loupe's rim are clean too. The same goes for overlays and page stages. Stages with a panel draw the same pixels as before.
+
 ## 0.9.16 - 2026-12-27
 
 ### Changed

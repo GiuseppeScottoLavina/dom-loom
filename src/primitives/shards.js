@@ -61,6 +61,7 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
   let n = u32(u.misc.x);
   var best = vec4f(0.0, 0.0, 0.0, -1.0);
   var bestLight = vec3f(0.0);
+  var bestAlpha = 0.0;
   var bestNear = -1.0;
   for (var i = 0u; i < n; i++) {
     let it = items[i];
@@ -102,7 +103,8 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
       let moving = part.h.z;
       let glint = part.q.z;
       let dpx = de / length(part.p.zw);
-      var col = sampleGhost(q);
+      let old = ghostAt(q);
+      var col = overBg(old);
       col = mix(col, col * (0.55 + 0.9 * u.holo.rgb), 0.4 * moving);
       col *= 1.0 - 0.42 * z * moving;
       // Seen from behind: dark glass, tinted.
@@ -115,11 +117,13 @@ fn shardsPicture(p: vec2f, light: ptr<function, vec3f>) -> vec4f {
       bestLight = (tint * (0.5 + 1.1 * glint) + vec3f(1.0, 0.95, 0.97) * glint * 0.7) * edgeLight
         + tint * exp(-dpx / 5.0) * 0.12 * fade * moving;
       best = vec4f(col, smoothstep(0.0, 1.1, dpx) * fade);
+      bestAlpha = old.a;
       bestNear = nearness;
       break;
     }
   }
   if (best.w >= 0.0) { *light += bestLight; }
+  shownAlpha = max(shownAlpha, bestAlpha);
   return best;
 }
 `;
