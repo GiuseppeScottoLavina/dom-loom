@@ -111,7 +111,7 @@ test('stage routes content edits, keeps custom sync and installs lazy behaviours
   assert.equal(reads, initialReads);
   assert.equal(wakes, initialWakes + 1);
   defineSkin({ name: 'holo', tokens: { hot: ['--hot', '#fff'] } });
-  assert.equal(reads, initialReads + 1);
+  assert.equal(reads, initialReads, 'a stage that draws nothing yet reads its colours when it starts');
   const beforeMedia = wakes;
   media.dispatchEvent(new Event('change'));
   assert.equal(wakes, beforeMedia + 1);

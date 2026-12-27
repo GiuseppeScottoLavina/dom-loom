@@ -153,6 +153,7 @@ export class Selects {
     this.sync();
   }
   sync() {
+    const known = [...this.lists.values()].filter((s) => s.trigger);
     for (const select of this.stage.source.querySelectorAll('select:not([multiple])')) {
       if (this.lists.has(select) || select.size > 1 || select.closest('loom-stage') !== this.stage) continue;
       const list = createListElement('ul');
@@ -179,8 +180,11 @@ export class Selects {
         if (s.trigger) {
           this.removeTrigger(s);
         }
-      } else if (s.trigger) this.syncTrigger(s);
+      }
     }
+    const still = known.filter((s) => this.lists.get(s.select) === s);
+    for (const s of still) this.describeTrigger(s);
+    this.placeTriggers(still);
   }
   createTrigger(s) {
     if (s.select.inert) return;
@@ -190,6 +194,8 @@ export class Selects {
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-controls', s.list.id);
+    // A box of a known size, out of sight until it is over its select (see placeTriggers).
+    Object.assign(trigger.style, { left: '0px', top: '0px', width: '10px', height: '10px', visibility: 'hidden' });
     s.trigger = trigger;
     this.proxies.set(trigger, s);
     s.select.after(trigger);
@@ -205,10 +211,12 @@ export class Selects {
         attributeFilter: ['disabled', 'aria-label', 'aria-labelledby', 'tabindex', 'selected', 'required']
       });
     }
+    // It is told of the select's size right after the layout of this frame, before the paint: the
+    // trigger gets its place then, and no layout has to be done here.
     this.resize.observe(s.select);
     s.list.removeAttribute('aria-hidden');
     s.list.setAttribute('role', 'listbox');
-    this.syncTrigger(s);
+    this.describeTrigger(s);
   }
   removeTrigger(s) {
     this.resize.unobserve(s.select);
@@ -226,12 +234,19 @@ export class Selects {
     this.lists.clear();
   }
   syncTrigger(s) {
-    const { select, trigger } = s;
+    this.describeTrigger(s);
+    this.placeTriggers([s]);
+  }
+  /** What a trigger says of its select. */
+  describeTrigger({ select, trigger }) {
+    const say = (name, value) => {
+      if (trigger.getAttribute(name) !== value) trigger.setAttribute(name, value);
+    };
     const disabled = select.matches(':disabled');
     const tabIndex = disabled ? -1 : select.tabIndex;
     if (trigger.tabIndex !== tabIndex) trigger.tabIndex = tabIndex;
-    trigger.setAttribute('aria-disabled', String(disabled));
-    trigger.setAttribute('aria-required', String(select.required));
+    say('aria-disabled', String(disabled));
+    say('aria-required', String(select.required));
     if (select.validity.valid) trigger.removeAttribute('aria-invalid');
     const labelledBy = select.getAttribute('aria-labelledby');
     const label = labelledBy?.split(/\s+/).map(id => document.getElementById(id)?.textContent).join(' ') ||
@@ -241,22 +256,36 @@ export class Selects {
         return copy.textContent.trim();
       }).join(' ');
     const value = select.selectedOptions[0]?.label ?? '';
-    const name = [label, value].filter(Boolean).join(', ');
-    if (trigger.getAttribute('aria-label') !== name) trigger.setAttribute('aria-label', name);
-    Object.assign(trigger.style, {
-      left: `${select.offsetLeft}px`, top: `${select.offsetTop}px`,
-      width: `${select.offsetWidth}px`, height: `${select.offsetHeight}px`,
-      visibility: select.offsetWidth && select.offsetHeight ? getComputedStyle(select).visibility : 'hidden',
+    say('aria-label', [label, value].filter(Boolean).join(', '));
+  }
+  /**
+   * Puts each trigger over its select. All of them are measured, then all are moved: one at a time,
+   * each had the browser lay the page out again. A native select and an absolutely positioned
+   * sibling can have different offset parents (notably a table cell in WebKit): the trigger moves
+   * by how far its box is from the select's.
+   */
+  placeTriggers(list) {
+    const places = list.map(({ select, trigger }) => {
+      const width = select.offsetWidth;
+      const height = select.offsetHeight;
+      if (!width || !height) return { visibility: 'hidden' };
+      const box = select.getBoundingClientRect();
+      const at = trigger.getBoundingClientRect();
+      const now = (name) => parseFloat(trigger.style[name]) || 0;
+      const move = (name, by, size) => {
+        const to = now(name) + by / (size || 1);
+        return Math.abs(to - now(name)) < 0.02 ? trigger.style[name] : `${to}px`;
+      };
+      return {
+        left: move('left', box.left - at.left, at.width / trigger.offsetWidth),
+        top: move('top', box.top - at.top, at.height / trigger.offsetHeight),
+        width: `${width}px`, height: `${height}px`, visibility: getComputedStyle(select).visibility,
+      };
     });
-    if (!select.offsetWidth || !select.offsetHeight) return;
-    // A native select and an absolutely positioned sibling can have different
-    // offset parents (notably a table cell in WebKit). Align their actual boxes.
-    const box = select.getBoundingClientRect();
-    const overlay = trigger.getBoundingClientRect();
-    const scaleX = overlay.width / trigger.offsetWidth || 1;
-    const scaleY = overlay.height / trigger.offsetHeight || 1;
-    trigger.style.left = `${select.offsetLeft + (box.left - overlay.left) / scaleX}px`;
-    trigger.style.top = `${select.offsetTop + (box.top - overlay.top) / scaleY}px`;
+    places.forEach((place, i) => {
+      const { style } = list[i].trigger;
+      for (const [name, value] of Object.entries(place)) if (style[name] !== value) style[name] = value;
+    });
   }
   render(s) {
     s.list.replaceChildren(...[...s.select.options].map((o) => {

@@ -2,6 +2,15 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.18 - unreleased
+
+### Changed
+
+- On Chrome's own HTML-in-Canvas, the frames of a page stage's transition are shorter, most of all on a phone. In an app whose fullest view has six stages, opening that view on a Pixel 7 Pro had a longest frame of 74 ms, and now has one of 46 ms; the time lost in slow frames went from about 300 to about 80 ms.
+  - The view is copied far fewer times while it turns. For each copy Chrome reads back every canvas in the view, about 8 ms each on that phone. The stages of the new view that are on the screen now start one after the other under a picture that has them as HTML, and the view is copied once they have all drawn. Those further down start when the turn is over. A press, a key, the wheel or an input shows at once, as before.
+  - The stages of the old view that are off the screen are left out of its picture. In that view, one turn went from 34 read-backs to 4.
+- A new view goes in with less work, in every browser. A stage reads the skin's colours when it starts to draw, not when it comes into the page. On touch screens, the buttons over the selects of a view are measured together and then placed: twelve selects took 85 layouts of the page, and now take 5.
+
 ## 0.9.17 - 2026-12-27
 
 ### Fixed

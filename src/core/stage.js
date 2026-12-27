@@ -987,6 +987,7 @@ export class LoomStage extends ElementBase {
       if (this.page) this.#capFrames();
       this.#sync();
       this.wake();
+      if (this.#turning) void this.#startInside(signal);
       await done;
     } finally {
       this.#finishVisual(signal);
@@ -1423,15 +1424,25 @@ export class LoomStage extends ElementBase {
     this.#audio = true;
   }
 
-  #readColors() {
+  /**
+   * The colours of the skin's tokens, read when the stage is about to draw (`now`) or while it does.
+   * Each read has the browser work out the style of the page: read as they connect, the stages of a
+   * view that comes in did it one after another, for a third of the time the view takes to go in.
+   */
+  #readColors(now = Boolean(this.#canvas)) {
     // The native parts this skin paints itself (base.css hides them on the GPU path).
     // Written only when it changes: a write of the same value rebuilt the pictures of the
     // polyfill before 1.0.7.
     // A page stage draws no control: the view keeps its native parts, in the page and in its picture.
     const draws = this.page ? '' : (this.skin?.draws ?? ['focus', 'thumbs', 'gauges']).join(' ');
     if (this.dataset.draws !== draws) this.dataset.draws = draws;
+    if (!now) {
+      this.#colors = null;
+      return;
+    }
     const probes = Object.entries(this.skin?.tokens ?? {}).map(([name, [property, fallback]]) => {
       const probe = document.createElement('span');
+      probe.className = 'loom-probe';
       probe.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;';
       // A function fallback reads the page around the stage (its background, its accent colour).
       const value = typeof fallback === 'function' ? fallback(this) : fallback;
@@ -1467,6 +1478,9 @@ export class LoomStage extends ElementBase {
     });
     adopt.observe(this, { childList: true });
     const content = new MutationObserver((records) => {
+      // The probes of #readColors come and go: nothing has changed.
+      records = records.filter(({ type, addedNodes, removedNodes }) => type !== 'childList' || [...addedNodes, ...removedNodes].some((node) => node.className !== 'loom-probe'));
+      if (!records.length) return;
       // Chips (and anything marked removable) that arrive assemble block by block.
       for (const record of records) {
         for (const node of record.addedNodes) {
@@ -1507,7 +1521,9 @@ export class LoomStage extends ElementBase {
   #followWidth() {
     const canvas = this.#canvas;
     if (!canvas || this.overlay || this.page) return;
-    this.#widthLate = Boolean(this.#transition || this.#reflow || this.#changes.length || this.#glide) || this.#hidden();
+    // (Nor while it starts: over the polyfill the content is on its way into the canvas, and measured
+    // there a stage with `bleed` lost its padding. #followHeight asks again when it has started.)
+    this.#widthLate = !this.#host || Boolean(this.#transition || this.#reflow || this.#changes.length || this.#glide) || this.#hidden();
     if (this.#widthLate) return;
     if (!this.#unasked) this.#hugs ??= this.#asContent();
     if (this.#unasked || this.#hugs) LoomStage.#askWidths([this]);
@@ -1711,14 +1727,15 @@ export class LoomStage extends ElementBase {
   }
 
   /**
-   * @internal Whether the stage waits to start: it is in the new view of a page stage that
-   * is changing view on the polyfill. The polyfill shows the view as a picture, with what a
-   * canvas in it shows at that moment: a stage that starts then has drawn nothing yet, and
-   * stayed empty until the end of the transition. As plain HTML its content is in the picture.
+   * @internal Whether the stage waits to start: it is in the view of a page stage that is
+   * changing view. The page stage shows the view as a picture, with what a canvas in it shows at
+   * that moment: a stage that starts then has drawn nothing yet, and over the polyfill it stayed
+   * empty until the end of the transition. As plain HTML its content is in the picture. (Chrome's
+   * own HTML-in-Canvas starts those on screen once it has that picture: see #startInside.)
    */
   get _held() {
     const outer = this.parentElement?.closest('loom-stage[page]');
-    return Boolean(outer?.dataset.mode && !outer.dataset.mode.startsWith('native'));
+    return Boolean(outer?.dataset.mode && (outer.#turning || !outer.dataset.mode.startsWith('native')));
   }
 
   /** @internal Whether a transition is under way: what it brings in is not settled yet. */
@@ -2599,7 +2616,8 @@ export class LoomStage extends ElementBase {
    * the last picture of the view stays over them until then, or until somebody does something.
    */
   async #giveBack() {
-    const waiting = this.#stagesInSight().filter((stage) => stage._held && stage.#startEnhancement);
+    // (In Chrome's own HTML-in-Canvas those have started: see #startInside.)
+    const waiting = this.#turning ? [] : this.#stagesInSight().filter((stage) => stage._held && stage.#startEnhancement);
     const eager = [...this.#source.querySelectorAll('loom-stage:not([loading=lazy])')].filter((stage) => stage._held && stage.#startEnhancement);
     const covers = waiting.length ? await this.#coversOf(waiting) : [];
     this.#deactivatePage();
@@ -2741,7 +2759,7 @@ export class LoomStage extends ElementBase {
     if (generation !== this.#generation || !this.isConnected) return false;
     let place = this.#pageWindow();
     if (!place) return false;
-    this.#readColors();
+    this.#readColors(true);
     if (!native) {
       // The polyfill keeps the view on screen as the HTML it is, over its canvas (livefirst), until
       // the canvas draws it: the two change places in one frame, and nothing has to cover the wait.
@@ -2837,7 +2855,13 @@ export class LoomStage extends ElementBase {
     const box = this.getBoundingClientRect();
     const top = Math.max(box.top, 0);
     const height = innerHeight - top;
-    return box.bottom <= 0 || height < 1 ? null : { box, top, height, full: this.offsetHeight };
+    if (box.bottom <= 0 || height < 1) return null;
+    // The stages of the view that this window leaves out (not one in a dialog, which is over the page).
+    const outside = [...this.#source.querySelectorAll('loom-stage')].filter((stage) => {
+      const r = stage.getBoundingClientRect();
+      return r.width > 0 && !stage.overlay && (r.bottom <= top || r.top >= innerHeight);
+    });
+    return { box, top, height, full: this.offsetHeight, outside };
   }
 
   /** The canvas of #activatePage, over the visible part of the view: empty, and deaf to the pointer. */
@@ -2911,7 +2935,27 @@ export class LoomStage extends ElementBase {
     if (!native) return;
     this.#turning = true;
     this.#leaving = [];
-    for (const stage of source.querySelectorAll('loom-stage')) void this.#drawOnce(stage);
+    for (const stage of source.querySelectorAll('loom-stage')) {
+      if (place.outside.includes(stage)) this.#leaveOut(stage);
+      else void this.#drawOnce(stage);
+    }
+  }
+
+  /**
+   * A stage of the view that leaves, out of its window: not in the picture. Chrome reads back every
+   * canvas in the view to make it, those that the window clips away too.
+   */
+  #leaveOut(stage) {
+    const canvas = stage.#canvas;
+    const host = stage.#host;
+    if (!canvas || !host || host.paused) return;
+    host.pause();
+    // (Not visibility: its content would lose the focus.)
+    canvas.style.opacity = '0';
+    this.#leaving.push([stage, host, () => {
+      canvas.style.opacity = '';
+      stage._repaint();
+    }]);
   }
 
   /**
@@ -2940,9 +2984,64 @@ export class LoomStage extends ElementBase {
     if (this.#canvas) this.#canvas.style.translate = '';
   }
 
+  /**
+   * The stages of the new view that are on screen start while it turns, in Chrome's own
+   * HTML-in-Canvas: one after the other, under the picture that has them as HTML. Each is a few
+   * changes of the view, and a change is a copy of all of it, for which Chrome reads back every
+   * canvas in it (8 ms each on a Pixel 7 Pro): so the view is copied once, when they have all drawn.
+   */
+  async #startInside(signal) {
+    const waiting = this.#stagesInSight().filter((stage) => stage._held && stage.#startEnhancement);
+    if (!waiting.length) return;
+    const show = this.#keepPicture(signal);
+    for (const stage of waiting) {
+      await afterLiveFrame();
+      // Over before they have all started: the view is back in the page, and they start there.
+      if (signal.aborted) return;
+      await stage.ready;
+      await stage.#compositor?.shown();
+    }
+    await afterLiveFrame();
+    show();
+  }
+
+  /**
+   * The canvas of a page stage keeps the picture of the view it has, whatever changes in the view,
+   * until the function it returns is called, or somebody does something. Without the `paint` event
+   * of its canvas the effects host makes no copy; one with no list of what changed asks for one.
+   */
+  #keepPicture(signal) {
+    const canvas = this.#canvas;
+    const kept = new AbortController();
+    const over = AbortSignal.any([kept.signal, signal]);
+    let changed = false;
+    const show = async () => {
+      if (over.aborted) return;
+      kept.abort();
+      if (!changed) return;
+      // A change under way brings the event by itself, a frame or two from now.
+      const seen = new AbortController();
+      canvas.addEventListener('paint', () => seen.abort(), { signal: seen.signal });
+      await afterLiveFrame();
+      await afterLiveFrame();
+      if (!seen.signal.aborted && !signal.aborted) canvas.dispatchEvent(new Event('paint'));
+    };
+    this.addEventListener('paint', (event) => {
+      if (event.target !== canvas) return;
+      event.stopImmediatePropagation();
+      changed = true;
+    }, { capture: true, signal: over });
+    for (const type of ['pointerdown', 'keydown', 'input', 'wheel']) addEventListener(type, show, { capture: true, passive: true, signal: over });
+    return show;
+  }
+
   /** The update has run: what it has left of the old view (`stay`) is live again. */
   #endLeaving() {
-    for (const [stage, host] of this.#leaving?.splice(0) ?? []) if (stage.#host === host) host.resume();
+    for (const [stage, host, show] of this.#leaving?.splice(0) ?? []) {
+      if (stage.#host !== host) continue;
+      host.resume();
+      show?.();
+    }
     this.#leaving = null;
   }
 
@@ -2989,7 +3088,10 @@ export class LoomStage extends ElementBase {
    */
   #followScroll(signal) {
     addEventListener('scroll', () => {
-      if (this.#pageRestore) this.#showScrolled();
+      if (!this.#pageRestore) return;
+      this.#showScrolled();
+      // One of those left out may come into the window.
+      if (this.#leaving?.some(([, , show]) => show)) this.#endLeaving();
     }, { signal, passive: true });
   }
 
@@ -3244,6 +3346,7 @@ export class LoomStage extends ElementBase {
       await this.#released();
       if (generation !== this.#generation || !this.isConnected) return 'dom';
 
+      if (!this.#colors) this.#readColors(true);
       const source = this.#source;
       const canvas = document.createElement('canvas');
       canvas.className = 'loom-canvas';

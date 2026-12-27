@@ -133,6 +133,47 @@ async function checkTouch(path, browser, url, noGpu) {
   });
 }
 
+/** What a finger presses is a button over the select: many come with a view, and none is laid out alone. */
+async function checkPlaces(path, browser, url, noGpu) {
+  await check(`${path}: on touch each select has its button exactly over it, wherever it is, and twelve of them do not have the page laid out for each`, async () => {
+    const page = await open(browser, url, { hasTouch: true, noGpu });
+    try {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Performance.enable');
+      const layouts = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount').value;
+      const before = await layouts();
+      await page.evaluate(() => {
+        const select = (id) => `<select id="${id}" aria-label="${id}"><option>One</option><option>Two</option></select>`;
+        const box = document.createElement('div');
+        box.id = 'places';
+        box.innerHTML = `<p>${select('plain')}</p><table><tr><td style="padding:9px;position:relative">${select('cell')}</td></tr></table>
+          <div style="transform:scale(.8);transform-origin:0 0">${select('scaled')}</div><div id="shut" hidden>${select('later')}</div>
+          ${Array.from({ length: 8 }, (_, i) => `<div style="padding-left:${i * 7}px">${select(`row${i}`)}</div>`).join('')}`;
+        document.querySelector('#toolbar .loom-source').prepend(box);
+      });
+      await page.waitForTimeout(500);
+      const count = (await layouts()) - before;
+      assert.ok(count < 40, `layouts for twelve selects: ${count}`);
+      const off = () => page.evaluate(() => [...document.querySelectorAll('#places select')].map((select) => {
+        const trigger = select.nextElementSibling;
+        const [a, b] = [select, trigger].map((el) => el.getBoundingClientRect());
+        const shown = getComputedStyle(trigger).visibility === 'visible';
+        return { id: select.id, trigger: trigger.matches('[data-loom-select-trigger]'), shown, by: Math.max(...['x', 'y', 'width', 'height'].map((side) => Math.abs(a[side] - b[side]))) };
+      }));
+      const wrong = (list, hidden = []) => list.filter((s) => !s.trigger || s.shown === hidden.includes(s.id) || (s.shown && s.by > 0.6));
+      assert.deepEqual(wrong(await off(), ['later']), []);
+      await page.evaluate(() => { document.querySelector('#shut').hidden = false; });
+      await page.waitForTimeout(300);
+      assert.deepEqual(wrong(await off()), [], 'one shown later, and those it moves');
+      await page.evaluate(() => document.querySelector('#places').insertAdjacentHTML('afterbegin', '<p style="height:43px">Comes before them</p>'));
+      await page.waitForTimeout(300);
+      assert.deepEqual(wrong(await off()), [], 'moved by what comes before them');
+    } finally {
+      await page.close();
+    }
+  });
+}
+
 /** Trusted touches: Chrome cancels the press by itself once the page scrolls. */
 async function checkScroll(path, browser, url, noGpu) {
   await check(`${path}: a finger that scrolls from a select or a suggestions field opens no list, a tap does`, async () => {
@@ -466,6 +507,7 @@ async function run(path, browser, url) {
   await page.close();
 
   await checkTouch(path, browser, url, false);
+  await checkPlaces(path, browser, url, false);
   await checkScroll(path, browser, url, false);
 
   await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
@@ -491,6 +533,7 @@ try {
     try {
       if (touchOnly) {
         await checkTouch(path, browser, url, true);
+        await checkPlaces(path, browser, url, true);
         await checkScroll(path, browser, url, true);
       }
       else await run(path, browser, url);

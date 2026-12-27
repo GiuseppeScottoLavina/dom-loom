@@ -806,6 +806,111 @@ async function run(path, browser, url) {
     await turn.close();
   });
 
+  // Each copy of the view has Chrome read back every canvas in it (8 ms each on a phone).
+  if (path === 'native') await check(`${path}: the stages of a new view start while it turns, one after the other, and the view is copied once for them`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.waitForTimeout(800);
+    const change = (pressed) => turn.evaluate(async (pressed) => {
+      const view = document.querySelector('#view');
+      const seen = { copies: [], loading: [], drawn: [] };
+      let updated = Infinity;
+      const copy = GPUQueue.prototype.drawElementImageToTexture;
+      GPUQueue.prototype.drawElementImageToTexture = function (source, ...rest) {
+        if (source.source.parentElement?.parentElement === view && performance.now() > updated) seen.copies.push(performance.now());
+        return copy.call(this, source, ...rest);
+      };
+      const watch = new MutationObserver((records) => {
+        for (const { target } of records) {
+          const at = { loading: seen.loading, webgpu: seen.drawn }[target.dataset.renderer];
+          if (target === view || !at) continue;
+          at.push(performance.now());
+          if (pressed && seen.drawn.length === 1 && !seen.pressed) {
+            seen.pressed = performance.now();
+            view.querySelector('.fresh button').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch' }));
+            view.querySelector('.fresh button').textContent = 'Pressed';
+            dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'mouse' }));
+          }
+        }
+      });
+      watch.observe(view, { subtree: true, attributeFilter: ['data-renderer'] });
+      await view.transition(() => {
+        const next = document.createElement('section');
+        next.id = 'lab';
+        // Three on the screen, one started at once and two lazy, and two far below it.
+        next.innerHTML = ['eager', 'lazy', 'lazy', 'eager', 'lazy'].map((loading, i) => `<loom-stage class="fresh" loading="${loading}"${i === 3 ? ' style="margin-top:1500px"' : ''}><p>Stage ${i}</p><button>Press</button></loom-stage>`).join('');
+        view.querySelector('#lab, .fresh')?.closest('section').replaceWith(next);
+        updated = performance.now();
+      });
+      const inTurn = seen.drawn.length;
+      GPUQueue.prototype.drawElementImageToTexture = copy;
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      watch.disconnect();
+      return { ...seen, inTurn, all: [...view.querySelectorAll('.fresh')].map((stage) => stage.dataset.renderer) };
+    }, pressed);
+    const r = await change(false);
+    assert.equal(r.inTurn, 3, `the stages on the screen have started when the turn is over: ${JSON.stringify(r)}`);
+    assert.ok(r.loading.slice(0, 3).every((at, i) => !i || at >= r.drawn[i - 1]), 'one after the other');
+    assert.ok(r.copies[0] < r.loading[0], 'under a picture that has them as HTML');
+    const during = r.copies.filter((at) => at > r.loading[0]);
+    assert.ok(during.length === 1 || during.length === 2, `copies for the three: ${during.length}`);
+    assert.ok(during[0] > r.drawn[2], 'made when they have all drawn');
+    assert.deepEqual(r.all, Array(5).fill('webgpu'), 'the others start after the turn');
+    const pressed = await change(true);
+    assert.ok(pressed.copies.some((at) => at > pressed.pressed && at < pressed.drawn[2]), `a press shows at once: ${JSON.stringify(pressed)}`);
+    await turn.close();
+  });
+
+  if (path === 'native') await check(`${path}: a stage out of the window is left out of the picture of the view that leaves, and is in it again when it comes in`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => {
+      const lab = document.querySelector('#lab');
+      lab.innerHTML = '<loom-stage id="near"><p>Near</p></loom-stage><div id="gap" style="height:1200px"></div><loom-stage id="far" style="display:block;background:#e00000"><p>Far</p><input value="kept"></loom-stage><div style="height:1200px"></div>';
+      scrollTo(0, 0);
+    });
+    await turn.waitForTimeout(1200);
+    for (const by of ['update', 'scroll']) {
+      const r = await turn.evaluate(async (by) => {
+        const view = document.querySelector('#view');
+        const far = document.querySelector('#far');
+        const canvas = far.querySelector('canvas');
+        far.querySelector('input').focus({ preventScroll: true });
+        const opacity = (id) => getComputedStyle(document.querySelector(`#${id} canvas`)).opacity;
+        const seen = {};
+        let drawn = 0;
+        const current = GPUCanvasContext.prototype.getCurrentTexture;
+        GPUCanvasContext.prototype.getCurrentTexture = function () {
+          if (this.canvas === canvas) drawn++;
+          return current.call(this);
+        };
+        const turned = view.transition(async () => {
+          Object.assign(seen, { near: opacity('near'), far: opacity('far') });
+          if (by === 'update') document.querySelector('#gap').style.height = '100px';
+          drawn = 0;
+        }, { stay: true });
+        if (by === 'scroll') {
+          while (!view.querySelector(':scope > .loom-canvas .loom-source')) await new Promise((resolve) => setTimeout(resolve));
+          scrollBy({ top: far.getBoundingClientRect().top - 200, behavior: 'instant' });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        Object.assign(seen, { then: opacity('far'), drawn, turning: view.dataset.renderer, focused: document.activeElement === far.querySelector('input') });
+        window.__turned = turned;
+        const r = far.getBoundingClientRect();
+        return { ...seen, box: [r.x, r.y, r.width, r.height] };
+      }, by);
+      assert.deepEqual([r.near, r.far, r.then, r.focused], ['1', by === 'update' ? '0' : '1', '1', true], `${by}: ${JSON.stringify(r)}`);
+      assert.ok(by === 'scroll' || r.drawn >= 1, `${by}: drawn in the canvas of the view: ${r.drawn}`);
+      await turn.evaluate(async () => {
+        await window.__turned;
+        document.querySelector('#gap').style.height = '1200px';
+        scrollTo(0, 0);
+      });
+      await turn.waitForTimeout(300);
+    }
+    await turn.close();
+  });
+
   if (path === 'native') await check(`${path}: a stage that stays in the view during a change (stay) shows what changed in it, and a transition of its own ends`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
