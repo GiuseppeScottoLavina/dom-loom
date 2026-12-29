@@ -296,6 +296,16 @@ export class ParticlePass {
     return Object.assign(pass, { device, format, sampler, source, uniforms });
   }
 
+  /** A pass that takes over the picture this one has taken. */
+  hand() {
+    const pass = this.fork();
+    for (const key of ['texture', 'copy', 'buffer', 'output', 'held', 'data', 'count', 'dots', 'still']) {
+      pass[key] = this[key];
+      this[key] = null;
+    }
+    return pass;
+  }
+
   /** Draws on another canvas than the stage's: a is the source's place there, and w x h its size. */
   drawAt(pass, a, w, h) {
     this.data?.set(a, 4);

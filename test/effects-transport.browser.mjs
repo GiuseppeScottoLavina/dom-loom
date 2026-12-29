@@ -181,11 +181,13 @@ async function crossing(browser, path) {
     assert.deepEqual(focused.seen, [true, true]);
 
     // To an element outside any stage; and none at all with reduced motion.
-    assert.equal(await page.evaluate(async () => {
+    assert.deepEqual(await page.evaluate(async () => {
       const cart = Object.assign(document.createElement('p'), { textContent: 'Cart' });
+      const early = transfer(document.querySelector('#open'), cart, { duration: 300 }); // before it is in the page
       document.querySelector('main').append(cart);
-      return transfer(document.querySelector('#open'), cart, { duration: 300 });
-    }), true);
+      const first = await early;
+      return [first, await transfer(document.querySelector('#open'), cart, { duration: 300 }), document.querySelectorAll('[data-loom-sky]').length];
+    }), [true, true, 0]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await add(false);
     assert.deepEqual([still.ends, still.left], [[false], 0]);

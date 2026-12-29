@@ -704,7 +704,7 @@ async function run(path, browser, url) {
       const menu = await app.evaluate(async () => {
         const stage = document.querySelector('#menu loom-stage');
         const rest = await stage.atRest();
-        return [rest, stage.behavior('overlays')?.open.x ?? 1];
+        return [rest, Math.round((stage.behavior('overlays')?.open.x ?? 1) * 50) / 50]; // (a spring: it may be a hair past)
       });
       assert.deepEqual(menu, [true, 1], 'an overlay has opened');
     } finally {
