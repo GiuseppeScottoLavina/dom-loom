@@ -6,6 +6,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- `await stage.atRest()` resolves once nothing moves the stage's content any more: no change, fold, transition or overlay under way, its lists over the page included, and the content at its own size. For what has to be measured, scrolled to or tested there. Lights, currents and moving water do not count.
 - `flare(element, { color })` from `dom-loom/material` lights an element from a script, as a click on an `[emissive]` one does: for a light that comes when something is done, such as a file saved, not when it is asked for. It returns `false` where nothing lights (no WebGPU, reduced motion, hidden).
 
 ### Fixed

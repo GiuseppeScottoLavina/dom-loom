@@ -77,6 +77,12 @@ export declare class LoomStage extends HTMLElement {
   discard(el: Element | readonly Element[], update?: () => unknown, options?: DiscardOptions): Promise<void>;
   /** Has an element that was just added assemble block by block. */
   reveal(el: Element): void;
+  /**
+   * Resolves with true once the stage is at rest: no change, fold, transition or overlay under way,
+   * and its content at its own size. What is measured there then stays. False after 4 seconds, if it
+   * never is.
+   */
+  atRest(): Promise<boolean>;
   /** The point of the live content shown at a visible point of the stage (CSS px), null over no element. */
   mapPoint(point: { x: number; y: number }): { x: number; y: number } | null;
   /** Where an element is drawn inside the stage, in CSS px. */

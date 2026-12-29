@@ -577,6 +577,78 @@ async function run(path, browser, url) {
     await page.waitForTimeout(300);
   });
 
+  await check(`${path}: atRest() resolves when what is in the stage stays where it is, not before`, async () => {
+    const app = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    await app.goto(`${url}test/fixtures/select.html`);
+    await app.waitForFunction(() => [...document.querySelectorAll('body > loom-stage')].every((s) => s.dataset.renderer === 'webgpu'));
+    await app.waitForTimeout(1200);
+    try {
+      const seen = await app.evaluate(async () => {
+        const stage = document.querySelector('#form');
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const lines = document.createElement('div');
+        lines.innerHTML = `<details><summary>More</summary><p style="height:90px">Body</p></details>${'<p>Line</p>'.repeat(4)}<button id="last">Last</button>`;
+        stage.source.append(lines);
+        await wait(900);
+        const place = () => { const r = document.querySelector('#last').getBoundingClientRect(); return [r.top, r.height].map((v) => Math.round(v * 10) / 10).join(); };
+        const out = {};
+        const after = async (name, change) => {
+          const from = place();
+          const t = performance.now();
+          const changed = change();
+          const rest = await stage.atRest();
+          const ms = performance.now() - t;
+          const at = place();
+          await wait(700);
+          out[name] = { rest, ms, moved: at !== from, stays: at === place() ? true : `${at} -> ${place()}` };
+          await changed;
+        };
+        await after('nothing', () => {});
+        await after('a line more', () => { lines.children[1].insertAdjacentHTML('afterend', '<p>One more</p>'); });
+        await after('three lines less', () => { for (const p of [...lines.querySelectorAll(':scope > p')].slice(0, 3)) p.remove(); });
+        await after('a body that opens', () => { lines.querySelector('summary').click(); });
+        await after('and shuts', () => { lines.querySelector('summary').click(); });
+        let done = false;
+        await after('a transition', () => stage.transition(() => { lines.append(lines.children[1]); }, { morph: [lines.children[1]] }).then(() => { done = true; }));
+        out['a transition'].done = done;
+        return out;
+      });
+      for (const [name, { rest, ms, moved, stays, done }] of Object.entries(seen)) {
+        assert.equal(rest, true, name);
+        assert.equal(stays, true, `${name}: it stays where it was measured`);
+        assert.equal(moved, name !== 'nothing', `${name}: it had moved`);
+        if (name === 'nothing') assert.ok(ms < 250, `at rest already: ${ms} ms`);
+        if (done !== undefined) assert.equal(done, true, name);
+      }
+      // A list over the page, and a menu's overlay: not before they have gone.
+      const over = '#toolbar [data-loom-float]';
+      const sort = await app.locator('#sort').boundingBox();
+      await app.mouse.click(sort.x + 40, sort.y + sort.height / 2);
+      const open = await app.evaluate(async (s) => [await document.querySelector('#toolbar').atRest(), document.querySelector(s).matches(':popover-open')], over);
+      assert.deepEqual(open, [true, true], 'an open list is at rest');
+      await app.locator(`${over} [role=option]`).nth(2).click();
+      const shut = await app.evaluate(async (s) => {
+        const before = document.querySelector(s).matches(':popover-open');
+        return [before, await document.querySelector('#toolbar').atRest(), document.querySelector(s).matches(':popover-open')];
+      }, over);
+      assert.deepEqual(shut, [true, true, false], 'a list that shuts has gone');
+      await app.click('#menu-button');
+      const menu = await app.evaluate(async () => {
+        const stage = document.querySelector('#menu loom-stage');
+        const rest = await stage.atRest();
+        return [rest, stage.behavior('overlays')?.open.x ?? 1];
+      });
+      assert.deepEqual(menu, [true, 1], 'an overlay has opened');
+    } finally {
+      await app.close();
+    }
+    const plain = await browser.newPage();
+    await plain.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+    await plain.goto(`${url}test/fixtures/app.html`);
+    assert.equal(await plain.evaluate(() => document.querySelector('#content').atRest()), true, 'plain HTML is at rest');
+    await plain.close();
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

@@ -62,6 +62,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>transition(update, options)</code></td><td>Changes the content with a cut, a flight or both. <a href="transitions.html#reference">Options</a></td></tr>
           <tr><td><code>discard(el, update, { exit })</code></td><td>Removes an element, or a list of them, with motion. <a href="transitions.html#discard">Remove and add</a></td></tr>
           <tr><td><code>reveal(el)</code></td><td>Has an element that was just added assemble.</td></tr>
+          <tr><td><code>atRest()</code></td><td>A promise for the moment when nothing moves the content any more and it has its own size: measure, scroll or test then. It resolves with <code>false</code> after 4 seconds, if the stage never rests.</td></tr>
           <tr><td><code>mapPoint({ x, y })</code></td><td>The point of the content shown at a visible point of the stage, in CSS pixels; <code>null</code> where no element is shown.</td></tr>
           <tr><td><code>rectOf(el)</code></td><td>Where an element is drawn in the stage: <code>[x, y, width, height]</code>.</td></tr>
           <tr><td><code>source</code></td><td>The element that holds the content.</td></tr>

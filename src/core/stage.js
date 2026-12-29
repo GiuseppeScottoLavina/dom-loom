@@ -66,6 +66,8 @@ const UNFOLD_MS = 240;
 const LATE_SWEEP_MS = 500;
 // Over the polyfill, how long a stage that gets shorter waits for its next picture (see #followHeight).
 const SHORTER_MS = 500;
+/** How long atRest waits for a stage that never rests. */
+const REST_MS = 4000;
 // Over the polyfill, how long a starting stage waits for its first picture, and then for the one
 // in the WebGPU look (see #enhance), before it goes on without it.
 const FIRST_PICTURE_MS = 3000;
@@ -291,6 +293,15 @@ function holdToasts(region) {
     if (toastHolds.get(region) === hold) region.style.minHeight = '';
   });
 }
+
+/** The next frame; a moment later in a tab that is not shown, which has none. */
+const nextFrame = () => new Promise((resolve) => {
+  const late = setTimeout(resolve, 250);
+  requestAnimationFrame(() => {
+    clearTimeout(late);
+    resolve();
+  });
+});
 
 /**
  * <loom-stage>: a region of ordinary HTML drawn through one WebGPU compositor.
@@ -1770,6 +1781,37 @@ export class LoomStage extends ElementBase {
     if (!compositor) return;
     await compositor.waitForSource(compositor.sourceVersion, ms, undefined, this.#contentHeight());
     await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  /**
+   * Resolves with true once the stage is at rest: no change, fold, transition or overlay under way,
+   * its own lists over the page included, and its content at its own size. What is measured there
+   * then stays. What does not move the content does not count: a light, a current, moving water.
+   * After a frame or two when it is at rest already; with false after REST_MS, if it never is.
+   */
+  async atRest() {
+    const end = performance.now() + REST_MS;
+    // A change made in the same task is not known before the next frame, and one frame can fall
+    // between two motions.
+    for (let still = 0; still < 2;) {
+      await nextFrame();
+      still = this._moving ? 0 : still + 1;
+      if (!still && performance.now() > end) return false;
+    }
+    return true;
+  }
+
+  /** @internal Whether something still moves what stands in the stage (see atRest). */
+  get _moving() {
+    if (this.#paging || this.parentElement?.closest('loom-stage[page]')?.#paging) return true;
+    if (!this.#compositor) return false;
+    if (this.#transition || this.#reflow || this.#glide || this.#settling || this.#shortens || this.#changes.length || this.#arrivals.length) return true;
+    if (this.#behaviors.some((behavior) => behavior.moving)) return true;
+    const [canvas, source] = [this.#canvas, this.#source];
+    if (this.page || !canvas?.offsetHeight || !source.offsetHeight) return false;
+    // Until the next picture the content is stretched to the canvas (whatever scales the stage itself aside).
+    const scale = canvas.getBoundingClientRect().height / canvas.offsetHeight;
+    return Math.abs(source.getBoundingClientRect().height / scale - source.offsetHeight) > 1;
   }
 
   /** @internal Resolves once the stage has drawn a frame (or after a moment): the first one of an overlay that has just started. */

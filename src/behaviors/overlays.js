@@ -294,6 +294,10 @@ export class Overlays {
   get leaving() {
     return Boolean(this.after || this.hiding);
   }
+  /** On its way open or shut (see Stage.atRest). */
+  get moving() {
+    return Boolean(this.host && (this.waiting || this.leaving || (this.shown && this.open.x < 1)));
+  }
   /**
    * While it shuts, a press goes to the page under it, as it does without the GPU, where it has
    * closed at once. (Under a modal dialog the page takes none.) From the first frame that shuts:

@@ -30,6 +30,12 @@ export function floatOf(stage) {
   return float;
 }
 
+/** Whether a stage's popover is on its way open or shut. */
+export function floatMoves(stage) {
+  const float = floats.get(stage);
+  return Boolean(float?.host.matches(':popover-open') && float.stage._moving);
+}
+
 /**
  * Whether a list of this height fits in the stage under its field, and inside every box
  * between them that clips its content (a dialog's scrolling body).

@@ -1,6 +1,6 @@
 import { createListElement } from '../core/list-elements.js';
 import { RectSpring, Spring } from '../core/spring.js';
-import { fitsUnder, floatList, floatOf, insideList, listenPicks, revealOption, roomUnder } from './float.js';
+import { fitsUnder, floatList, floatMoves, floatOf, insideList, listenPicks, revealOption, roomUnder } from './float.js';
 import { hideOverlay, showOverlay } from './overlays.js';
 
 let selectIds = 0;
@@ -405,6 +405,10 @@ export class Selects {
     }
     if (s.trigger) this.syncTrigger(s);
     this.stage.play('select');
+  }
+  /** Its list over the page is on its way open or shut (see Stage.atRest). */
+  get moving() {
+    return floatMoves(this.stage);
   }
   step(now, dt) {
     if (this.marker.el?.isConnected && this.marker.alpha.target > 0) this.marker.rect.set(this.stage.rectOf(this.marker.el));
