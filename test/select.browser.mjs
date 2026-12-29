@@ -2,6 +2,7 @@
 // polyfill: with no room under the select in its stage, the list opens over the page in a
 // popover anchored to the select (the page does not move), takes clicks where it is seen
 // and shuts with motion; with room, it opens inside the stage. A menu shuts with motion.
+// What shuts takes no press: the page under it does.
 //   node test/select.browser.mjs            both paths
 //   node test/select.browser.mjs --native   only the native path
 import assert from 'node:assert/strict';
@@ -168,6 +169,113 @@ async function checkPlaces(path, browser, url, noGpu) {
       await page.evaluate(() => document.querySelector('#places').insertAdjacentHTML('afterbegin', '<p style="height:43px">Comes before them</p>'));
       await page.waitForTimeout(300);
       assert.deepEqual(wrong(await off()), [], 'moved by what comes before them');
+      // While a row comes in, its filter makes it the one its trigger's place counts from.
+      await page.evaluate(() => {
+        const style = document.createElement('style');
+        style.textContent = '@keyframes come-in { from { filter: blur(3px); transform: translateY(12px); } }';
+        document.head.append(style);
+        const row = (id, css = '') => `<div style="${css}"><select id="${id}" aria-label="${id}"><option>One</option></select></div>`;
+        document.querySelector('#places').insertAdjacentHTML('beforeend', row('styled', 'animation: come-in .4s') + row('scripted') + row('cancelled'));
+        const [, cancelled] = ['scripted', 'cancelled'].map((id) => document.getElementById(id).parentElement.animate([{ filter: 'blur(3px)' }, { filter: 'blur(0)' }], 400));
+        setTimeout(() => cancelled.cancel(), 200);
+      });
+      await page.waitForTimeout(900);
+      assert.deepEqual(wrong(await off()), [], 'in rows that came in with a filter');
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+/** Row after row, faster than a list shuts: what a press finds then is what will be there. */
+async function checkShutting(path, browser, url) {
+  for (const kind of ['touch', 'mouse']) {
+    await check(`${path}: ${kind === 'touch' ? 'a tap' : 'a click'} on a list that shuts does not change the value just picked: it opens the select under it`, async () => {
+      const page = await open(browser, url, { hasTouch: kind === 'touch' });
+      const press = (at) => (kind === 'touch' ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+      const option = (n) => box(page, `${float} .loom-listbox:not([hidden]) [role=option]:nth-child(${n})`).then(center);
+      const shown = (text) => page.waitForFunction(([s, t]) => {
+        const host = document.querySelector(s);
+        return host?.matches(':popover-open') && host.querySelector('.loom-listbox:not([hidden]) [role=option]')?.textContent === t;
+      }, [float, text], { timeout: 4000 });
+      try {
+        await page.evaluate(() => {
+          const sort = document.querySelector('#sort').getBoundingClientRect();
+          const source = document.querySelector('#toolbar').source;
+          source.insertAdjacentHTML('beforeend', `<div style="padding:8px 0 0 ${sort.x - source.getBoundingClientRect().x - parseFloat(getComputedStyle(source).paddingLeft)}px"><select id="second" aria-label="Second">${['One', 'Two', 'Three', 'Four', 'Five'].map((o) => `<option>${o}</option>`).join('')}</select></div>`);
+        });
+        await page.waitForTimeout(400);
+        const second = center(await box(page, '#second'));
+        for (const gap of [40, 110, 180]) {
+          await page.evaluate(() => {
+            document.querySelector('#sort').value = 'price';
+            document.querySelector('#second').value = 'One';
+            window.__changes = [];
+          });
+          await press(center(await box(page, '#sort')));
+          await shown('Price, low to high');
+          await page.waitForTimeout(600);
+          const list = await box(page, float);
+          assert.ok(list.y < second[1] && list.bottom > second[1] && list.x < second[0], 'the list is over the second select');
+          await press(await option(4));
+          await page.waitForTimeout(gap);
+          assert.equal(await isOpen(page, float), true, `still open while it shuts, after ${gap} ms`);
+          await press(second);
+          assert.deepEqual(await page.evaluate(() => [document.querySelector('#sort').value, window.__changes]), ['weight', ['weight']], `pressed after ${gap} ms`);
+          await shown('One');
+          await page.waitForTimeout(600);
+          await press(await option(3));
+          assert.deepEqual(await page.evaluate(() => [document.querySelector('#second').value, window.__changes]), ['Three', ['weight', 'Three']], 'the list that opened takes its press');
+          await page.waitForFunction((s) => !document.querySelector(s).matches(':popover-open'), float, { timeout: 4000 });
+        }
+        // A double press on an option: the second one was not for what is under the list.
+        await page.evaluate(() => {
+          document.querySelector('#sort').value = 'price';
+          window.__changes = [];
+          window.__under = 0;
+          document.querySelector('#form').addEventListener('click', () => window.__under++);
+        });
+        await press(center(await box(page, '#sort')));
+        await shown('Price, low to high');
+        await page.waitForTimeout(600);
+        const last = await option(4);
+        const form = await box(page, '#form');
+        assert.ok(last[1] > form.y && last[0] < form.x + form.width, 'the option is over the next stage');
+        await press(last);
+        await page.waitForTimeout(90);
+        await press(last);
+        await page.waitForTimeout(700);
+        assert.deepEqual(await page.evaluate(() => [document.querySelector('#sort').value, window.__changes, window.__under]), ['weight', ['weight'], 0]);
+        await press(last);
+        assert.equal(await page.evaluate(() => window.__under), 1, 'a later one is');
+      } finally {
+        await page.close();
+      }
+    });
+  }
+
+  await check(`${path}: while a list folds in its stage, what was under it takes the presses`, async () => {
+    const page = await open(browser, url);
+    try {
+      await page.evaluate(() => {
+        window.__under = 0;
+        const button = document.createElement('button');
+        button.id = 'under';
+        button.textContent = 'Under the list';
+        button.style.cssText = 'display:block;margin-top:14px;height:60px;width:200px';
+        button.addEventListener('click', () => window.__under++);
+        document.querySelector('#form').source.append(button);
+      });
+      await page.waitForTimeout(300);
+      await page.mouse.click(...center(await box(page, '#region')));
+      await page.waitForTimeout(500);
+      const list = await box(page, '#form .loom-listbox:not([hidden])');
+      const under = center(await box(page, '#under'));
+      assert.ok(list.y < under[1] && list.bottom > under[1], 'the list is over the button');
+      await page.mouse.click(...center(await box(page, '#form .loom-listbox [role=option]:nth-child(3)')));
+      await page.waitForFunction(() => document.querySelector('#form .loom-listbox').hidden, null, { polling: 'raf', timeout: 4000 });
+      await page.mouse.click(...under);
+      assert.deepEqual(await page.evaluate(() => [document.querySelector('#region').value, window.__under]), ['Asia Pacific', 1]);
     } finally {
       await page.close();
     }
@@ -290,7 +398,7 @@ async function run(path, browser, url) {
     });
   }
 
-  await check(`${path}: where the list that shuts no longer shows, a press reaches the page under it`, async () => {
+  await check(`${path}: while a list shuts, the page under it takes the presses`, async () => {
     await openSort(page);
     const seen = await page.evaluate((s) => new Promise((resolve) => {
       const host = document.querySelector(s);
@@ -304,7 +412,7 @@ async function run(path, browser, url) {
       const look = () => {
         const { open: k, closing } = window.__frames.at(-1) ?? {};
         if (!closing || k > 0.7) return requestAnimationFrame(look);
-        const shutting = { k, shown: host.contains(at(k / 2)), gone: at(k + 0.15) === under, open: host.matches(':popover-open') };
+        const shutting = { shown: at(k / 2) === under, gone: at(k + 0.15) === under, open: host.matches(':popover-open') };
         host.addEventListener('toggle', () => {
           under.remove();
           resolve({ open, shutting });
@@ -314,10 +422,9 @@ async function run(path, browser, url) {
       look();
     }), float);
     assert.deepEqual(seen.open, [true, true], 'open, the list takes every press');
-    const { k, ...shutting } = seen.shutting;
-    assert.deepEqual(shutting, { shown: true, gone: true, open: true }, `shut to ${k}`);
+    assert.deepEqual(seen.shutting, { shown: true, gone: true, open: true });
     await page.waitForTimeout(50);
-    assert.equal(await page.evaluate((s) => document.querySelector(s).style.clipPath, float), '', 'nothing of it is left');
+    assert.equal(await page.evaluate((s) => document.querySelector(s).style.pointerEvents, float), '', 'nothing of it is left');
   });
 
   await check(`${path}: opened again while it shuts, it opens back`, async () => {
@@ -360,6 +467,37 @@ async function run(path, browser, url) {
     await page.waitForFunction(() => !document.querySelector('#menu').matches(':popover-open'), null, { timeout: 4000 });
     assert.ok((await frames(page, 'menu')).filter((f) => f.closing).length > 3, 'closing frames');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'menu-button', 'the focus is back on the button');
+  });
+
+  await check(`${path}: a double click on a menu item does it once, and presses nothing under it`, async () => {
+    await page.evaluate(() => {
+      window.__saved = window.__under = 0;
+      document.querySelector('#menu-save').addEventListener('click', () => window.__saved++);
+    });
+    let item;
+    for (const [gap, times] of [[0, 1], [60, 2], [140, 3]]) {
+      await page.mouse.click(...center(await box(page, '#menu-button')));
+      await page.waitForFunction(() => document.querySelector('#menu').matches(':popover-open'), null, { timeout: 4000 });
+      await page.waitForTimeout(800);
+      item = center(await box(page, '#menu-save'));
+      await page.evaluate(([x, y]) => {
+        document.querySelector('#under-menu')?.remove();
+        const under = document.createElement('button');
+        under.id = 'under-menu';
+        under.style.cssText = `position:fixed;left:${x - 40}px;top:${y - 30}px;width:80px;height:60px`;
+        under.addEventListener('click', () => window.__under++);
+        document.body.append(under);
+      }, item);
+      await page.mouse.click(...item);
+      await page.waitForTimeout(gap);
+      await page.mouse.click(...item);
+      await page.waitForFunction(() => !document.querySelector('#menu').matches(':popover-open'), null, { timeout: 4000 });
+      assert.deepEqual(await page.evaluate(() => [window.__saved, window.__under]), [times, 0], `the second click ${gap} ms after the first`);
+      await page.waitForTimeout(400);
+    }
+    await page.mouse.click(...item);
+    assert.equal(await page.evaluate(() => window.__under), 1, 'what is under it takes a press again');
+    await page.evaluate(() => document.querySelector('#under-menu').remove());
   });
 
   await check(`${path}: in a list that scrolls, the keys scroll it to the option, and the light stays inside it`, async () => {
@@ -509,6 +647,7 @@ async function run(path, browser, url) {
   await checkTouch(path, browser, url, false);
   await checkPlaces(path, browser, url, false);
   await checkScroll(path, browser, url, false);
+  await checkShutting(path, browser, url);
 
   await check(`${path}: without WebGPU, the list opens over the page and closes at once`, async () => {
     const plain = await open(browser, url, { noGpu: true });

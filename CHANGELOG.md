@@ -2,6 +2,14 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A press on a select's list that is shutting no longer changes the value just picked. The list is still seen for about a third of a second, and it took the press: it picked the option under the finger, over the one just chosen. While a list, a menu or a popover shuts, the page under it now takes the presses, as it does without WebGPU, where they close at once: going quickly from one select to the next, the second one opens at the first tap, even where the first one's list was over it.
+- A double click on a menu item does it once, and one on a button that closes a dialog submits its form once. The second click used to reach the same button while the overlay shut. Nor does it press what was under the list, the menu or the popover that the first one closed: a second press within 350 ms, in the same place, goes nowhere.
+- On touch screens, a select in a row that comes in with a `filter` or a `transform` can be pressed where it is seen. The button over it was placed while the row was still moving, and stayed up to several hundred pixels away once it had stopped.
+
 ## 0.9.19 - 2026-12-27
 
 ### Fixed

@@ -190,7 +190,7 @@ export class Combos {
   /** Lights an option; `reveal` (keys) scrolls the list to it, a pointer does not. */
   highlight(c, index, reveal = false) {
     const option = c.options[index];
-    if (!option || c.index === index) return;
+    if (!option || !c.open || c.index === index) return;
     c.options[c.index]?.setAttribute('aria-selected', 'false');
     option.setAttribute('aria-selected', 'true');
     c.index = index;

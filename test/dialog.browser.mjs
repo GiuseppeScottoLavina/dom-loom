@@ -98,6 +98,25 @@ async function run(path, browser, url) {
     });
   }
 
+  await check(`${path}: a double click on the button that closes a dialog submits its form once`, async () => {
+    await page.evaluate(() => {
+      window.__submits = 0;
+      document.querySelector('#zoom form').addEventListener('submit', () => window.__submits++);
+      document.querySelector('#zoom').showModal();
+    });
+    await page.waitForTimeout(900);
+    const ok = await page.evaluate(() => {
+      const r = document.querySelector('#zoom-ok').getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+    await page.mouse.click(...ok);
+    await page.waitForTimeout(60);
+    assert.equal(await page.evaluate(() => document.querySelector('#zoom').open), true, 'still open while it closes');
+    await page.mouse.click(...ok);
+    await page.waitForFunction(() => !document.querySelector('#zoom').open, null, { timeout: 4000 });
+    assert.equal(await page.evaluate(() => window.__submits), 1);
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });

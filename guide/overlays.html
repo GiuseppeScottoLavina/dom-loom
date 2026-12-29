@@ -281,6 +281,7 @@ document.querySelector(<span class="tok-string">'#open-inventory'</span>).addEve
         focus; the arrow keys, Home, End and a letter move it while a light follows; <code class="short">menuitemcheckbox</code> and
         <code class="short">menuitemradio</code> items toggle their <code class="short">aria-checked</code>; choosing an item closes the menu, and so do
         Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button.
+        While it shuts, the page under it takes the presses, but for the second press of a double click.
         A button with <code class="short">command="hide-popover"</code> shuts it with motion too; <code class="short">hidePopover()</code> from a script and
         a click outside close it at once. Entries: <code class="short">dom-loom/popover</code>, <code class="short">dom-loom/menu</code>.
       </p>

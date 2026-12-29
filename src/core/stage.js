@@ -2345,8 +2345,8 @@ export class LoomStage extends ElementBase {
     const t = this.#transition;
     const slide = t?.slide && t.pending ? { pending: true, line: t.slide.from + 2, column: [0, this.#source.clientWidth], moves: [[t.slide.from + 2, t.slide.to - t.slide.from]] }
       : r && { moves: r.moves, open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
-    // A list that folds is still what the visitor sees: a press on it must not reach what is under it.
-    const rects = this.#transition ? [] : this.#changes.filter((c) => c.kind !== 'fold' && c.rect).map((c) => c.rect);
+    // A list that folds has gone already: a press there reaches what it was over (see Overlays.yield).
+    const rects = this.#transition ? [] : this.#changes.filter((c) => c.rect).map((c) => c.rect);
     const whole = this.#behaviors.some((behavior) => behavior.arriving);
     return slide || rects.length || whole ? { slide, rects, whole } : null;
   }

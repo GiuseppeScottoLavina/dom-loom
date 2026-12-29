@@ -123,6 +123,7 @@ description: DomLoom dialogs, drawers, popovers and menus: the native dialog and
         focus; the arrow keys, Home, End and a letter move it while a light follows; <code>menuitemcheckbox</code> and
         <code>menuitemradio</code> items toggle their <code>aria-checked</code>; choosing an item closes the menu, and so do
         Escape and Tab; the overlay shuts with motion, then the popover hides; the focus returns to the button.
+        While it shuts, the page under it takes the presses, but for the second press of a double click.
         A button with <code>command="hide-popover"</code> shuts it with motion too; <code>hidePopover()</code> from a script and
         a click outside close it at once. Entries: <code>dom-loom/popover</code>, <code>dom-loom/menu</code>.
       </p>

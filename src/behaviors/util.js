@@ -30,6 +30,37 @@ export function pressable(node, root) {
   return hit;
 }
 
+/** The second press of a double click comes this soon after the first, and this close to it. */
+const TWICE_MS = 350;
+const TWICE_PX = 24;
+
+/**
+ * For the click that closed what it was on (a list, a menu): the second press of a double click
+ * would land on what was under it, which nobody aimed at. That one goes nowhere; a press elsewhere,
+ * or later, is a press of its own. (`at`: where the pointer was, if not where the click says.)
+ */
+export function onePress(click, at = click) {
+  if (!click?.detail) return; // a key, a script
+  const { clientX, clientY } = at;
+  const over = new AbortController();
+  let until = performance.now() + TWICE_MS;
+  let again = false;
+  const swallow = (e) => {
+    if (e.type === 'pointerdown') {
+      const now = performance.now();
+      again = now < until && Math.hypot(e.clientX - clientX, e.clientY - clientY) <= TWICE_PX;
+      if (!again) over.abort();
+      until = now + TWICE_MS;
+    }
+    if (!again) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
+    globalThis.addEventListener(type, swallow, { capture: true, signal: over.signal });
+  }
+}
+
 /** "900ms", "1.2s" or "900" (ms) as ms. */
 export function parseMs(value, fallback) {
   if (!value) return fallback;

@@ -1,10 +1,7 @@
 import { Spring } from '../core/spring.js';
+import { onePress } from './util.js';
 
 const FROM = { center: 0, left: 1, right: 2, top: 3, bottom: 4, zoom: 5 };
-// Which edges of the box come in as it shuts, by FROM: top, right, bottom, left. A line across the middle: two, half way each.
-const SHUTS = [[0.5, 0, 0.5, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 0]];
-// The line of light at the edge of the opening shows this far outside it (px).
-const EDGE_LIGHT = 6;
 // How long an overlay waits, unseen, for its stage to start before it shows as HTML.
 const ARRIVE_MS = 600;
 
@@ -73,7 +70,8 @@ export class Overlays {
     this.shown = !this.host || this.isOpen();
     this.turn = null; // this opening: one that waited past its closing must not open the next
     this.waiting = false; // for the stage to start
-    this.clipped = false; // see yield
+    this.click = null; // the last one in it
+    this.passes = false; // see yield
     if (!this.host) return;
     const host = this.host;
     overlays.set(host, this);
@@ -101,11 +99,14 @@ export class Overlays {
         if (e.command !== 'hide-popover' && !(e.command === 'toggle-popover' && this.isOpen())) return;
         e.preventDefault();
         this.close('');
+        if (host.contains(e.source)) onePress(this.click);
       });
     }
-    // Not to be pressed before it is seen (the keyboard has its focus, and goes on).
+    // Not to be pressed before it is seen (the keyboard has its focus, and goes on), nor once it has
+    // started to shut: a double click on a menu's item would do it twice. (A script's click counts.)
     stage.listen('click', (e) => {
-      if (!this.waiting || !e.detail) return;
+      this.click = e;
+      if (!(this.waiting && e.detail) && !(this.leaving && (e.detail || e.isTrusted))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
     }, { capture: true });
@@ -121,11 +122,13 @@ export class Overlays {
       if (e.target.method !== 'dialog' || e.defaultPrevented) return;
       e.preventDefault();
       this.close(e.submitter?.value ?? '');
+      onePress(this.click);
     });
     stage.listenOn(host, 'command', (e) => {
       if (e.command !== 'close' && e.command !== 'request-close') return;
       e.preventDefault();
       this.close(e.source?.value ?? '');
+      if (host.contains(e.source)) onePress(this.click);
     });
   }
   isOpen() {
@@ -287,20 +290,19 @@ export class Overlays {
   get from() {
     return FROM[this.stage.getAttribute('overlay')] ?? this.side ?? 0;
   }
+  /** On its way out: its content is still seen, but it has had its last press. */
+  get leaving() {
+    return Boolean(this.after || this.hiding);
+  }
   /**
-   * While it shuts, the page takes the presses where it no longer shows: its box is still all there,
-   * over what the visitor sees, until it hides. (Under a modal dialog the page takes none.)
+   * While it shuts, a press goes to the page under it, as it does without the GPU, where it has
+   * closed at once. (Under a modal dialog the page takes none.) From the first frame that shuts:
+   * the press that closed it is still being told, and what comes last of it must not land there.
    */
   yield() {
-    const { host } = this;
-    const edges = this.after && !host.matches(':modal') && SHUTS[this.from];
-    if (edges) {
-      const { offsetWidth: w, offsetHeight: h } = host;
-      const gone = 1 - Math.min(1, Math.max(0, this.open.x));
-      // An edge that stays clips nothing around the box (a shadow).
-      host.style.clipPath = `inset(${edges.map((part, i) => (part ? `${(gone * part * (i % 2 ? w : h) - EDGE_LIGHT).toFixed(1)}px` : '-99px')).join(' ')})`;
-    } else if (this.clipped) host.style.clipPath = '';
-    this.clipped = Boolean(edges);
+    const out = this.leaving && !this.host.matches(':modal');
+    if (out !== this.passes) this.host.style.pointerEvents = out ? 'none' : '';
+    this.passes = out;
   }
   step(now, dt) {
     const moving = this.open.step(dt);

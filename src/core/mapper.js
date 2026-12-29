@@ -44,7 +44,7 @@ function coveredBy(kind, x, y, items, count) {
  * a press means there, null where the picture shows what is gone, or undefined where the
  * presented picture decides (mapThrough).
  * `opening` is what the stage was opening or shutting in that frame:
- * - rects: where a list unfolds, a value rolls: what lands there is already there;
+ * - rects: where a list unfolds or folds, a value rolls: what lands there is already there;
  * - slide: a <details>. Below its summary (`line`) the picture still shows what comes after it,
  *   `by` px away from where it is now. Over the body that is not uncovered yet (`shown`: how much
  *   of it is), a press on one of those controls (`rest`: their rects now) goes to that control,

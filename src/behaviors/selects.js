@@ -282,10 +282,28 @@ export class Selects {
         width: `${width}px`, height: `${height}px`, visibility: getComputedStyle(select).visibility,
       };
     });
+    this.placeAfter(list);
     places.forEach((place, i) => {
       const { style } = list[i].trigger;
       for (const [name, value] of Object.entries(place)) if (style[name] !== value) style[name] = value;
     });
+  }
+  /**
+   * While an element around a select has a transform or a filter (a row that comes in), the trigger's
+   * place counts from that element, and from another one when it is over: it is placed again then.
+   */
+  placeAfter(list) {
+    const moving = this.stage.source.getAnimations?.({ subtree: true }).filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity);
+    if (!moving?.length) return;
+    for (const s of list) {
+      const around = moving.filter(({ effect: { target } }) => target !== s.select && target?.contains(s.select));
+      if (!around.length || s.settling) continue;
+      s.settling = true;
+      void Promise.allSettled(around.map((a) => a.finished)).then(() => {
+        s.settling = false;
+        if (s.trigger?.isConnected) this.placeTriggers([s]);
+      });
+    }
   }
   render(s) {
     s.list.replaceChildren(...[...s.select.options].map((o) => {
@@ -376,7 +394,8 @@ export class Selects {
     painter.stage.wake();
   }
   pick(s, option) {
-    if (!option || option.getAttribute('aria-disabled') === 'true') return;
+    // A list that shuts is still seen for a moment: it has given its value.
+    if (!s.open || !option || option.getAttribute('aria-disabled') === 'true') return;
     const changed = s.select.value !== option.dataset.value;
     s.select.value = option.dataset.value;
     this.close(s);

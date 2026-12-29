@@ -1,6 +1,8 @@
 // A list that has no room in its stage (a select's, a combobox's) opens over the page: in a
 // popover in the top layer, with an overlay stage of its own, anchored to its field.
 
+import { onePress } from './util.js';
+
 /** Each stage's popover, made the first time one of its lists needs it. */
 const floats = new WeakMap();
 
@@ -126,7 +128,7 @@ export function listenPicks(stage, selector, pick, canvasOption) {
       option = canvasOption(e);
       if (option) e.preventDefault();
     }
-    if (option || hit) press = { option: option || hit, x: e.clientX, y: e.clientY, sent: !option };
+    if (option || hit) press = { option: option || hit, clientX: e.clientX, clientY: e.clientY, sent: !option };
     if (!e.target.closest?.(selector) || !stage.source.contains(e.target)) return;
     if (here) keptFocus.add(e);
     e.preventDefault();
@@ -139,7 +141,7 @@ export function listenPicks(stage, selector, pick, canvasOption) {
   stage.listen('pointercancel', () => (press = null));
   // The click of a press that was sent on has the place it was sent to: its travel is known here.
   stage.listen('pointerup', (e) => {
-    if (press?.sent && Math.hypot(e.clientX - press.x, e.clientY - press.y) > PICK_SLOP) press = null;
+    if (press?.sent && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > PICK_SLOP) press = null;
   }, { capture: true });
   stage.listen('click', (e) => {
     const held = press;
@@ -148,7 +150,9 @@ export function listenPicks(stage, selector, pick, canvasOption) {
     if (option) pick(option);
     else if (!held?.option.isConnected || !e.detail) return;
     // Sent to another control, it is that one's; sent to what is around the list, it is the option's.
-    else if (held.sent ? e.target.contains(held.option) : Math.hypot(e.clientX - held.x, e.clientY - held.y) <= PICK_SLOP) pick(held.option);
+    else if (held.sent ? e.target.contains(held.option) : Math.hypot(e.clientX - held.clientX, e.clientY - held.clientY) <= PICK_SLOP) pick(held.option);
+    else return;
+    onePress(e, held ?? e);
   });
   return (list, field) => {
     if (!at || list.hidden || list.closest('loom-stage') !== stage) return false;

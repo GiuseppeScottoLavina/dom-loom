@@ -1,5 +1,6 @@
 import { RectSpring, Spring } from '../core/spring.js';
 import { hideOverlay } from './overlays.js';
+import { onePress } from './util.js';
 
 const ITEM = '[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]';
 
@@ -92,6 +93,7 @@ export class Menus {
       }
       // After the item's own listeners: the menu closes.
       setTimeout(close);
+      onePress(e);
     });
   }
   indicate(item) {
