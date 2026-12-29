@@ -37,7 +37,7 @@ const TWICE_PX = 24;
 /**
  * For the click that closed what it was on (a list, a menu): the second press of a double click
  * would land on what was under it, which nobody aimed at. That one goes nowhere; a press elsewhere,
- * or later, is a press of its own. (`at`: where the pointer was, if not where the click says.)
+ * or later, or after a key, is a press of its own. (`at`: where the pointer was, if not where the click says.)
  */
 export function onePress(click, at = click) {
   if (!click?.detail) return; // a key, a script
@@ -59,6 +59,8 @@ export function onePress(click, at = click) {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
     globalThis.addEventListener(type, swallow, { capture: true, signal: over.signal });
   }
+  // A key in between, and what comes next is no double click.
+  globalThis.addEventListener('keydown', () => over.abort(), { capture: true, signal: over.signal });
 }
 
 /** "900ms", "1.2s" or "900" (ms) as ms. */

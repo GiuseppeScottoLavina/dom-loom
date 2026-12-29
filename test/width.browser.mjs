@@ -116,7 +116,10 @@ function build() {
       const [own, plain] = pair.map(({ stage }) => stage.getBoundingClientRect());
       const canvas = pair[0].stage.querySelector('canvas');
       const size = (r) => `${Math.round(r.width)}x${Math.round(r.height)}`;
-      if (Math.abs(own.width - plain.width) > 1 || Math.abs(own.height - plain.height) > 1) return [`${name}: ${size(own)}, not ${size(plain)}`];
+      // (Beside a neighbour the row is as tall as the neighbour's text: the fraction of a pixel a stage
+      // is wider by sends a word of it to a new line at a few widths, which depend on the fonts.)
+      const taller = /with a neighbour/.test(name) && own.width >= plain.width ? 20 : 1;
+      if (Math.abs(own.width - plain.width) > 1 || Math.abs(own.height - plain.height) > taller) return [`${name}: ${size(own)}, not ${size(plain)}`];
       const over = canvas ? canvas.getBoundingClientRect().width - own.width : 0;
       return over < -0.51 || over >= 1 ? [`${name}: a canvas ${over.toFixed(2)} px wider than its stage`] : [];
     }),
