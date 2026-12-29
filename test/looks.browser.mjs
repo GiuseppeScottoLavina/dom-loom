@@ -100,7 +100,8 @@ async function run(name) {
     });
 
     await show('controls.html', 'fields-example');
-    await check('selected text can be read, on the colour of the selection', async () => {
+    // (Firefox's page has no focus when it is driven, and shows no selection.)
+    if (name !== 'firefox') await check('selected text can be read, on the colour of the selection', async () => {
       const field = '#fields-example input[name=tag]';
       // The letters: the pixels far brighter than what is behind them, which most of the field is.
       const look = async () => {
