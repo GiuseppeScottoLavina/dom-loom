@@ -904,10 +904,12 @@ export class LoomStage extends ElementBase {
     const movers = morph ? listed() : null;
     const measure = () => (movers ? this.#measured(typeof morph === 'function' ? listed() : movers) : this.#keyed(scopes));
     const before = measure();
+    // Without a cut, what is not listed and does not move is the same in the two pictures.
+    const stood = movers && cut === false ? this.#controlsBut(movers) : null;
     const scopeBefore = scopes ? this.#rectsOf(scopes) : [];
     const cutStyle = style ? primitives.all().find((d) => d.name === style && d.cut) : null;
     const transition = {
-      start: NaN, pending: true, ghosted: false, pairs: [], exits: [], arrives: false, movers, resolve: null, cut: cut !== false,
+      start: NaN, pending: true, ghosted: false, pairs: [], exits: [], arrives: false, movers, stands: [], resolve: null, cut: cut !== false,
       exit: exit ? primitives.all().find((d) => d.exit?.name === exit) ?? null : null, exitFx: [],
       scope: null, direction: direction < 0 ? -1 : 1,
       style: cutStyle?.kind ?? 0,
@@ -975,6 +977,7 @@ export class LoomStage extends ElementBase {
           transition.exitFx.push({ seed: (Math.random() * 65536) | 0, origin: press });
         }
       }
+      if (stood) transition.stands = this.#stillThere(stood, [...transition.exits, ...transition.pairs.map(({ a }) => a)]);
       // What was about to leave, and had not started to, leaves now.
       if (goesOn && last.pending && !transition.cut) {
         transition.exits.push(...last.exits);
@@ -2073,6 +2076,32 @@ export class LoomStage extends ElementBase {
     return map;
   }
 
+  /** The controls outside the elements a transition moves, with their layout rects. */
+  #controlsBut(movers) {
+    const moved = new Set(movers);
+    const within = (el) => {
+      for (let up = el; up && up !== this.#source; up = up.parentElement) if (moved.has(up)) return true;
+      return false;
+    };
+    return this.#measured([...(this.#source?.querySelectorAll(CONTROLS) ?? [])].filter((el) => !within(el)));
+  }
+
+  /**
+   * The rects of the controls of #controlsBut that the update has left where they were: a press on
+   * one reaches it while the new picture is awaited (see #opening). Not under what the old picture
+   * shows of the elements that move (`over`): there the press is for them.
+   */
+  #stillThere(stood, over) {
+    const now = this.#measured(stood.keys());
+    const rects = [];
+    for (const [el, { rect }] of stood) {
+      const [x, y, w, h] = rect;
+      if (now.get(el)?.rect.every((side, i) => Math.abs(side - rect[i]) < 1)
+        && !over.some((o) => x < o[0] + o[2] && o[0] < x + w && y < o[1] + o[3] && o[1] < y + h)) rects.push(rect);
+    }
+    return rects;
+  }
+
   /** Where an element is in the layout, ignoring any flight it is on. */
   #layoutRect(el, s = this.#sourceRect ?? this.#source.getBoundingClientRect()) {
     // In the content's own px. The content can be scaled on screen: by a page that scales
@@ -2435,7 +2464,7 @@ export class LoomStage extends ElementBase {
     const slide = t?.slide && t.pending ? { pending: true, line: t.slide.from + 2, column: [0, this.#source.clientWidth], moves: [[t.slide.from + 2, t.slide.to - t.slide.from]] }
       : r && { moves: r.moves, open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
     // A list that folds has gone already: a press there reaches what it was over (see Overlays.yield).
-    const rects = this.#transition ? [] : this.#changes.filter((c) => c.rect).map((c) => c.rect);
+    const rects = t ? (t.pending ? t.stands : []) : this.#changes.filter((c) => c.rect).map((c) => c.rect);
     const whole = this.#behaviors.some((behavior) => behavior.arriving);
     return slide || rects.length || whole ? { slide, rects, whole } : null;
   }
