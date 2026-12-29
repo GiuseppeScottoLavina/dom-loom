@@ -1069,6 +1069,17 @@ export class LoomStage extends ElementBase {
     return true;
   }
 
+  /** Whether an arrival still waits for what flies to it. */
+  #awaited(arrival) {
+    const holds = this.#arrivalHolds.size ? [...this.#arrivalHolds].filter((el) => arrival.el.contains(el)) : [];
+    if (!arrival.held && !holds.length) return false;
+    if (!arrival.el.matches(':focus-within')) return true;
+    // The focus does not wait: nobody types in what cannot be seen.
+    for (const el of holds) this.#arrivalHolds.delete(el);
+    this.#land(arrival);
+    return false;
+  }
+
   #land(arrival) {
     if (!arrival.held) return;
     arrival.held = false;
@@ -1517,7 +1528,10 @@ export class LoomStage extends ElementBase {
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (node.nodeType === 1 && node.matches('[removable], [toasts] > *') && this.#source.contains(node)) {
-            requestAnimationFrame(() => this.reveal(node));
+            requestAnimationFrame(() => {
+              // (Unless it was told how: from a point, or once something lands on it.)
+              if (!this.#arrivals.some((a) => a.el === node)) this.reveal(node);
+            });
           }
         }
       }
@@ -2351,9 +2365,7 @@ export class LoomStage extends ElementBase {
       if (this.#transition?.pending && Number.isNaN(a.start)) continue;
       if (this.#glide?.room?.el === a.el && this.#glide.held) continue;
       active = true;
-      // The focus does not wait for what flies: nobody types in what cannot be seen.
-      if (a.held && a.el.matches(':focus-within')) this.#land(a);
-      const waits = a.held || (this.#arrivalHolds.size > 0 && [...this.#arrivalHolds].some((el) => a.el.contains(el)));
+      const waits = this.#awaited(a);
       if (waits) a.start = NaN;
       else if (Number.isNaN(a.start)) a.start = now;
       const k = waits ? 0 : clamp01((now - a.start) / ARRIVE_MS);

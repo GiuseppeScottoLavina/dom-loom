@@ -70,6 +70,7 @@
         <p>On this page</p>
         <ol>
           <li><a href="#transport">Letters that fly</a></li>
+          <li><a href="#crossing">From a dialog to the page</a></li>
           <li><a href="#organic">Shapes that flow</a></li>
           <li><a href="#glass">Glass over the content</a></li>
           <li><a href="#magnetic">A control that pulls</a></li>
@@ -104,6 +105,7 @@
         <p>On this page</p>
         <ol>
           <li><a href="#transport">Letters that fly</a></li>
+          <li><a href="#crossing">From a dialog to the page</a></li>
           <li><a href="#organic">Shapes that flow</a></li>
           <li><a href="#glass">Glass over the content</a></li>
           <li><a href="#magnetic">A control that pulls</a></li>
@@ -129,8 +131,8 @@
 
       <h2 id="transport">Letters that fly <a class="anchor" href="#transport" aria-label="Link to “Letters that fly”">#</a></h2>
       <p>
-        <code class="short">transfer(from, to)</code> lifts the text off an element, grain by grain, and lands it on another one of the
-        same stage: a field and the chip it becomes, a card and the basket. Call it before you change the page, because the
+        <code class="short">transfer(from, to)</code> lifts the text off an element, grain by grain, and lands it on another one: a field
+        and the chip it becomes, a card and the basket. Call it before you change the page, because the
         flight leaves from what is on screen; the destination may arrive with the change. Only text, icons and edges take
         off, the plain background stays. Entry: <code class="short">dom-loom/transport</code>.
       </p>
@@ -188,6 +190,91 @@ input.addEventListener(<span class="tok-string">'keydown'</span>, (event) =&gt; 
         <code class="short">transfer="basket"</code> on a button sends its text to the element with that id at each click, and
         <code>transfer-duration="900"</code> sets the time.
       </p>
+      <h2 id="crossing">From a dialog to the page <a class="anchor" href="#crossing" aria-label="Link to “From a dialog to the page”">#</a></h2>
+      <p>
+        The destination can also be in another stage, or outside any of them. The flight then crosses the page, above its
+        dialogs, and goes on while the dialog it left shuts. Add the row, call <code class="short">transfer</code> while the dialog is
+        still open, and let the dialog close: a <code class="short">removable</code> row that has just been added has its place at once,
+        and assembles when the first grains land. For any other element, <code>stage.reveal(row, { from: [x, y] })</code>
+        does the same <a href="transitions.html#reveal">from a point</a>. <code class="short">delay</code> (ms) sends several one after
+        the other. The flight follows its destination if the page scrolls, and gives <code class="short">false</code> when that is out
+        of sight, without WebGPU and with reduced motion.
+      </p>
+      <section class="example" id="crossing-example">
+        <div class="live"><loom-stage loading="lazy">
+  <h3>In the hold</h3>
+  <ul>
+    <li removable>Lamp oil, 6 cans</li>
+  </ul>
+  <button type="button" id="open-quay">Load a crate</button>
+</loom-stage>
+<dialog id="quay-dialog" aria-labelledby="quay-title">
+  <loom-stage overlay loading="lazy">
+    <form method="dialog">
+      <h3 id="quay-title">On the quay</h3>
+      <p><b class="crate">Salt, 40 kg</b></p>
+      <div>
+        <button value="leave">Leave it</button>
+        <button value="load" class="loom-primary">Load it</button>
+      </div>
+    </form>
+  </loom-stage>
+</dialog></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>In the hold<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span> <span class="tok-attr">removable</span><span class="tok-punct">&gt;</span>Lamp oil, 6 cans<span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"open-quay"</span><span class="tok-punct">&gt;</span>Load a crate<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">dialog</span> <span class="tok-attr">id</span>=<span class="tok-string">"quay-dialog"</span> <span class="tok-attr">aria-labelledby</span>=<span class="tok-string">"quay-title"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">overlay</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">form</span> <span class="tok-attr">method</span>=<span class="tok-string">"dialog"</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">h3</span> <span class="tok-attr">id</span>=<span class="tok-string">"quay-title"</span><span class="tok-punct">&gt;</span>On the quay<span class="tok-punct">&lt;/</span><span class="tok-tag">h3</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;</span><span class="tok-tag">b</span> <span class="tok-attr">class</span>=<span class="tok-string">"crate"</span><span class="tok-punct">&gt;</span>Salt, 40 kg<span class="tok-punct">&lt;/</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"leave"</span><span class="tok-punct">&gt;</span>Leave it<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+        <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">value</span>=<span class="tok-string">"load"</span> <span class="tok-attr">class</span>=<span class="tok-string">"loom-primary"</span><span class="tok-punct">&gt;</span>Load it<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+      <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">dialog</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#quay-dialog &gt; loom-stage { width: min(420px, calc(100vw - 32px)); }
+#quay-dialog .crate { display: inline-block; padding: 14px 18px; border: 2px solid; font-size: 1.25rem; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { transfer } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/transport'</span>;
+
+<span class="tok-key">const</span> dialog = document.querySelector(<span class="tok-string">'#quay-dialog'</span>);
+<span class="tok-key">const</span> crate = dialog.querySelector(<span class="tok-string">'.crate'</span>);
+document.querySelector(<span class="tok-string">'#open-quay'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; dialog.showModal());
+dialog.querySelector(<span class="tok-string">'form'</span>).addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; {
+  <span class="tok-key">if</span> (event.submitter.value !== <span class="tok-string">'load'</span>) <span class="tok-key">return</span>;
+  <span class="tok-key">const</span> row = document.createElement(<span class="tok-string">'li'</span>);
+  row.setAttribute(<span class="tok-string">'removable'</span>, <span class="tok-string">''</span>);
+  row.textContent = crate.textContent;
+  document.querySelector(<span class="tok-string">'#crossing-example ul'</span>).append(row);
+  transfer(crate, row); <span class="tok-comment">// the dialog is still open</span>
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          import { transfer } from 'dom-loom/transport';
+
+          const dialog = document.querySelector('#quay-dialog');
+          const crate = dialog.querySelector('.crate');
+          document.querySelector('#open-quay').addEventListener('click', () => dialog.showModal());
+          dialog.querySelector('form').addEventListener('submit', (event) => {
+            if (event.submitter.value !== 'load') return;
+            const row = document.createElement('li');
+            row.setAttribute('removable', '');
+            row.textContent = crate.textContent;
+            document.querySelector('#crossing-example ul').append(row);
+            transfer(crate, row); // the dialog is still open
+          });
+        </script>
+        <style class="example-css">
+          #quay-dialog > loom-stage { width: min(420px, calc(100vw - 32px)); }
+          #quay-dialog .crate { display: inline-block; padding: 14px 18px; border: 2px solid; font-size: 1.25rem; }
+        </style>
+        <p class="try">Press Load a crate, then Load it: the dialog shuts and the crate crosses the page into the list.</p>
+      </section>
 
       <h2 id="organic">Shapes that flow <a class="anchor" href="#organic" aria-label="Link to “Shapes that flow”">#</a></h2>
       <p>

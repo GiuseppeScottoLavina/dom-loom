@@ -13,8 +13,8 @@ description: Live examples of DomLoom's optional material effects: letters that 
 
       <h2 id="transport">Letters that fly</h2>
       <p>
-        <code>transfer(from, to)</code> lifts the text off an element, grain by grain, and lands it on another one of the
-        same stage: a field and the chip it becomes, a card and the basket. Call it before you change the page, because the
+        <code>transfer(from, to)</code> lifts the text off an element, grain by grain, and lands it on another one: a field
+        and the chip it becomes, a card and the basket. Call it before you change the page, because the
         flight leaves from what is on screen; the destination may arrive with the change. Only text, icons and edges take
         off, the plain background stays. Entry: <code>dom-loom/transport</code>.
       </p>
@@ -53,6 +53,59 @@ description: Live examples of DomLoom's optional material effects: letters that 
         <code>transfer="basket"</code> on a button sends its text to the element with that id at each click, and
         <code>transfer-duration="900"</code> sets the time.
       </p>
+      <h2 id="crossing">From a dialog to the page</h2>
+      <p>
+        The destination can also be in another stage, or outside any of them. The flight then crosses the page, above its
+        dialogs, and goes on while the dialog it left shuts. Add the row, call <code>transfer</code> while the dialog is
+        still open, and let the dialog close: a <code>removable</code> row that has just been added has its place at once,
+        and assembles when the first grains land. For any other element, <code>stage.reveal(row, { from: [x, y] })</code>
+        does the same <a href="transitions.html#reveal">from a point</a>. <code>delay</code> (ms) sends several one after
+        the other. The flight follows its destination if the page scrolls, and gives <code>false</code> when that is out
+        of sight, without WebGPU and with reduced motion.
+      </p>
+      <section class="example" id="crossing-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <h3>In the hold</h3>
+            <ul>
+              <li removable>Lamp oil, 6 cans</li>
+            </ul>
+            <button type="button" id="open-quay">Load a crate</button>
+          </loom-stage>
+          <dialog id="quay-dialog" aria-labelledby="quay-title">
+            <loom-stage overlay loading="lazy">
+              <form method="dialog">
+                <h3 id="quay-title">On the quay</h3>
+                <p><b class="crate">Salt, 40 kg</b></p>
+                <div>
+                  <button value="leave">Leave it</button>
+                  <button value="load" class="loom-primary">Load it</button>
+                </div>
+              </form>
+            </loom-stage>
+          </dialog>
+        </script>
+        <script type="text/plain" class="example-js">
+          import { transfer } from 'dom-loom/transport';
+
+          const dialog = document.querySelector('#quay-dialog');
+          const crate = dialog.querySelector('.crate');
+          document.querySelector('#open-quay').addEventListener('click', () => dialog.showModal());
+          dialog.querySelector('form').addEventListener('submit', (event) => {
+            if (event.submitter.value !== 'load') return;
+            const row = document.createElement('li');
+            row.setAttribute('removable', '');
+            row.textContent = crate.textContent;
+            document.querySelector('#crossing-example ul').append(row);
+            transfer(crate, row); // the dialog is still open
+          });
+        </script>
+        <style class="example-css">
+          #quay-dialog > loom-stage { width: min(420px, calc(100vw - 32px)); }
+          #quay-dialog .crate { display: inline-block; padding: 14px 18px; border: 2px solid; font-size: 1.25rem; }
+        </style>
+        <p class="try">Press Load a crate, then Load it: the dialog shuts and the crate crosses the page into the list.</p>
+      </section>
 
       <h2 id="organic">Shapes that flow</h2>
       <p>

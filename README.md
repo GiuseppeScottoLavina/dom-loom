@@ -171,7 +171,7 @@ Since 0.8.0, and they may still change. The full `dom-loom` entry leaves them ou
 
 | Entry | What it does |
 |---|---|
-| `dom-loom/transport` | `transfer(from, to)`: the pixels of an element fly to where its value goes |
+| `dom-loom/transport` | `transfer(from, to)`: the pixels of an element fly to where its value goes, also from a dialog that shuts to the page under it |
 | `dom-loom/organic` | `stage.transition(update, { scope, style: 'organic' })`: one solid shape flows into another |
 | `dom-loom/glass` | `<loom-stage glass-for="prev next">`: buttons above the stage become lenses over its content |
 | `dom-loom/magnetic` | `[magnetic]`: the panel is drawn in around a control on hover and focus |

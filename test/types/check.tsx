@@ -6,7 +6,7 @@ import 'dom-loom/magnetic';
 import 'dom-loom/glass';
 import 'dom-loom/portal';
 import { transfer } from 'dom-loom/transport';
-const fly = (a: Element, b: Element, signal: AbortSignal): Promise<boolean> => transfer(a, b, { signal, duration: 900 });
+const fly = (a: Element, b: Element, signal: AbortSignal): Promise<boolean> => transfer(a, b, { signal, duration: 900, delay: 60 });
 void fly;
 import 'dom-loom/organic';
 import 'dom-loom/physics';
