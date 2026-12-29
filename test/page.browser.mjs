@@ -337,6 +337,30 @@ async function run(path, browser, url) {
     assert.ok(coverage.at(-1) > 0.99, 'whole at the end');
   });
 
+  await check(`${path}: after a transition on a scrolled page, one from another place starts from there`, async () => {
+    await book(12, '#card-6');
+    const add = (name) => page.evaluate(async (name) => {
+      const view = document.querySelector('#view');
+      const places = new Set();
+      let on = true;
+      const look = () => {
+        places.add(Math.round(document.querySelector('#card-0').getBoundingClientRect().top));
+        if (on) requestAnimationFrame(look);
+      };
+      look();
+      await view.transition(() => document.querySelector('#card-0').after(window.card(name)), {
+        morph: () => view.querySelectorAll('.card'), cut: false, stay: true,
+      });
+      on = false;
+      return [...places];
+    }, name);
+    assert.equal((await add('one')).length, 1);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const places = await add('two');
+    assert.equal(places.length, 1, `the first card was at ${places.join(', ')}`);
+  });
+
   await check(`${path}: while a card comes back, what has not moved takes the press: a card, and a button outside the cards`, async () => {
     const lost = [];
     for (const target of ['#card-0 button', '#bar']) {

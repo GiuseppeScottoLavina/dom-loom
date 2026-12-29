@@ -787,17 +787,19 @@ export class LoomStage extends ElementBase {
   /**
    * While the browser holds the picture of a page stage's view (see #swap) it hits none of it: a
    * press goes to the stage. It is for what the picture shows there, and the view does not change
-   * before it ends (see #released): its click goes to the element it began on.
+   * before it ends (see #released): its click goes to the element it began on. So does that of a
+   * press on an element just before the browser took the picture.
    */
   #trackSwapPresses() {
     this.listen('pointerdown', (e) => {
-      this.#swapPress = this.#swap && e.target === this && e.isPrimary && e.button === 0 ? { id: e.pointerId, el: this.#under(e) } : null;
+      const el = !this.#swap || !e.isPrimary || e.button !== 0 ? null : e.target === this ? this.#under(e) : this.#source.contains(e.target) ? e.target : null;
+      this.#swapPress = el && { id: e.pointerId, el };
     }, { capture: true });
     this.listen('click', (e) => {
       const press = this.#swapPress;
       this.#swapPress = null;
-      // (Released once the view is in its canvas, the click comes to the stage too: it holds both.)
-      if (press?.el?.isConnected && e.target === this && e.pointerId === press.id && isAt(press.el, e)) this.#clickOn(press.el, e);
+      // Released elsewhere than where it began, the click comes to what holds both.
+      if (press?.el.isConnected && (e.target === this || e.target === this.#canvas) && e.pointerId === press.id && isAt(press.el, e)) this.#clickOn(press.el, e);
     }, { capture: true });
   }
 
@@ -3362,6 +3364,8 @@ export class LoomStage extends ElementBase {
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
     // plus the room left above a view that starts lower).
     const shownTop = parseFloat(canvas.style.top) - source.scrollTop + (parseFloat(source.style.paddingTop) || 0);
+    // Chrome's own keeps the place a box was scrolled to, and the next transition would start from it.
+    if (turned) source.scrollTop = 0;
     if (this.#kept) {
       // Kept for the next transition, with nothing of this one.
       this.#kept.host.pause();
