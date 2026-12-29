@@ -57,7 +57,10 @@ class Materials {
     stage.listen('click', e => {
       if (!stage.gpu || stage.reduced) return;
       const lamp = e.target.closest?.('[emissive]');
-      if (lamp && stage.source.contains(lamp) && !lamp.disabled) return this.ping(lamp);
+      if (lamp && stage.source.contains(lamp) && !lamp.disabled) {
+        this.ping(lamp);
+        return;
+      }
       if (e.detail !== 0) return;
       const el = e.target.closest?.(pressed);
       if (!el || !stage.source.contains(el)) return;
@@ -85,14 +88,16 @@ class Materials {
     this.stage.wake();
   }
 
-  /** An [emissive] element sends out its light: a front that crosses the whole stage. */
-  ping(el) {
+  /** An element sends out its light, a lamp set on the panel: an [emissive] one at a click, any other by flare(). */
+  ping(el, color = el.getAttribute('emissive')) {
+    if (!this.stage.gpu || this.stage.reduced || !this.stage.source.contains(el) || !this.stage.visible(el)) return false;
     // Pressed again while it still shines, the lamp flares again from where it is: it never drops.
     let lamp = this.pings.find(g => g.el === el);
     if (!lamp) this.pings.push(lamp = { el, rgb: null, level: 0, rising: true });
-    lamp.rgb = colour(el.getAttribute('emissive'), [.1, .95, .82]);
+    lamp.rgb = colour(color, [.1, .95, .82]);
     lamp.rising = true;
     this.stage.wake();
+    return true;
   }
 
   /**
@@ -256,4 +261,15 @@ defineComponent('materials', Materials, 69);
 export function scorch(el, { at = 0.5, amount = 1, whole = 0.45 } = {}) {
   const stage = el.closest('loom-stage');
   return stage?.behavior?.('materials')?.scorch(el, at, amount, whole) ?? false;
+}
+
+/**
+ * Lights an element of a stage like a lamp, as a click on an `[emissive]` one does: for a light that
+ * comes when something is done (a recipe saved), not when it is asked for. `color`, six digits
+ * (`#ff8a3d`), is the element's `emissive` by default. A visual effect only. Returns false when
+ * nothing lights (no WebGPU, reduced motion, not in a stage, hidden).
+ */
+export function flare(el, { color } = {}) {
+  const stage = el.closest('loom-stage');
+  return stage?.behavior?.('materials')?.ping(el, color) ?? false;
 }

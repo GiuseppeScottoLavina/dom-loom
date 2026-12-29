@@ -1,7 +1,7 @@
 // Emissive on the demo's Ping squad (Comms): a press lights the button like a lamp set on the
 // panel. Labels near it catch the light on their edges; the rings, farther away, do not change.
 // Pressed again and again, the lamp stays lit and never drops; then it dies down and goes.
-// With reduced motion nothing lights.
+// With reduced motion nothing lights. flare() lights any element from a script, in its own colour.
 //   node test/effects-emissive.browser.mjs            both paths
 //   node test/effects-emissive.browser.mjs --native   only Chrome's own HTML-in-Canvas
 import assert from 'node:assert/strict';
@@ -82,11 +82,47 @@ async function lamp(browser, path) {
   } finally { await page.close(); }
 }
 
+const flares = (page, selector, color) => page.evaluate(async ([s, c]) => {
+  const { flare } = await import('/src/components/material.js');
+  return flare(document.querySelector(s), c ? { color: c } : undefined);
+}, [selector, color]);
+
+/** A script lights a button that no click lights, once its work is done. */
+async function script(browser, path) {
+  const { page, errors } = await open(browser);
+  try {
+    await page.evaluate(() => {
+      const done = document.querySelector('#ping').cloneNode();
+      done.id = 'done';
+      done.textContent = 'Done';
+      done.removeAttribute('emissive');
+      done.disabled = true;
+      document.querySelector('#ping').replaceWith(done);
+    });
+    await page.waitForTimeout(300);
+    const card = await luma(page, '#intercept');
+    await page.evaluate(() => { document.querySelector('#done').disabled = false; document.querySelector('#done').click(); });
+    assert.deepEqual(await lamps(page), [], 'a click does not light it');
+    assert.equal(await flares(page, '#done', '#ff8a3d'), true);
+    await page.waitForFunction(() => document.querySelector('#comms').behavior('materials').pings[0]?.level === 1);
+    const lit = await luma(page, '#intercept');
+    assert.ok(lit > card + 4, `the card near it catches the light: ${card} -> ${lit}`);
+    assert.deepEqual(await page.evaluate(() => document.querySelector('#comms').behavior('materials').pings[0].rgb.map((v) => Math.round(v * 255))), [255, 138, 61]);
+    await page.waitForFunction(() => !document.querySelector('#comms').behavior('materials').pings.length, null, { timeout: 4000 });
+    await page.evaluate(() => { document.querySelector('#done').hidden = true; });
+    assert.equal(await flares(page, '#done'), false, 'hidden, it lights nothing');
+    assert.equal(await flares(page, 'body'), false, 'nor does what is in no stage');
+    assert.deepEqual(errors, []);
+    console.log('ok', path, 'from a script', card.toFixed(1), '->', lit.toFixed(1));
+  } finally { await page.close(); }
+}
+
 async function reduced(browser, path) {
   const { page, errors } = await open(browser, { reducedMotion: 'reduce' });
   try {
     await page.evaluate(() => document.querySelector('#ping').click());
     await page.waitForTimeout(100);
+    assert.equal(await flares(page, '#ping'), false);
     assert.deepEqual(await lamps(page), [], 'with reduced motion nothing lights');
     assert.deepEqual(errors, []);
     console.log('ok', path, 'reduced');
@@ -99,6 +135,7 @@ try {
     const browser = await launch({ polyfill: path === 'polyfill' });
     try {
       await lamp(browser, path);
+      await script(browser, path);
       await reduced(browser, path);
     } finally { await browser.close(); }
   }

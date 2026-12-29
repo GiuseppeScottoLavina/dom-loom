@@ -4,6 +4,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- `flare(element, { color })` from `dom-loom/material` lights an element from a script, as a click on an `[emissive]` one does: for a light that comes when something is done, such as a file saved, not when it is asked for. It returns `false` where nothing lights (no WebGPU, reduced motion, hidden).
+
 ### Fixed
 
 - A press on a select's list that is shutting no longer changes the value just picked. The list is still seen for about a third of a second, and it took the press: it picked the option under the finger, over the one just chosen. While a list, a menu or a popover shuts, the page under it now takes the presses, as it does without WebGPU, where they close at once: going quickly from one select to the next, the second one opens at the first tap, even where the first one's list was over it.

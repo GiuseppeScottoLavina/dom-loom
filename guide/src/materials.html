@@ -249,7 +249,8 @@ description: Live examples of DomLoom's optional material effects: letters that 
       <p>
         <code>emissive</code> on a button makes it a lamp: a click flares it, and its light rakes over the panel for a second
         and a half, so borders and letters stand out in relief. <code>emissive="#ff8a3d"</code> sets the colour, with six
-        digits. Entry: <code>dom-loom/material</code>.
+        digits. <code>flare(element, { color })</code> lights any element from a script: when a report has gone, not when it
+        is asked to go. It returns <code>false</code> where nothing lights. Entry: <code>dom-loom/material</code>.
       </p>
       <section class="example" id="emissive-example">
         <script type="text/html">
@@ -261,6 +262,7 @@ description: Live examples of DomLoom's optional material effects: letters that 
             <div>
               <button type="button" emissive>Ping squad</button>
               <button type="button" emissive="#ff8a3d">Fire a flare</button>
+              <button type="button" data-send>Send the report</button>
             </div>
           </loom-stage>
         </script>
@@ -268,9 +270,17 @@ description: Live examples of DomLoom's optional material effects: letters that 
           .intercept { padding: 16px; border: 1px solid #2b3766; }
         </style>
         <script type="text/plain" class="example-js">
-          import 'dom-loom/material';
+          import { flare } from 'dom-loom/material';
+
+          const send = document.querySelector('#emissive-example [data-send]');
+          send.addEventListener('click', async () => {
+            send.disabled = true;
+            await new Promise((resolve) => setTimeout(resolve, 900)); // your request
+            send.disabled = false;
+            flare(send, { color: '#7ff0ff' });
+          });
         </script>
-        <p class="try">Ping the squad and look at the card, not at the button. Then fire the flare.</p>
+        <p class="try">Ping the squad and look at the card, not at the button. Then fire the flare. Send the report: it lights once it has gone.</p>
       </section>
 
       <h2 id="hologram">Hologram</h2>

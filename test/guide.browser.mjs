@@ -294,6 +294,10 @@ async function run(path, browser, url) {
           await drawn('heat', () => click(page, '#heat-example [data-hit]'));
           assert.ok(await page.locator('#hull').evaluate((e) => e.value) < 93, 'the hit lands');
           await drawn('emissive', () => click(page, '#emissive-example [emissive]:first-child'));
+          await drawn('emissive', async () => {
+            await click(page, '#emissive-example [data-send]');
+            await page.waitForTimeout(950); // it has gone
+          });
           await drawn('hologram', () => click(page, '#hologram-example loom-stage button'));
           assert.equal(await page.locator('#deck-plan').isVisible(), true);
           await drawn('portal', () => click(page, '#sea-chart button:nth-of-type(3)'));

@@ -175,7 +175,7 @@ Since 0.8.0, and they may still change. The full `dom-loom` entry leaves them ou
 | `dom-loom/organic` | `stage.transition(update, { scope, style: 'organic' })`: one solid shape flows into another |
 | `dom-loom/glass` | `<loom-stage glass-for="prev next">`: buttons above the stage become lenses over its content |
 | `dom-loom/magnetic` | `[magnetic]`: the panel is drawn in around a control on hover and focus |
-| `dom-loom/material` | `scorch(el)`: a bar heats with the pace of the hits. `[emissive]`: a click lights the panel around the button. `[hologram]`: a line drawing floats in planes and lands |
+| `dom-loom/material` | `scorch(el)`: a bar heats with the pace of the hits. `[emissive]`: a click lights the panel around the button, `flare(el)` when something is done. `[hologram]`: a line drawing floats in planes and lands |
 | `dom-loom/portal` | `[portal="id"]`: a live inset of another element of the stage, with `portal-zoom` and `portal-focus` |
 
 Each has a live example in [the guide's page on material effects](https://giuseppescottolavina.github.io/dom-loom/guide/materials.html); their markup, limits and tests are in [the material engines notes](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/docs/material-engines.md).

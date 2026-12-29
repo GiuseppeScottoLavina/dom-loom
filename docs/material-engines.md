@@ -194,7 +194,7 @@ In the demo, Comms: Ping squad is a lamp. A press lights it, and its light falls
 <button type="button" emissive="#ff8a3d">…</button>
 ```
 
-A click lights the element (any click: pointer, keyboard, `click()`). The lamp flares in 60 ms and dies down in about 1.5 s. Pressed again while it still shines, it flares again from where it is: it never drops, and there is one lamp per element. The light reaches the GPU as one `material` item (mode 0); the shader reads the relief from the brightness of the picture around each pixel and the direction to the element. At rest nothing draws. With reduced motion, without WebGPU, or on a disabled element, nothing lights. Run `node test/effects-emissive.browser.mjs` for both paths.
+A click lights the element (any click: pointer, keyboard, `click()`). The lamp flares in 60 ms and dies down in about 1.5 s. Pressed again while it still shines, it flares again from where it is: it never drops, and there is one lamp per element. The light reaches the GPU as one `material` item (mode 0); the shader reads the relief from the brightness of the picture around each pixel and the direction to the element. At rest nothing draws. `flare(el, { color })` lights any element of a stage from a script, for work that is done a while after the click. With reduced motion, without WebGPU, or at a click on a disabled element, nothing lights. Run `node test/effects-emissive.browser.mjs` for both paths.
 
 ## Hologram
 

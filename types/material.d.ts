@@ -14,3 +14,13 @@ export interface ScorchOptions {
 /** Heats an element of a stage, a bar above all. A visual effect only. Returns false when
  * effects are unavailable (no WebGPU, reduced motion, not in a stage). */
 export declare function scorch(el: Element, options?: ScorchOptions): boolean;
+
+export interface FlareOptions {
+  /** The light's colour, with six digits (`#ff8a3d`). Defaults to the element's `emissive`. */
+  color?: string;
+}
+
+/** Lights an element of a stage like a lamp, as a click on an `[emissive]` one does: for a light
+ * that comes when something is done, not when it is asked for. A visual effect only. Returns false
+ * when nothing lights (no WebGPU, reduced motion, not in a stage, hidden). */
+export declare function flare(el: Element, options?: FlareOptions): boolean;

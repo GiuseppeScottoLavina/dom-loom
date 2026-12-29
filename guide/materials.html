@@ -489,7 +489,8 @@ stage.querySelector(<span class="tok-string">'[data-patch]'</span>).addEventList
       <p>
         <code class="short">emissive</code> on a button makes it a lamp: a click flares it, and its light rakes over the panel for a second
         and a half, so borders and letters stand out in relief. <code class="short">emissive="#ff8a3d"</code> sets the colour, with six
-        digits. Entry: <code class="short">dom-loom/material</code>.
+        digits. <code>flare(element, { color })</code> lights any element from a script: when a report has gone, not when it
+        is asked to go. It returns <code class="short">false</code> where nothing lights. Entry: <code class="short">dom-loom/material</code>.
       </p>
       <section class="example" id="emissive-example">
         <div class="live"><loom-stage loading="lazy">
@@ -500,6 +501,7 @@ stage.querySelector(<span class="tok-string">'[data-patch]'</span>).addEventList
   <div>
     <button type="button" emissive>Ping squad</button>
     <button type="button" emissive="#ff8a3d">Fire a flare</button>
+    <button type="button" data-send>Send the report</button>
   </div>
 </loom-stage></div>
         <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
@@ -510,17 +512,34 @@ stage.querySelector(<span class="tok-string">'[data-patch]'</span>).addEventList
   <span class="tok-punct">&lt;</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">emissive</span><span class="tok-punct">&gt;</span>Ping squad<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">emissive</span>=<span class="tok-string">"#ff8a3d"</span><span class="tok-punct">&gt;</span>Fire a flare<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-send</span><span class="tok-punct">&gt;</span>Send the report<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
 <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
 <figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.intercept { padding: 16px; border: 1px solid #2b3766; }</code></pre></figure>
-<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> <span class="tok-string">'dom-loom/material'</span>;</code></pre></figure></div>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { flare } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/material'</span>;
+
+<span class="tok-key">const</span> send = document.querySelector(<span class="tok-string">'#emissive-example [data-send]'</span>);
+send.addEventListener(<span class="tok-string">'click'</span>, <span class="tok-key">async</span> () =&gt; {
+  send.disabled = <span class="tok-key">true</span>;
+  <span class="tok-key">await</span> <span class="tok-key">new</span> Promise((resolve) =&gt; setTimeout(resolve, <span class="tok-num">900</span>)); <span class="tok-comment">// your request</span>
+  send.disabled = <span class="tok-key">false</span>;
+  flare(send, { color: <span class="tok-string">'#7ff0ff'</span> });
+});</code></pre></figure></div>
         <style class="example-css">
           .intercept { padding: 16px; border: 1px solid #2b3766; }
         </style>
         <script type="text/plain" class="example-js">
-          import 'dom-loom/material';
+          import { flare } from 'dom-loom/material';
+
+          const send = document.querySelector('#emissive-example [data-send]');
+          send.addEventListener('click', async () => {
+            send.disabled = true;
+            await new Promise((resolve) => setTimeout(resolve, 900)); // your request
+            send.disabled = false;
+            flare(send, { color: '#7ff0ff' });
+          });
         </script>
-        <p class="try">Ping the squad and look at the card, not at the button. Then fire the flare.</p>
+        <p class="try">Ping the squad and look at the card, not at the button. Then fire the flare. Send the report: it lights once it has gone.</p>
       </section>
 
       <h2 id="hologram">Hologram <a class="anchor" href="#hologram" aria-label="Link to “Hologram”">#</a></h2>
