@@ -1084,6 +1084,81 @@ async function run(path, browser, url) {
     await turn.close();
   });
 
+  await check(`${path}: of the views asked for by name while the page turns only the last is built, and the one that turns stays as it is`, async () => {
+    const quick = await open(browser, url);
+    try {
+      const seen = await quick.evaluate(async () => {
+        const stage = document.querySelector('#view');
+        const source = stage.source;
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const built = [];
+        const go = (name, broken) => stage.transition(() => {
+          built.push(name);
+          if (broken) throw new Error(`no ${name}`);
+          source.replaceChildren(Object.assign(document.createElement('section'), { id: name, innerHTML: `<h1 data-morph="title">${name}</h1><div style="height:1500px"></div>` }));
+        }, { style: 'curl', view: name });
+        const shown = () => source.firstElementChild.id;
+        // From the call until the view goes back to the page, what the stage has in it, frame by frame.
+        const turn = async (ask) => {
+          built.length = 0;
+          const during = new Set();
+          let on = true;
+          const look = () => {
+            if (stage.querySelector(':scope > canvas') && built.length) during.add(shown());
+            if (on) requestAnimationFrame(look);
+          };
+          look();
+          const said = await ask();
+          on = false;
+          await wait(150);
+          return { said, built: [...built], during: [...during], shown: shown(), top: scrollY };
+        };
+        const swapped = async () => { while (!built.length) await new Promise(requestAnimationFrame); };
+        const out = {};
+        out.before = await turn(() => Promise.all([go('a'), go('b'), go('c')]));
+        out.after = await turn(async () => {
+          const first = go('d');
+          await swapped();
+          await wait(80);
+          const second = go('e');
+          await wait(80);
+          return Promise.all([first, second, go('f')]);
+        });
+        out.back = await turn(async () => {
+          const first = go('g');
+          await swapped();
+          const second = go('h');
+          await wait(60);
+          return Promise.all([first, second, go('g')]);
+        });
+        out.broken = await turn(async () => {
+          const first = go('i');
+          await swapped();
+          return Promise.all([first, go('j', true).catch((error) => error.message)]);
+        });
+        scrollTo(0, 700);
+        out.scrolled = await turn(async () => {
+          const first = go('k');
+          await swapped();
+          scrollTo(0, 500);
+          return Promise.all([first, go('l')]);
+        });
+        out.paging = stage._moving;
+        return out;
+      });
+      const { before, after, back, broken, scrolled } = seen;
+      assert.deepEqual([before.said, before.built, before.shown], [[false, false, true], ['c'], 'c'], 'asked for before the swap');
+      assert.deepEqual([after.said, after.built, after.shown], [[false, false, true], ['d', 'f'], 'f'], 'asked for after it');
+      assert.deepEqual(after.during, ['d'], 'the view that turns stays as it is');
+      assert.deepEqual([back.said, back.built, back.shown], [[true, false, true], ['g'], 'g'], 'back to the one that turns');
+      assert.deepEqual([broken.said, broken.shown], [[false, 'no j'], 'i'], 'an error goes to whoever asked for that view');
+      assert.deepEqual([scrolled.built, scrolled.top], [['k', 'l'], 0], 'the last one shows from its top');
+      assert.equal(seen.paging, false);
+    } finally {
+      await quick.close();
+    }
+  });
+
   await check(`${path}: a page stage whose compositor cannot start gives its view back, and the view changes all the same`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));

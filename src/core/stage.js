@@ -364,6 +364,7 @@ export class LoomStage extends ElementBase {
   #parked = false;
   /** A page stage: a transition under way, and what to put back after it. */
   #paging = false;
+  #turn = null; // a page stage's change of view under way, and the views asked for meanwhile: see #pageTransition
   #frozen = false; // in the view of a page stage that shows it as a picture: draws no frame of its own
   #frozenStages = []; // the stages a page stage froze for its transition, and the hosts it paused
   #turning = false; // a page stage with its view in its canvas, in Chrome's own HTML-in-Canvas: the stages in it rest
@@ -871,6 +872,9 @@ export class LoomStage extends ElementBase {
    *   function that returns the list is read before and after the update.
    * - stay: on a page stage, the page stays where it is scrolled (a change within the
    *   view). Without it the new view shows from its top.
+   * - view: on a page stage, the name of the view asked for. Of the views asked for by name
+   *   while the page turns only the last one is built, and the one that turns stays as it is
+   *   until the end. The promise resolves with whether this view is the one that shows.
    * - cut: false to have no blade: only the elements fly.
    * - style: the name of a registered primitive with a `cut` capability, drawn in place
    *   of the blade (an unknown name keeps the blade).
@@ -2519,16 +2523,59 @@ export class LoomStage extends ElementBase {
    * A page stage's transition: the visible part of the view moves into a canvas of its size
    * for the time of the transition (whatever the height of the view), the new view shows
    * from its top, and the page gets its HTML back when the transition ends, scrolled so the
-   * new view stays where it was shown.
+   * new view stays where it was shown. (The change itself is #turnPage; here, what happens
+   * when another view is asked for meanwhile.)
    */
   async #pageTransition(update, options) {
-    // A change of view asked for while another one waits for its picture comes after it: the
-    // view asked for last is the one that stays.
+    const { view } = options;
+    const ask = { view, update, stay: options.stay, over: view === undefined ? null : Promise.withResolvers() };
     if (this.#paging) {
-      await this.#updated?.promise;
-      await update?.();
-      return;
+      const turn = this.#turn;
+      if (view === undefined || turn.ask.view === undefined) {
+        // A change of view asked for while another one waits for its picture comes after it: the
+        // view asked for last is the one that stays.
+        await this.#updated?.promise;
+        await update?.();
+        return;
+      }
+      // By name: before the swap it takes the place of the view that was to come; after it, it
+      // waits for the end, and is not needed if it is the one that shows.
+      turn.asks.push(ask);
+      if (!turn.shown) turn.ask = ask;
+      else turn.next = view === turn.shown.view ? null : ask;
+      return ask.over.promise;
     }
+    const turn = (this.#turn = { ask, asks: [], shown: null, next: null });
+    /** Runs a request's update. What goes wrong in one is told to whoever asked for it. */
+    const show = async (asked) => {
+      turn.shown = asked;
+      try {
+        await asked.update?.();
+      } catch (error) {
+        if (asked === ask) throw error;
+        asked.over.reject(error);
+      }
+    };
+    try {
+      await this.#turnPage(() => show(turn.ask), options);
+    } finally {
+      const { next } = turn;
+      if (next) {
+        await show(next);
+        if (!next.stay) this.#toTop();
+      }
+      for (const { view: name, over } of turn.asks) over.resolve(name === turn.shown?.view);
+    }
+    if (view !== undefined) return view === turn.shown.view;
+  }
+
+  /** Scrolls the page to the top of a view that came without a turn, as #placeNewView does. */
+  #toTop() {
+    const top = this.getBoundingClientRect().top + scrollY;
+    window.scrollTo({ left: 0, top: top < innerHeight ? 0 : top, behavior: 'instant' });
+  }
+
+  async #turnPage(update, options) {
     const plain = !navigator.gpu || this.reduced || this.hasAttribute('static')
       || matchMedia('(forced-colors: active)').matches || !this.isConnected;
     const box = this.getBoundingClientRect();

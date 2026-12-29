@@ -184,6 +184,11 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         <code>stage.discard(card)</code> does it for a removal. Only <code>data-morph</code> names elements here, not
         <code>view-transition-name</code>.
       </p>
+      <p>
+        A reader can ask for another view while the page turns. Name each one, as in
+        <code>stage.transition(showStock, { style: 'curl', view: 'stock' })</code>, and only the last view asked for is built:
+        the views in between never are, and the one that turns does not change under the reader's eyes.
+      </p>
       <section class="example" id="page-example">
         <script type="text/html">
           <nav aria-label="Views" class="page-nav">
@@ -304,5 +309,6 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
           <tr><td><code>exit</code></td><td><code>'shatter'</code>: the elements of <code>morph</code> that the update removes break into shards instead of crumbling.</td></tr>
           <tr><td><code>sound</code></td><td>The name of a sound of the skin to play instead of the cut's own.</td></tr>
           <tr><td><code>stay</code></td><td><code>true</code>: a page stage keeps the page where it is scrolled, for a change within the view.</td></tr>
+          <tr><td><code>view</code></td><td>On a page stage, the name of the view asked for. When the reader taps three links in a row, only the last view is built: the <code>update</code> of the others never runs, and the promise resolves with whether this view is the one that shows.</td></tr>
         </tbody>
       </table>

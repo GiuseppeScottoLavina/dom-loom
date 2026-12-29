@@ -22,6 +22,11 @@ export interface TransitionOptions {
   exit?: string | null;
   /** On a page stage: the page stays where it is scrolled (a change within the view). */
   stay?: boolean;
+  /**
+   * On a page stage: the name of the view asked for. Of the views asked for by name while the page
+   * turns only the last one is built: the `update` of the others never runs.
+   */
+  view?: string;
 }
 
 export interface DiscardOptions {
@@ -69,6 +74,7 @@ export declare class LoomStage extends HTMLElement {
   /** A displacement field for behaviours to write (inactive until a behaviour sets `active`). */
   readonly field: DisplacementField;
   /** Like document.startViewTransition(update), drawn by the compositor and live while it plays. */
+  transition(update: (() => unknown) | undefined, options: TransitionOptions & { view: string }): Promise<boolean>;
   transition(update?: () => unknown, options?: TransitionOptions): Promise<void>;
   /**
    * Removes an element with motion; `update` removes it (default: el.remove()). A list of
