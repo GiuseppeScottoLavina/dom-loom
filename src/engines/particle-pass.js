@@ -289,10 +289,23 @@ export class ParticlePass {
     this.data[15] = bend;
   }
 
-  draw(pass) {
+  /** A pass with a picture of its own to take, from what this one's stage shows now. */
+  fork() {
+    const pass = new ParticlePass();
+    const { device, format, sampler, source, uniforms } = this;
+    return Object.assign(pass, { device, format, sampler, source, uniforms });
+  }
+
+  /** Draws on another canvas than the stage's: a is the source's place there, and w x h its size. */
+  drawAt(pass, a, w, h) {
+    this.data?.set(a, 4);
+    this.draw(pass, w, h);
+  }
+
+  draw(pass, w = this.uniforms[U.viewport + 2], h = this.uniforms[U.viewport + 3]) {
     if (!this.texture || !this.data[14]) return;
-    this.data[12] = this.uniforms[U.viewport + 2];
-    this.data[13] = this.uniforms[U.viewport + 3];
+    this.data[12] = w;
+    this.data[13] = h;
     this.device.queue.writeBuffer(this.buffer, 0, this.data);
     pass.setPipeline(this.still);
     pass.setBindGroup(0, this.held);

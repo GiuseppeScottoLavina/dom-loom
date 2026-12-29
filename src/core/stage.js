@@ -341,7 +341,7 @@ export class LoomStage extends ElementBase {
   #armed = null;
   #changes = []; // rolls and overlay unfolds: pictures from before a change, animated
   #arrivals = []; // elements assembling block by block
-  #arrivalHolds = new WeakSet(); // arrivals waiting for something to land on them
+  #arrivalHolds = new Set(); // where something is on its way to: arrivals waiting for something to land on them
   #flights = [];
   #plain = null; // { after }: over the polyfill, a starting stage draws its picture alone until one newer than version `after` (see #enhance)
   #boot = null; // { start, over, wait, parked, due }: over, the line of light passes over content that stays on screen;
@@ -2353,7 +2353,7 @@ export class LoomStage extends ElementBase {
       active = true;
       // The focus does not wait for what flies: nobody types in what cannot be seen.
       if (a.held && a.el.matches(':focus-within')) this.#land(a);
-      const waits = a.held || this.#arrivalHolds.has(a.el);
+      const waits = a.held || (this.#arrivalHolds.size > 0 && [...this.#arrivalHolds].some((el) => a.el.contains(el)));
       if (waits) a.start = NaN;
       else if (Number.isNaN(a.start)) a.start = now;
       const k = waits ? 0 : clamp01((now - a.start) / ARRIVE_MS);

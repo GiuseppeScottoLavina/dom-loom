@@ -22,7 +22,7 @@ const missing = (words) => [...words].filter((word) => !says(word)).sort();
 // What DomLoom keeps for itself, and the platform's own. A new name goes here only when no one
 // who uses DomLoom has to know it: otherwise the guide says it.
 const OWN = {
-  attributes: ['data-dragged', 'data-draws', 'data-for-select', 'data-gliding', 'data-loom-active', 'data-loom-float', 'data-loom-list', 'data-over', 'data-unanchored'],
+  attributes: ['data-dragged', 'data-draws', 'data-for-select', 'data-gliding', 'data-loom-active', 'data-loom-float', 'data-loom-list', 'data-loom-sky', 'data-over', 'data-unanchored'],
   platform: ['aria-activedescendant', 'aria-autocomplete', 'aria-description', 'aria-disabled', 'aria-invalid', 'aria-live', 'aria-orientation', 'aria-required', 'contenteditable', 'drawable', 'inert'],
   polyfill: ['framecap', 'livefirst'],
   events: ['loom-behaviors', 'loom-primitives', 'loom-skin', 'loom-styles'],

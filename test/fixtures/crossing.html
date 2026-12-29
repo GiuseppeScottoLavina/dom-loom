@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crossing</title>
+  <!-- A flight from a dialog that shuts to a row of the stage under it. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    import { transfer } from '/src/components/transport.js';
+    const list = document.querySelector('#list');
+    const stage = list.closest('loom-stage');
+    const dialog = document.querySelector('dialog');
+    let count = 0;
+    window.flights = [];
+    dialog.querySelector('form').addEventListener('submit', () => {
+      const from = dialog.querySelector('#token');
+      for (const [i, name] of dialog.querySelector('select').value.split(',').entries()) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<b class="mark">${name.slice(0, 2)}</b><span>${name} ${++count}</span><button type="button">Take out</button>`;
+        list.append(row);
+        const mark = row.querySelector('.mark');
+        const box = mark.getBoundingClientRect();
+        window.drawn = stage.reveal(row, { from: [box.left + box.width / 2, box.top + box.height / 2], color: '#ffbf5b' });
+        const t = performance.now();
+        window.flights.push(window.__still ? new Promise((r) => setTimeout(r, 720, ['still'])) : transfer(from, mark, { delay: i * 60, duration: window.__ms }).then((ok) => [ok, Math.round(performance.now() - t)]));
+      }
+    });
+  </script>
+  <style>
+    body { margin: 0; background: #0a0e24; color: #e8f4ff; font: 16px system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+    .row { display: flex; align-items: center; gap: 16px; min-height: 56px; border-bottom: 1px solid #2b3868; }
+    .row span { flex: 1; }
+    .mark, #token { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #ffbf5b; color: #221; font-weight: 700; }
+    #token { width: 72px; height: 72px; font-size: 26px; margin: 0 auto 16px; }
+    .frame { width: min(420px, 80vw); }
+  </style>
+</head>
+<body>
+  <main>
+    <loom-stage id="recipe"><h1>Recipe</h1><div id="list"><div class="row"><b class="mark">Fi</b><span>Fishmeal</span><button type="button">Take out</button></div></div>
+      <button type="button" id="open" onclick="document.querySelector('dialog').showModal()">Add an ingredient</button></loom-stage>
+  </main>
+  <dialog><loom-stage overlay><div class="frame"><b id="token">Ga</b>
+    <form method="dialog"><label>Ingredient <select><option>Garlic</option><option>Garlic,Hemp,Squid,Krill,Corn,Milk</option></select></label> <button id="add">Add it</button></form></div></loom-stage></dialog>
+</body>
+</html>

@@ -2,6 +2,25 @@ import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
 import { overlays } from '../core/overlays.js';
 import { ParticlePass } from '../engines/particle-pass.js';
+import { skyOf } from '../engines/sky.js';
+
+/** Where an element is seen in the window; null when it is not there, or not in sight. */
+function placeOf(el) {
+  if (!el.isConnected || !(el.checkVisibility?.({ visibilityProperty: true }) ?? true)) return null;
+  const stage = el.closest('loom-stage');
+  let rect;
+  if (stage?.gpu && stage.source.contains(el)) {
+    const [x, y, w, h] = stage._placeOf(el);
+    const [left, top] = stage.pointOf({ clientX: 0, clientY: 0 });
+    rect = [x - left, y - top, w, h];
+  } else {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    rect = [left, top, width, height];
+  }
+  const { innerWidth, innerHeight } = el.ownerDocument.defaultView;
+  const seen = Math.min(rect[2], rect[3]) > 0 && rect[0] < innerWidth && rect[1] < innerHeight && rect[0] + rect[2] > 0 && rect[1] + rect[3] > 0;
+  return seen ? rect : null;
+}
 
 class Transfers {
   constructor(stage) {
@@ -32,8 +51,9 @@ class Transfers {
   // The source is measured now, against the picture already on the GPU: call this
   // before the DOM changes. The destination may arrive with that change (a new chip);
   // it only has to be there by the next frame.
-  start(from, to, { duration, signal } = {}) {
+  start(from, to, { duration, delay, signal } = {}) {
     const s = this.stage;
+    if (to && !s.source.contains(to)) return this.cross(from, to, { duration, delay, signal });
     if (signal?.aborted || !s.gpu || s.reduced || document.hidden || !to || from === to || !this.shown(from)) {
       return Promise.resolve(false);
     }
@@ -55,6 +75,38 @@ class Transfers {
       // An offscreen host can stop presenting while an animation is running.
       this.timer = setTimeout(cancel, ms + 1000);
       this.stage.wake();
+    });
+  }
+
+  // To an element of another stage, or of the page.
+  cross(from, to, { duration, delay, signal }) {
+    const s = this.stage;
+    if (signal?.aborted || !s.gpu || s.reduced || document.hidden || !this.shown(from)) return Promise.resolve(false);
+    const a = placeOf(from);
+    if (!a) return Promise.resolve(false);
+    const pass = this.pass.fork();
+    if (!pass.capture(s.rectOf(from))) return Promise.resolve(false);
+    const sky = skyOf(document);
+    const goal = to.closest('loom-stage');
+    return new Promise(resolve => {
+      const land = () => goal?._holdArrival?.(to, false);
+      const cancel = () => sky.end(flight, false);
+      const flight = {
+        pass, a, land, device: pass.device, format: pass.format, start: null,
+        ms: Number.isFinite(duration) ? Math.min(3000, Math.max(120, duration)) : 720,
+        delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
+        to: () => document.hidden ? null : placeOf(to),
+        done(completed) {
+          land();
+          signal?.removeEventListener('abort', cancel);
+          document.removeEventListener('visibilitychange', cancel);
+          resolve(completed);
+        },
+      };
+      goal?._holdArrival?.(to, true);
+      signal?.addEventListener('abort', cancel, { once: true });
+      document.addEventListener('visibilitychange', cancel);
+      sky.add(flight);
     });
   }
 
