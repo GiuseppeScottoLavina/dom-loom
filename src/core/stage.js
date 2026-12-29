@@ -147,6 +147,12 @@ function movesOf(parts) {
   return moves;
 }
 
+/** Whether an element's box holds an event's point. */
+function isAt(el, { clientX: x, clientY: y }) {
+  const { left, top, right, bottom } = el.getBoundingClientRect();
+  return x >= left && x < right && y >= top && y < bottom;
+}
+
 async function painted(compositor, version, signal, height) {
   if (!(await compositor.waitForSource(version, 600, signal, height)) || signal.aborted) return false;
   // Give the polyfill one more frame to present the new picture.
@@ -360,6 +366,7 @@ export class LoomStage extends ElementBase {
   #pressEnded = null;
   /** A press that began on the bare canvas before the first frame: its pointer, and where it ended. */
   #split = null;
+  #swapPress = null; // a press while the browser holds the picture of the view: see #trackSwapPresses
   /** Disconnected in a move that may connect it again in the same task (no moveBefore). */
   #parked = false;
   /** A page stage: a transition under way, and what to put back after it. */
@@ -749,18 +756,50 @@ export class LoomStage extends ElementBase {
    */
   #forwardClick = (event) => {
     if (event.target !== this.#canvas || !this.#undrawn()) return;
-    let hit = null;
-    // The last element whose box holds the point, in document order: the innermost or the
-    // one laid out later (on top).
-    for (const el of this.#source.querySelectorAll('*')) {
-      const r = el.getBoundingClientRect();
-      if (event.clientX >= r.left && event.clientX < r.right && event.clientY >= r.top && event.clientY < r.bottom && this.visible(el)) hit = el;
-    }
-    if (!hit) return;
-    event.stopImmediatePropagation();
-    hit.closest(CONTROLS)?.focus({ preventScroll: true });
-    hit.click();
+    const hit = this.#under(event);
+    if (hit) this.#clickOn(hit, event);
   };
+
+  /**
+   * The element at an event's point, by its box, while the browser hits none of the content: the
+   * last one in document order, the innermost or the one laid out later (on top).
+   */
+  #under(event) {
+    const clipped = (el) => {
+      for (let up = el.parentElement; up && up !== this.#source; up = up.parentElement) {
+        if (!isAt(up, event) && getComputedStyle(up).overflow !== 'visible') return true;
+      }
+      return false;
+    };
+    return [...this.#source.querySelectorAll('*')].findLast((el) => isAt(el, event) && this.visible(el)
+      && getComputedStyle(el).pointerEvents !== 'none' && !clipped(el)) ?? null;
+  }
+
+  /** Gives an element the click that the browser gave to something else, and its focus. */
+  #clickOn(el, event) {
+    event.stopImmediatePropagation();
+    el.closest(CONTROLS)?.focus({ preventScroll: true });
+    // The shapes of an icon have no click() of their own.
+    while (!el.click) el = el.parentElement;
+    el.click();
+  }
+
+  /**
+   * While the browser holds the picture of a page stage's view (see #swap) it hits none of it: a
+   * press goes to the stage. It is for what the picture shows there, and the view does not change
+   * before it ends (see #released): its click goes to the element it began on.
+   */
+  #trackSwapPresses() {
+    this.listen('pointerdown', (e) => {
+      this.#swapPress = this.#swap && e.target === this && e.isPrimary && e.button === 0 ? { id: e.pointerId, el: this.#under(e) } : null;
+    }, { capture: true });
+    this.listen('click', (e) => {
+      const press = this.#swapPress;
+      this.#swapPress = null;
+      // (Released once the view is in its canvas, the click comes to the stage too: it holds both.)
+      if (press?.el?.isConnected && e.target === this && e.pointerId === press.id && isAt(press.el, e)) this.#clickOn(press.el, e);
+    }, { capture: true });
+  }
 
   /** Started, with its content in the canvas, and not drawn yet: the renderer routes no input. */
   #undrawn() {
@@ -778,9 +817,7 @@ export class LoomStage extends ElementBase {
     this.#split = null;
     if (!end || end === this.#canvas || !this.#source?.contains(end)) return;
     if (this.#source.contains(event.target) || !event.target.contains(end)) return;
-    event.stopImmediatePropagation();
-    end.closest(CONTROLS)?.focus({ preventScroll: true });
-    end.click();
+    this.#clickOn(end, event);
   };
 
   /** A pointer event's point as the user sees it, in the canvas's CSS pixels. */
@@ -2582,6 +2619,7 @@ export class LoomStage extends ElementBase {
     if (!navigator.gpu || this.hasAttribute('static')) return;
     const connection = this.#listeners.signal;
     this.#trackPresses();
+    this.#trackSwapPresses();
     (globalThis.requestIdleCallback ?? setTimeout)(() => {
       if (connection.aborted) return;
       loadRuntime()

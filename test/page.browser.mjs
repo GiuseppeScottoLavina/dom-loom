@@ -337,6 +337,33 @@ async function run(path, browser, url) {
     assert.ok(coverage.at(-1) > 0.99, 'whole at the end');
   });
 
+  await check(`${path}: while a card comes back, what has not moved takes the press: a card, and a button outside the cards`, async () => {
+    const lost = [];
+    for (const target of ['#card-0 button', '#bar']) {
+      for (const wait of [30, 90, 130, 170, 240]) {
+        await book(6, '#card-0');
+        const at = await page.evaluate(async ([target, wait]) => {
+          const view = document.querySelector('#view');
+          const bar = document.createElement('p');
+          bar.innerHTML = '<button type="button" id="bar" onclick="this.dataset.n = +(this.dataset.n ?? 0) + 1"><svg width="40" height="20"><path d="M0 0h40v20H0z"/></svg></button>';
+          view.querySelector('section').prepend(bar);
+          window.__done = false;
+          view.transition(() => document.querySelector('#card-0').after(window.card('back')), {
+            morph: () => view.querySelectorAll('.card'), cut: false, stay: true,
+          }).then(() => (window.__done = true));
+          await new Promise((resolve) => setTimeout(resolve, wait));
+          const r = document.querySelector(target).getBoundingClientRect();
+          return [r.x + r.width / 2, r.y + r.height / 2];
+        }, [target, wait]);
+        await page.mouse.click(...at);
+        await ended();
+        const clicks = await page.evaluate((target) => document.querySelector(target).dataset.n, target);
+        if (clicks !== '1') lost.push(`${target} at ${wait} ms: ${clicks ?? 0}`);
+      }
+    }
+    assert.deepEqual(lost, []);
+  });
+
   await check(`${path}: on a page whose CSS scrolls smoothly a transition puts the window in its place at once`, async () => {
     await book(12, '#card-4');
     const places = await page.evaluate(async () => {
