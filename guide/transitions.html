@@ -75,6 +75,7 @@
           <li><a href="#styles">Page turn and melt</a></li>
           <li><a href="#page">A page stage for an app's views</a></li>
           <li><a href="#discard">Remove and add with motion</a></li>
+          <li><a href="#reveal">Arrive from a point</a></li>
           <li><a href="#interrupt">One change after another</a></li>
           <li><a href="#reference">Options</a></li>
         </ol>
@@ -108,6 +109,7 @@
           <li><a href="#styles">Page turn and melt</a></li>
           <li><a href="#page">A page stage for an app's views</a></li>
           <li><a href="#discard">Remove and add with motion</a></li>
+          <li><a href="#reveal">Arrive from a point</a></li>
           <li><a href="#interrupt">One change after another</a></li>
           <li><a href="#reference">Options</a></li>
         </ol>
@@ -542,6 +544,56 @@ stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
           });
         </script>
         <p class="try">Abandon one, shatter one, then add a few.</p>
+      </section>
+      <h2 id="reveal">Arrive from a point <a class="anchor" href="#reveal" aria-label="Link to “Arrive from a point”">#</a></h2>
+      <p>
+        <code>stage.reveal(element, { from: [x, y] })</code> has the element assemble from a point of the window, such as an
+        event’s <code class="short">clientX</code> and <code class="short">clientY</code>: where a finger pressed, or where something lands on it.
+        With <code class="short">after</code>, a promise, the element has its place at once and stays out of sight until the promise
+        settles: <code>{ from, after: animation.finished }</code>. If it takes the focus first, it shows. <code class="short">color</code>
+        (<code class="short">'#ffbf5b'</code>) is the light of its front. <code class="short">reveal</code> returns <code class="short">false</code> where the stage
+        draws nothing (no WebGPU, reduced motion): the element is simply there, and an animation of your own can stand in.
+      </p>
+      <section class="example" id="reveal-example">
+        <div class="live"><loom-stage loading="lazy">
+  <h4>Backpack</h4>
+  <div class="slots">
+    <button type="button" value="Rope, 20 m">Empty</button>
+    <button type="button" value="Two lanterns">Empty</button>
+    <button type="button" value="Dried fish">Empty</button>
+    <button type="button" value="Map of the salt road">Empty</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">h4</span><span class="tok-punct">&gt;</span>Backpack<span class="tok-punct">&lt;/</span><span class="tok-tag">h4</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">class</span>=<span class="tok-string">"slots"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Rope, <span class="tok-attr">20</span> m"</span><span class="tok-punct">&gt;</span>Empty<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Two lanterns"</span><span class="tok-punct">&gt;</span>Empty<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Dried fish"</span><span class="tok-punct">&gt;</span>Empty<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"Map <span class="tok-attr">of</span> <span class="tok-attr">the</span> <span class="tok-attr">salt</span> road"</span><span class="tok-punct">&gt;</span>Empty<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>#reveal-example .slots { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+#reveal-example .slots button { min-height: 88px; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code>document.querySelector(<span class="tok-string">'#reveal-example .slots'</span>).addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> slot = event.target.closest(<span class="tok-string">'button'</span>);
+  <span class="tok-key">if</span> (!slot) <span class="tok-key">return</span>;
+  slot.textContent = slot.textContent === <span class="tok-string">'Empty'</span> ? slot.value : <span class="tok-string">'Empty'</span>;
+  slot.closest(<span class="tok-string">'loom-stage'</span>).reveal(slot, { <span class="tok-key">from</span>: [event.clientX, event.clientY], color: <span class="tok-string">'#ffbf5b'</span> });
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          document.querySelector('#reveal-example .slots').addEventListener('click', (event) => {
+            const slot = event.target.closest('button');
+            if (!slot) return;
+            slot.textContent = slot.textContent === 'Empty' ? slot.value : 'Empty';
+            slot.closest('loom-stage').reveal(slot, { from: [event.clientX, event.clientY], color: '#ffbf5b' });
+          });
+        </script>
+        <style class="example-css">
+          #reveal-example .slots { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+          #reveal-example .slots button { min-height: 88px; }
+        </style>
+        <p class="try">Press a slot near one of its corners: what you put in it spreads from your finger.</p>
       </section>
       <p>
         The same <code class="short">exit</code> works in a transition: <code>stage.transition(update, { morph: elements, exit: 'shatter' })</code>

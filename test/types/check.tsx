@@ -18,6 +18,7 @@ import { GLASS } from 'dom-loom/primitives/glass';
 import { pull } from 'dom-loom/primitives/pull';
 import { flare, scorch } from 'dom-loom/material';
 const scorched: boolean = scorch(document.body, { at: 0.4, amount: 1.2, whole: 0.45 });
+const landed: boolean = document.querySelector('loom-stage')!.reveal(document.body, { from: [10, 20], after: Promise.resolve(), color: '#ff8a3d' });
 const lit: boolean = flare(document.body, { color: '#ff8a3d' });
 void [radial, GLASS, pull, scorched, lit];
 import { defineBehavior, defineStrings, getSkin, type LoomStage as CoreStage } from 'dom-loom/core';

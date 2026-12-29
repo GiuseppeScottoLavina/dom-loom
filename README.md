@@ -242,7 +242,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | `stage.transition(update, {scope, direction, morph, cut, style, exit, stay})` | See above; `morph` is a list of elements or a function that returns it; `stay` keeps a page stage's scroll; `style` is `'curl'` or `'melt'` (a cut drawn in place of the blade), `exit` is `'shatter'`. Resolves when the transition has ended |
 | `skin` | The skin that draws the stage (default `holo`) |
 | `stage.discard(el, update?, {exit})` | Removes an element with motion: it crumbles (`exit: 'shatter'` breaks it into shards), and what follows it flies into the space it leaves. A framework passes `update`, which removes it from its state. A list of elements goes in one motion |
-| `stage.reveal(el)` | Has an element that was just added assemble block by block |
+| `stage.reveal(el, { from, after })` | Has an element that was just added assemble block by block, `from` the point where something lands on it |
 | `stage.mapPoint({x, y})` | The point of the live content shown at a visible point of the stage (CSS px), `null` where no element is shown |
 | `data-renderer`, `data-mode` | `webgpu` / `loading` / `dom`; and, while the compositor runs, `native` (Chrome's own HTML-in-Canvas), `native-bridged` (an earlier native draft that the polyfill completes) or `polyfill` |
 | `loom-fallback` event | The compositor failed and the stage went back to plain DOM; `detail.error` says why |

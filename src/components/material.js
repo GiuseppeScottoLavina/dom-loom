@@ -1,5 +1,6 @@
 import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
+import { hexColour } from '../core/skin.js';
 import { clamp01, easeInOutCubic } from '../core/spring.js';
 import { MATERIAL, HEAT_N, HEAT_ITEMS, HEAT_SIDE, HEAT_TOP, HEAT_BOTTOM } from '../primitives/material.js';
 
@@ -24,10 +25,7 @@ function floorOf(el) {
   if (!m || (m.length > 3 && m[3] === 0)) return null;
   return m.slice(0, 3).map((v) => v / 255);
 }
-function colour(raw, fallback) {
-  if (!/^#[a-f0-9]{6}$/i.test(raw)) return fallback;
-  return [1, 3, 5].map(i => parseInt(raw.slice(i, i + 2), 16) / 255);
-}
+const colour = (raw, fallback) => hexColour(raw) ?? fallback;
 
 /** How much of a meter or a progress bar is filled, from 0 to 1; all of any other element. */
 function filledOf(el) {

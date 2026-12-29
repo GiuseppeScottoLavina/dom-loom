@@ -577,6 +577,74 @@ async function run(path, browser, url) {
     await page.waitForTimeout(300);
   });
 
+  await check(`${path}: reveal() from a point keeps the place, waits for what lands, and says whether it draws`, async () => {
+    const app = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    await app.goto(`${url}test/fixtures/app.html`);
+    await app.waitForFunction(() => document.querySelector('#content').dataset.renderer === 'webgpu');
+    await app.waitForTimeout(1200);
+    /** How much of a row is not panel: from its left half, or its right one. */
+    const ink = async (side) => {
+      const box = await app.evaluate(() => { const r = document.querySelector('#landing').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+      const clip = { x: Math.round(box.x) + (side ? Math.round(box.width / 2) : 0), y: Math.round(box.y) + 1, width: Math.floor(box.width / 2) - 1, height: Math.floor(box.height) - 2 };
+      const png = await app.screenshot({ clip });
+      return app.evaluate(async (b64) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+        const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        c.drawImage(bitmap, 0, 0);
+        const { data } = c.getImageData(0, 0, bitmap.width, bitmap.height);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 420) n++;
+        return n;
+      }, png.toString('base64'));
+    };
+    try {
+      const said = await app.evaluate(() => {
+        const stage = document.querySelector('#content');
+        const row = Object.assign(document.createElement('p'), { id: 'landing', innerHTML: 'WWWWWWWW <button type="button">Eat</button> <span style="float:right">MMMMMMMM</span>' });
+        document.querySelector('#row').after(row);
+        const box = row.getBoundingClientRect();
+        window.said = stage.reveal(row, { from: [box.left + 4, box.top + 8], after: new Promise((resolve) => (window.land = resolve)), color: '#ffbf5b' });
+        return [window.said, row.offsetHeight > 10];
+      });
+      assert.deepEqual(said, [true, true]);
+      await app.waitForTimeout(700);
+      assert.deepEqual([await ink(0), await ink(1)], [0, 0], 'it has its place, and is not seen');
+      // It lands: the grains spread from the left, and all of it is there at the end.
+      const order = await app.evaluate(async () => {
+        const stage = document.querySelector('#content');
+        window.land();
+        const rest = await stage.atRest();
+        return rest;
+      });
+      assert.equal(order, true);
+      const whole = [await ink(0), await ink(1)];
+      assert.ok(whole[0] > 60 && whole[1] > 60, `all of it: ${whole}`);
+      // Held again and never landing: the focus has it at once. What fails to land lets it in too.
+      const rests = (arg) => app.evaluate(async (how) => {
+        const stage = document.querySelector('#content');
+        const row = document.querySelector('#landing');
+        const wait = (ms, what) => new Promise((resolve) => setTimeout(resolve, ms, what));
+        stage.reveal(row, { after: how === 'fails' ? Promise.reject(new Error('lost')) : new Promise(() => {}) });
+        const first = how === 'fails' ? null : await Promise.race([stage.atRest().then(() => 'rest'), wait(900, 'held')]);
+        if (how === 'focus') row.querySelector('button').focus();
+        if (how === 'again') stage.reveal(row);
+        const then = await Promise.race([stage.atRest().then(() => 'rest'), wait(2500, 'held')]);
+        document.activeElement.blur();
+        return [first, then];
+      }, arg);
+      assert.deepEqual(await rests('focus'), ['held', 'rest'], 'the focus shows it');
+      assert.deepEqual(await rests('again'), ['held', 'rest'], 'the last word counts');
+      assert.deepEqual(await rests('fails'), [null, 'rest'], 'what does not land lets it in');
+    } finally {
+      await app.close();
+    }
+    const plain = await browser.newPage();
+    await plain.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
+    await plain.goto(`${url}test/fixtures/app.html`);
+    assert.equal(await plain.evaluate(() => document.querySelector('#content').reveal(document.querySelector('#row'), { from: [0, 0] })), false, 'plain HTML: the app does as it likes');
+    await plain.close();
+  });
+
   await check(`${path}: atRest() resolves when what is in the stage stays where it is, not before`, async () => {
     const app = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     await app.goto(`${url}test/fixtures/select.html`);

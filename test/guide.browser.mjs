@@ -347,6 +347,10 @@ async function run(path, browser, url) {
           await click(page, '#discard-example [data-do=shatter]');
           await page.waitForTimeout(1900);
           assert.equal(await page.locator('#discard-example li').count(), 2);
+          await show(page, '#reveal-example .live > loom-stage');
+          await click(page, '#reveal-example .slots button:nth-child(2)');
+          assert.equal(await page.locator('#reveal-example .slots button:nth-child(2)').textContent(), 'Two lanterns');
+          assert.equal(await page.evaluate(() => document.querySelector('#reveal-example loom-stage').atRest()), true, 'the slot has assembled');
           // The page stage: a click on Stock turns the page, then the stage is HTML again.
           await page.locator('#page-example').evaluate((e) => e.scrollIntoView({ block: 'center' }));
           await page.waitForTimeout(400);

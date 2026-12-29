@@ -285,6 +285,41 @@ description: Change a view with DomLoom: a blade cut, elements that fly between 
         </script>
         <p class="try">Abandon one, shatter one, then add a few.</p>
       </section>
+      <h2 id="reveal">Arrive from a point</h2>
+      <p>
+        <code>stage.reveal(element, { from: [x, y] })</code> has the element assemble from a point of the window, such as an
+        event's <code>clientX</code> and <code>clientY</code>: where a finger pressed, or where something lands on it.
+        With <code>after</code>, a promise, the element has its place at once and stays out of sight until the promise
+        settles: <code>{ from, after: animation.finished }</code>. If it takes the focus first, it shows. <code>color</code>
+        (<code>'#ffbf5b'</code>) is the light of its front. <code>reveal</code> returns <code>false</code> where the stage
+        draws nothing (no WebGPU, reduced motion): the element is simply there, and an animation of your own can stand in.
+      </p>
+      <section class="example" id="reveal-example">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <h4>Backpack</h4>
+            <div class="slots">
+              <button type="button" value="Rope, 20 m">Empty</button>
+              <button type="button" value="Two lanterns">Empty</button>
+              <button type="button" value="Dried fish">Empty</button>
+              <button type="button" value="Map of the salt road">Empty</button>
+            </div>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          document.querySelector('#reveal-example .slots').addEventListener('click', (event) => {
+            const slot = event.target.closest('button');
+            if (!slot) return;
+            slot.textContent = slot.textContent === 'Empty' ? slot.value : 'Empty';
+            slot.closest('loom-stage').reveal(slot, { from: [event.clientX, event.clientY], color: '#ffbf5b' });
+          });
+        </script>
+        <style class="example-css">
+          #reveal-example .slots { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+          #reveal-example .slots button { min-height: 88px; }
+        </style>
+        <p class="try">Press a slot near one of its corners: what you put in it spreads from your finger.</p>
+      </section>
       <p>
         The same <code>exit</code> works in a transition: <code>stage.transition(update, { morph: elements, exit: 'shatter' })</code>
         breaks the elements of <code>morph</code> that the update removes.

@@ -2,6 +2,15 @@
 
 export type Rect = [x: number, y: number, width: number, height: number];
 
+export interface RevealOptions {
+  /** Where something lands on the element, as an event's `clientX` and `clientY`: the grains spread from there. */
+  from?: readonly [x: number, y: number];
+  /** The element has its place and stays out of sight until this settles (or until it takes the focus). */
+  after?: PromiseLike<unknown>;
+  /** The light of the front, with `from`: six digits (`#ff8a3d`). The skin's own by default. */
+  color?: string;
+}
+
 export interface TransitionOptions {
   /** Cut only this region (an element or a list of them), measured before and after the update. */
   scope?: Element | Element[] | null;
@@ -81,8 +90,11 @@ export declare class LoomStage extends HTMLElement {
    * elements goes in one motion (default update: each one's remove()).
    */
   discard(el: Element | readonly Element[], update?: () => unknown, options?: DiscardOptions): Promise<void>;
-  /** Has an element that was just added assemble block by block. */
-  reveal(el: Element): void;
+  /**
+   * Has an element that was just added assemble block by block. Returns whether the stage draws it:
+   * where it does not (no WebGPU, reduced motion, off screen), the element is simply there.
+   */
+  reveal(el: Element, options?: RevealOptions): boolean;
   /**
    * Resolves with true once the stage is at rest: no change, fold, transition or overlay under way,
    * and its content at its own size. What is measured there then stays. False after 4 seconds, if it

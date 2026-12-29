@@ -4,7 +4,7 @@ import { behaviorList } from './behaviors.js';
 import { createCompositor, warmCompositor } from './compositor.js';
 import { wordFor } from './strings.js';
 import { GHOST } from '../primitives/ghost.js';
-import { MATERIALIZE } from '../primitives/materialize.js';
+import { MATERIALIZE, arrivalFront } from '../primitives/materialize.js';
 import { MORPH } from '../primitives/morph.js';
 import { ROLL } from '../primitives/roll.js';
 import { SHIFT } from '../primitives/shift.js';
@@ -13,7 +13,7 @@ import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
 import { canvasOf, encode } from './pixels.js';
 import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
-import { getSkin } from './skin.js';
+import { getSkin, hexColour } from './skin.js';
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic } from './spring.js';
 
 const ElementBase = globalThis.HTMLElement ?? class {};
@@ -1043,11 +1043,36 @@ export class LoomStage extends ElementBase {
     return list;
   }
 
-  /** Has an element (just added) assemble block by block. */
-  reveal(el) {
-    if (!el?.isConnected || !this.#canPresent()) return;
-    this.#arrivals.push({ el, start: NaN });
+  /**
+   * Has an element (just added) assemble block by block. from: the point of the window (as an
+   * event's clientX and clientY) where something lands on it: the grains spread from there, with
+   * a front of light. after: a promise; the element has its place and stays out of sight until it
+   * settles. Returns whether the stage draws it: where it does not, the element is simply there.
+   */
+  reveal(el, { from, after, color } = {}) {
+    if (!el?.isConnected || !this.#canPresent()) return false;
+    const arrival = { el, start: NaN, held: Boolean(after), from: null, rgb: from && hexColour(color) };
+    if (from) {
+      // From here on it is a point of the element, whatever scrolls or slides in the meantime.
+      const box = el.getBoundingClientRect();
+      arrival.from = [from[0] - box.left, from[1] - box.top];
+    }
+    // Asked again (what was to land has landed elsewhere): the last word counts.
+    this.#arrivals = this.#arrivals.filter((a) => a.el !== el);
+    this.#arrivals.push(arrival);
     this.#makeRoom(el);
+    if (after) {
+      const land = () => this.#land(arrival);
+      Promise.resolve(after).then(land, land);
+    } else this.play('appear');
+    this.wake();
+    return true;
+  }
+
+  #land(arrival) {
+    if (!arrival.held) return;
+    arrival.held = false;
+    if (!this.#arrivals.includes(arrival)) return;
     this.play('appear');
     this.wake();
   }
@@ -2315,6 +2340,7 @@ export class LoomStage extends ElementBase {
       this.#changes = this.#changes.filter((c) => !c.done);
     }
     this.#arrivals = this.#arrivals.filter((a) => a.el.isConnected);
+    const arriving = [];
     for (const a of this.#arrivals) {
       // Half assembled, it would stand so for the whole turn.
       if (resting) {
@@ -2325,14 +2351,13 @@ export class LoomStage extends ElementBase {
       if (this.#transition?.pending && Number.isNaN(a.start)) continue;
       if (this.#glide?.room?.el === a.el && this.#glide.held) continue;
       active = true;
-      if (this.#arrivalHolds.has(a.el)) {
-        a.start = NaN;
-        if (this.visible(a.el)) scene.push(MATERIALIZE, this.rectOf(a.el), [1]);
-        continue;
-      }
-      if (Number.isNaN(a.start)) a.start = now;
-      const k = clamp01((now - a.start) / ARRIVE_MS);
-      if (this.visible(a.el)) scene.push(MATERIALIZE, this.rectOf(a.el), [1 - easeOutCubic(k)]);
+      // The focus does not wait for what flies: nobody types in what cannot be seen.
+      if (a.held && a.el.matches(':focus-within')) this.#land(a);
+      const waits = a.held || this.#arrivalHolds.has(a.el);
+      if (waits) a.start = NaN;
+      else if (Number.isNaN(a.start)) a.start = now;
+      const k = waits ? 0 : clamp01((now - a.start) / ARRIVE_MS);
+      if (this.visible(a.el)) arriving.push([a, k, waits]);
       if (k >= 1) a.done = true;
     }
     this.#arrivals = this.#arrivals.filter((a) => !a.done);
@@ -2380,6 +2405,12 @@ export class LoomStage extends ElementBase {
 
     if (!this.#transition && !this.#reflow && !this.#changes.length) this.#finishVisual();
     for (const behavior of this.#behaviors) behavior.emit(scene, now);
+    // Over all the rest: the lights of what is not there yet are not there either.
+    for (const [{ el, from, rgb }, k, waits] of arriving) {
+      const rect = this.rectOf(el);
+      if (!from || waits) scene.push(MATERIALIZE, rect, [1 - easeOutCubic(k)]);
+      else scene.push(MATERIALIZE, rect, [1, ...from, arrivalFront(rect, from, k)], rgb ?? ZERO4);
+    }
     this.#sourceRect = null;
     this.#animating = active;
     return { data: scene.data, count: scene.count, mask: scene.mask, maskHi: scene.maskHi, tail: scene.tail, tailCount: scene.tailCount, uniforms: u, opening: this.#opening(), turning: cutShort || Boolean(this.#transition || r), held: cutShort || held };

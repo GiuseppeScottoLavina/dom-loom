@@ -100,3 +100,8 @@ export function getSkin(name) {
 export function skinNames() {
   return [...registry.keys()];
 }
+
+/** A colour of six digits (`#ff8a3d`) as 0..1 numbers; null for anything else. */
+export function hexColour(raw) {
+  return /^#[a-f0-9]{6}$/i.test(raw) ? [1, 3, 5].map((i) => parseInt(raw.slice(i, i + 2), 16) / 255) : null;
+}
