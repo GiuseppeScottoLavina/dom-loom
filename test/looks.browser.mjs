@@ -99,6 +99,32 @@ async function run(name) {
       assert.ok(spread(right) < 30, `its right end is plain (${spread(right)})`);
     });
 
+    await show('controls.html', 'fields-example');
+    await check('selected text can be read, on the colour of the selection', async () => {
+      const field = '#fields-example input[name=tag]';
+      // The letters: the pixels far brighter than what is behind them, which most of the field is.
+      const look = async () => {
+        const rows = (await pixels(field)).slice(8, -8).map((row) => row.slice(14, 60));
+        const values = rows.flat().sort((a, b) => a - b);
+        const behind = values[Math.floor(values.length / 2)];
+        return { behind, letters: values.filter((value) => value > behind + 60).length };
+      };
+      await browser.eval((field) => {
+        const input = document.querySelector(field);
+        input.value = 'iiiiiiiiiiiiiiiiiiii';
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(20, 20);
+      }, field);
+      await sleep(1200);
+      const plain = await look();
+      await browser.eval((field) => document.querySelector(field).select(), field);
+      await sleep(1200);
+      const selected = await look();
+      assert.ok(plain.letters > 20, `its letters show (${plain.letters})`);
+      assert.ok(selected.behind > plain.behind + 15, `the selection shows (${plain.behind}, then ${selected.behind})`);
+      assert.ok(selected.letters > plain.letters / 3, `and so do the letters on it (${plain.letters}, then ${selected.letters})`);
+    });
+
     await show('feedback.html', 'current-example');
     await check('the links of a list have the skin\'s look, without a line under them', async () => {
       // The example's pages are buttons: here they are links, under a breadcrumb.

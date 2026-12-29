@@ -9,6 +9,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 - While a page stage waits for the picture of a change without a cut (`transition(update, { morph, cut: false })`, `discard`), a button that is not among the elements listed in `morph` and stays where it is takes the press. It used to go nowhere until the picture was there, up to about a tenth of a second.
 - On Chrome's own HTML-in-Canvas, a press in the first moments of a page stage's transition reaches the element under it. For some 60 ms the browser shows a picture of the view, and the press stopped at the stage.
 - `transfer(from, to, { delay })` to another stage or to the page: until the flight leaves, its destination may be out of sight, as when the page scrolls to a new row once the dialog has shut. It used to end at once with `false`.
+- Selected text can be read in Safari and Firefox. There the polyfill draws the colour of the selection over the letters, and the holo skin's was a full colour: a selected number was a plain rectangle. It is now translucent, and the text on it has a better contrast in every browser.
 
 ## 0.9.20 - 2026-12-29
 

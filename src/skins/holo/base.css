@@ -88,7 +88,8 @@
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(p) { margin: 0; color: var(--loom-dim); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(output, kbd, code) { font-family: var(--loom-mono); }
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(output) { color: var(--loom-holo); font-size: 14px; }
-:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) ::selection { background: var(--loom-signal); color: var(--loom-ink); }
+/* Not a full colour: over the polyfill, Safari and Firefox have it drawn over the letters. */
+:where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) ::selection { background: color-mix(in srgb, var(--loom-signal) 40%, transparent); color: var(--loom-ink); }
 
 :where(loom-stage:not([skin], [page]), loom-stage[skin="holo"]:not([page])) :where(fieldset) {
   min-width: 0;
