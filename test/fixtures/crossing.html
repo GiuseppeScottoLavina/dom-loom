@@ -26,7 +26,7 @@
         const box = mark.getBoundingClientRect();
         window.drawn = stage.reveal(row, { from: [box.left + box.width / 2, box.top + box.height / 2], color: '#ffbf5b' });
         const t = performance.now();
-        window.flights.push(window.__still ? new Promise((r) => setTimeout(r, 720, ['still'])) : transfer(from, mark, { delay: i * 60, duration: window.__ms, signal: window.__signal }).then((ok) => [ok, Math.round(performance.now() - t)]));
+        window.flights.push(window.__still ? new Promise((r) => setTimeout(r, 720, ['still'])) : transfer(from, mark, { delay: (window.__delay ?? 0) + i * 60, duration: window.__ms, signal: window.__signal }).then((ok) => [ok, Math.round(performance.now() - t)]));
       }
     });
   </script>

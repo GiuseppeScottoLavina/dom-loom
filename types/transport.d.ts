@@ -1,7 +1,10 @@
 export interface TransferOptions {
   /** Milliseconds, clamped to 120–3000. Defaults to 720. */
   duration?: number;
-  /** Milliseconds before it leaves, for flights one after the other. To another stage or to the page only. */
+  /**
+   * Milliseconds before it leaves, for flights one after the other. To another stage or to the page
+   * only. Until it leaves its destination may be out of sight.
+   */
   delay?: number;
   signal?: AbortSignal;
 }

@@ -154,6 +154,27 @@ async function crossing(browser, path) {
     assert.deepEqual([scrolled.ends, scrolled.left], [[true], 0]);
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 
+    // Its row is out of sight when it is told, and comes in while the flight waits for its turn;
+    // still out of sight when it leaves, there is no flight.
+    for (const comes of [true, false]) {
+      await page.evaluate(() => {
+        window.__delay = 400;
+        document.querySelector('#list').style.marginTop = '800px';
+      });
+      const waited = await add(false, { ms: 600, during: () => page.evaluate(async comes => {
+        const out = document.querySelector('.row:last-child').getBoundingClientRect().top > innerHeight;
+        await new Promise(r => setTimeout(r, 150));
+        if (comes) document.querySelector('.row:last-child').scrollIntoView({ block: 'center', behavior: 'instant' });
+        return out;
+      }, comes) });
+      assert.deepEqual(waited, { seen: true, ends: [comes], left: 0 });
+      await page.evaluate(() => {
+        window.__delay = 0;
+        document.querySelector('#list').style.marginTop = '';
+        scrollTo({ top: 0, behavior: 'instant' });
+      });
+    }
+
     // Stopped, or its row out of sight: it says so, and the row is there.
     const stopped = await add(false, { ms: 3000, during: () => page.evaluate(async () => {
       await new Promise(r => setTimeout(r, 300));

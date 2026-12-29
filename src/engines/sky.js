@@ -77,13 +77,14 @@ export class Sky {
     for (const f of [...this.flights]) {
       f.start ??= now + f.delay;
       const progress = (now - f.start) / f.ms;
+      // Nothing in the frame it starts: a dialog that shuts has enough to do in that one. Until
+      // then where it goes may be out of sight: the page may scroll to it once the dialog is gone.
+      if (progress <= 0) continue;
       const to = progress >= 1 ? null : f.to();
       if (!to) {
         this.end(f, progress >= 1);
         continue;
       }
-      // Not in the frame it starts: a dialog that shuts has enough to do in that one.
-      if (progress <= 0) continue;
       f.bend ??= .24 * (Math.sign(f.a[0] + f.a[2] / 2 - to[0] - to[2] / 2) || 1);
       if (progress >= .6) f.land();
       drawn.push([f, to, progress]);
