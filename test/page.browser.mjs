@@ -1003,30 +1003,31 @@ async function run(path, browser, url) {
   });
 
   // Chrome holds the stage alone where it can (Element.startViewTransition), or else the whole page.
-  // `tall`: a view longer than a picture can be, in a block, in a column that gives it its height, and
-  // in a stage that does not get shorter (its CSS says so: the whole page is held then).
-  if (path === 'native') for (const [whole, tall, name] of [
-    [false, '', 'the stage held'], [true, '', 'the page held'], [false, 'block', 'a very long one'],
+  // `layout`: a stage that is a flex column whose view grows to fill it; then a view longer than a picture
+  // can be, in a block, in such a column, and in a stage that does not get shorter (its CSS says so: the
+  // whole page is held then).
+  if (path === 'native') for (const [whole, layout, name] of [
+    [false, '', 'the stage held'], [true, '', 'the page held'], [false, 'grows', 'one that grows'], [false, 'block', 'a very long one'],
     [false, 'column', 'a very long one, in a column'], [false, 'min', 'a very long one with a height of its own'],
   ]) await check(`${path}: nothing changes on the screen while the view goes into its canvas (${name})`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
-    for (const top of tall ? [0, 9000, 1e6] : [0, 2500]) {
-      const held = await turn.evaluate(([whole, top, tall]) => {
+    for (const top of ['block', 'column', 'min'].includes(layout) ? [0, 9000, 1e6] : [0, 2500]) {
+      const held = await turn.evaluate(([whole, top, layout]) => {
         if (whole) delete Element.prototype.startViewTransition;
         // No stage in the view: this is about its picture.
         for (const stage of document.querySelectorAll('#view loom-stage')) stage.remove();
-        if (tall) {
+        if (layout) {
           const style = document.createElement('style');
           style.textContent = `header { position: sticky; top: 0; z-index: 2 }
-            .tall { height: 20000px; background: repeating-linear-gradient(#13204a 0 30px, #a0b0f0 30px 47px) }
-            ${tall === 'min' ? '#view { min-height: 3000px }' : ''}
-            ${tall === 'column' ? 'body, main, #view { display: flex; flex-direction: column } main, #view, #view > .loom-source { flex: 1 0 auto }' : ''}`;
+            .tall { height: ${layout === 'grows' ? 2900 : 20000}px; background: repeating-linear-gradient(#13204a 0 30px, #a0b0f0 30px 47px) }
+            ${layout === 'min' ? '#view { min-height: 3000px }' : ''}
+            ${['column', 'grows'].includes(layout) ? 'body, main, #view { display: flex; flex-direction: column } main, #view, #view > .loom-source { flex: 1 0 auto }' : ''}`;
           document.head.append(style);
         }
         scrollTo({ top, behavior: 'instant' });
         return scrollY;
-      }, [whole, top, tall]);
+      }, [whole, top, layout]);
       await turn.waitForTimeout(500);
       const cdp = await turn.context().newCDPSession(turn);
       const frames = [];

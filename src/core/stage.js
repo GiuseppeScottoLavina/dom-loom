@@ -3083,7 +3083,8 @@ export class LoomStage extends ElementBase {
     const source = this.#source;
     if (!this.#short) this.style.height = `${full}px`;
     Object.assign(source.style, {
-      width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
+      // (In a stage that is a flex column the page may let the view grow: no window, then.)
+      flex: 'none', width: `${box.width}px`, height: `${height}px`, overflow: 'hidden', paddingBottom: `${Math.max(0, top + height - box.bottom)}px`,
     });
   }
 
@@ -3489,7 +3490,7 @@ export class LoomStage extends ElementBase {
     this.#arrivals = [];
     this.#canvas = null;
     source.removeAttribute('drawable');
-    Object.assign(source.style, { width: '', height: '', overflow: '', paddingTop: '', paddingBottom: '' });
+    Object.assign(source.style, { flex: '', width: '', height: '', overflow: '', paddingTop: '', paddingBottom: '' });
     if (restore.entered) moveSource(this, source, canvas);
     canvas.remove();
     // Nothing needs the bitmap of a kept canvas: it goes, with its memory.
