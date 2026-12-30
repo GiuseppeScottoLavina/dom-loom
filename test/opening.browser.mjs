@@ -143,7 +143,63 @@ for (const path of paths) {
     }
     if (path === 'polyfill') assert.ok(past >= 4, `the button was past the edge of its card (${past} of 18)`);
 
-    console.log(`  ok   ${path}: 8 immediate list-option presses, 8 immediate details presses, 18 on a button led down by a new row`);
+    // What stands under the stage in the page goes down with it, from under a pointer that holds still:
+    // its click goes to what was pressed. Not that of a pointer that travels, nor where the page itself moves.
+    phase = 'under the stage';
+    // (Where the page is scrolled, Chrome may scroll along with what moves, and nothing leaves the pointer.)
+    await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const lead = (id, px) => page.evaluate(async ([id, px]) => {
+      const stage = document.querySelector('#lines'), rows = document.querySelector('#rows'), button = document.getElementById(id);
+      const top = () => button.getBoundingClientRect().top;
+      rows.replaceChildren();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      await stage.atRest();
+      window.__clicks.length = 0;
+      const from = top();
+      const line = document.createElement('p');
+      line.textContent = 'A line';
+      rows.append(line);
+      stage.reveal(line);
+      for (let k = 0; k < 60 && top() - from < px; k++) await new Promise(requestAnimationFrame);
+      const r = button.getBoundingClientRect();
+      window.__led = () => top() - r.top;
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    }, [id, px]);
+    for (const id of ['next', 'plain']) for (const how of ['mouse', 'finger']) for (const [px, hold] of [[1, 120], [1, 250], [15, 250]]) {
+      const at = await lead(id, px);
+      if (how === 'mouse') {
+        await page.mouse.move(at.x, at.y);
+        await page.mouse.down();
+      } else await touch('touchStart', at);
+      await page.waitForTimeout(hold);
+      if (how === 'mouse') await page.mouse.up();
+      else await touch('touchEnd');
+      const led = await page.evaluate(() => window.__led());
+      assert.ok(led > 24, `${path}: #${id} has left from under the pointer (${led} px)`);
+      await page.waitForTimeout(150);
+      assert.deepEqual(await page.evaluate(() => window.__clicks), [id], `${path}: a press of the ${how} on #${id}, held ${hold} ms while it is led down, lands once`);
+    }
+    const from = await lead('plain', 1);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    await page.mouse.move(from.x + 30, from.y);
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(() => window.__clicks), [], `${path}: a pointer that has travelled presses nothing`);
+    await page.waitForTimeout(500);
+    const still = await page.locator('#plain').boundingBox();
+    await page.mouse.move(still.x + 20, still.y + 20);
+    await page.mouse.down();
+    await page.evaluate(() => { document.querySelector('#plain').style.marginTop = '90px'; });
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await page.waitForTimeout(150);
+    assert.deepEqual(await page.evaluate(() => window.__clicks), [], `${path}: what the page itself moves is the browser's, as without a stage`);
+
+    console.log(`  ok   ${path}: 12 on what goes down under the stage, 8 immediate list-option presses, 8 immediate details presses, 18 on a button led down by a new row`);
   } catch (error) {
     const state = await page.evaluate(() => ({
       stages: [...document.querySelectorAll('body > loom-stage')].map(s => [s.id, s.dataset.renderer, s.dataset.mode]),

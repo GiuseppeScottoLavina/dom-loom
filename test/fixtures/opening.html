@@ -21,6 +21,8 @@
     #card { width: 460px; overflow: hidden; }
     #card .loom-source { padding: 0; }
     #card p { height: 80px; margin: 0; }
+    #card loom-stage { margin: 0 0 24px; }
+    #plain { height: 44px; }
   </style>
 </head>
 <body>
@@ -40,5 +42,8 @@
   </loom-stage>
   <!-- In a card that cuts what goes past it: a new row leads the button under it down. -->
   <div id="card"><loom-stage id="lines" boot="none"><div id="rows"></div><button type="button" id="add">Add a line</button></loom-stage></div>
+  <!-- What stands under it in the page goes down with it: in a stage of its own, and in none. -->
+  <loom-stage id="under" boot="none"><button type="button" id="next">Add a liquid</button></loom-stage>
+  <button type="button" id="plain">Print</button>
 </body>
 </html>

@@ -3,7 +3,7 @@
 // settings). Each is the installed one, with a clean profile, and clicks with a real pointer.
 //   const browser = await openBrowser('firefox');   // chrome, polyfill, firefox, safari, android
 //   await browser.goto(url); await browser.eval(fn, arg); await browser.move(x, y);
-//   await browser.click(x, y); await browser.press('Escape'); await browser.screenshot(); await browser.close();
+//   await browser.click(x, y, hold); await browser.press('Escape'); await browser.screenshot(); await browser.close();
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
@@ -55,7 +55,7 @@ async function chrome(size, polyfill) {
     goto: (url) => page.goto(url),
     eval: (fn, arg) => page.evaluate(fn, arg),
     move: (x, y) => page.mouse.move(x, y),
-    click: (x, y) => page.mouse.click(x, y),
+    click: (x, y, hold = 0) => page.mouse.click(x, y, { delay: hold }),
     press: (key) => page.keyboard.press(key),
     screenshot: () => page.screenshot(),
     close: () => browser.close(),
@@ -66,10 +66,10 @@ async function chrome(size, polyfill) {
 const KEYS = { Escape: '\uE00C', Tab: '\uE004', Enter: '\uE007', ArrowDown: '\uE015' };
 const typed = (key) => [{ type: 'key', id: 'keys', actions: ['keyDown', 'keyUp'].map((type) => ({ type, value: KEYS[key] ?? key })) }];
 
-const pointer = (x, y, press) => [{
+const pointer = (x, y, press, hold = 40) => [{
   type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' },
   actions: [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y), duration: 0 },
-    ...(press ? [{ type: 'pointerDown', button: 0 }, { type: 'pause', duration: 40 }, { type: 'pointerUp', button: 0 }] : [])],
+    ...(press ? [{ type: 'pointerDown', button: 0 }, { type: 'pause', duration: hold }, { type: 'pointerUp', button: 0 }] : [])],
 }];
 
 // With its window: without one Firefox gives no WebGPU adapter.
@@ -121,7 +121,7 @@ async function firefox(size) {
         return back(result.value);
       },
       move: (x, y) => send('input.performActions', { context, actions: pointer(x, y) }),
-      click: (x, y) => send('input.performActions', { context, actions: pointer(x, y, true) }),
+      click: (x, y, hold) => send('input.performActions', { context, actions: pointer(x, y, true, hold) }),
       press: (key) => send('input.performActions', { context, actions: typed(key) }),
       screenshot: async () => Buffer.from((await send('browsingContext.captureScreenshot', { context })).data, 'base64'),
       close: end,
@@ -166,7 +166,7 @@ async function safari(size) {
       goto: (url) => send('POST', `${session}/url`, { url }),
       eval: run,
       move: (x, y) => send('POST', `${session}/actions`, { actions: pointer(x, y) }),
-      click: (x, y) => send('POST', `${session}/actions`, { actions: pointer(x, y, true) }),
+      click: (x, y, hold) => send('POST', `${session}/actions`, { actions: pointer(x, y, true, hold) }),
       press: (key) => send('POST', `${session}/actions`, { actions: typed(key) }),
       screenshot: async () => Buffer.from(await send('GET', `${session}/screenshot`), 'base64'),
       close: end,
@@ -247,9 +247,9 @@ async function android() {
       },
       eval: evaluate,
       move: async () => {}, // a finger does not hover
-      async click(x, y) {
+      async click(x, y, hold = 40) {
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-        await sleep(40);
+        await sleep(hold);
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       },
       async press(key) {

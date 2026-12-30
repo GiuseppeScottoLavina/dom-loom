@@ -13,6 +13,7 @@ import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
 import { canvasOf, encode } from './pixels.js';
 import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
+import { CONTROLS, TAP_PX, keepPresses, pageMoved } from './moved-press.js';
 import { getSkin, hexColour } from './skin.js';
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic } from './spring.js';
 
@@ -20,8 +21,6 @@ const ElementBase = globalThis.HTMLElement ?? class {};
 const BELOW = 1e5;
 const VALUE_ATTRIBUTES = new Set(['value', 'max', 'min', 'low', 'high', 'optimum']);
 const ZERO4 = [0, 0, 0, 0];
-/** What a press is for: where a click that must be sent on goes. */
-const CONTROLS = 'button, a[href], input, select, textarea, summary, label, [tabindex]';
 
 function changesControls(record) {
   if (record.type === 'attributes') return !VALUE_ATTRIBUTES.has(record.attributeName);
@@ -58,8 +57,6 @@ const PAGE_START_MS = 1000; // a page stage's change of view waits this long for
 // Safari sends the click of a tap 100 to 160 ms after the finger has left (measured on iPadOS
 // 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
 const CLICK_MS = 300;
-// A pointer that travels no farther than this between its press and its release has not left what it pressed.
-const TAP_PX = 10;
 const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
@@ -566,6 +563,7 @@ export class LoomStage extends ElementBase {
     this.dataset.renderer = 'dom';
     this.#motion = matchMedia('(prefers-reduced-motion: reduce)');
     this.#listeners = new AbortController();
+    keepPresses(this.#listeners.signal);
     this.#readColors();
     this.listenOn(this.#motion, 'change', () => this.wake());
     watchStyles();
@@ -1481,6 +1479,7 @@ export class LoomStage extends ElementBase {
       this.#canvas.style.clipPath = under > 0 ? `inset(0 0 ${under}px)` : '';
     }
     this.style.height = `${now}px`;
+    pageMoved();
     this.#maskCanvas();
   }
 
@@ -1494,6 +1493,7 @@ export class LoomStage extends ElementBase {
     if (!glide) return;
     clearTimeout(glide.timer);
     this.#glide = null;
+    pageMoved();
     if (this.page) {
       if (this.#canvas) this.#canvas.style.clipPath = '';
       if (this.#pageRestore) this.style.height = `${glide.to}px`;
@@ -1775,6 +1775,7 @@ export class LoomStage extends ElementBase {
     canvas.style.objectFit = shrinks ? 'cover' : 'contain';
     canvas.style.objectPosition = shrinks && this.#onBottom() ? 'bottom' : '';
     canvas.style.height = `${height}px`;
+    pageMoved();
   }
 
   /** A page's toasts stand on the bottom of the viewport: when they get shorter, it is from the top. */

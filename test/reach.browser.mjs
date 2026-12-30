@@ -147,6 +147,44 @@ async function run(name) {
       assert.deepEqual(late, [], 'read at [ms, height, px out of place]');
     });
 
+    // A new row leads what is under its stage down, the most in its first tenth of a second.
+    await check('a press held while a new row leads its button down lands on it', async () => {
+      await browser.goto(`${url}test/fixtures/opening.html`);
+      const ready = await browser.eval(async () => {
+        await customElements.whenDefined('loom-stage');
+        const stages = [...document.querySelectorAll('#lines, #under')];
+        stages[0].scrollIntoView({ block: 'center' });
+        return (await Promise.all(stages.map((stage) => stage.ready))).join();
+      });
+      assert.equal(ready, 'webgpu,webgpu');
+      await sleep(500);
+      const seen = [];
+      for (const id of ['next', 'plain', 'next', 'plain']) {
+        const at = await browser.eval(async (id) => {
+          const stage = document.querySelector('#lines'), rows = document.querySelector('#rows'), button = document.getElementById(id);
+          rows.replaceChildren();
+          await new Promise((resolve) => setTimeout(resolve, 120));
+          await stage.atRest();
+          window.__clicks.length = 0;
+          const line = document.createElement('p');
+          line.textContent = 'A line';
+          const top = () => button.getBoundingClientRect().top;
+          const from = top();
+          // It waits for the pointer to come down.
+          addEventListener('pointerdown', () => {
+            rows.append(line);
+            stage.reveal(line);
+          }, { once: true, capture: true });
+          window.__led = () => top() - from;
+          const r = button.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        }, id);
+        await browser.click(...at, 400);
+        await sleep(500);
+        seen.push(await browser.eval(() => [window.__clicks.join(), window.__led() > 60]));
+      }
+      assert.deepEqual(seen, ['next', 'plain', 'next', 'plain'].map((id) => [id, true]));
+    });
     for (const [where, top] of [['', 120], [', just out of view too', 860]]) await check(`a stage that gets shorter keeps what stands at its bottom until its new picture${where}`, async () => {
       await browser.goto(`${url}test/fixtures/grow.html`);
       await browser.eval(async (top) => {
