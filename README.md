@@ -64,7 +64,7 @@ It is built on [HTML-in-Canvas](https://github.com/WICG/html-in-canvas) and on t
 npm install dom-loom
 ```
 
-For AI agents building a screen, the [DomLoom skill](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md) includes a runnable form, component markup, framework recipes and browser checks.
+For AI agents building a screen, the [DomLoom skill](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md) has a finished app to copy, where only the words, the data and the colours change, and ten recipes for the moments that count: a page that turns, an item that flies to its row, a row that shatters, a chart that pours. It is short, so that a small local model can follow it too; the markup of every control and the framework recipes are in its [reference](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/reference.md).
 
 Import the stylesheet and the library once, in your app's entry module (with a bundler such as Vite), and serve the page from `localhost` or HTTPS, which WebGPU needs:
 
@@ -110,10 +110,10 @@ import 'dom-loom/tabs';
 
 | Entry (JavaScript, minified, gzip) | |
 | --- | --- |
-| `dom-loom/core` | 47 KB |
-| `dom-loom/core` + `dom-loom/tabs` | 49 KB |
-| `dom-loom/forms` | 53 KB |
-| `dom-loom` (all) | 100 KB |
+| `dom-loom/core` | 48 KB |
+| `dom-loom/core` + `dom-loom/tabs` | 50 KB |
+| `dom-loom/forms` | 54 KB |
+| `dom-loom` (all) | 101 KB |
 
 Measured with esbuild (`--bundle --minify`) and `gzip -9`, without the polyfill, which the first stage loads in its own chunk.
 
@@ -243,7 +243,7 @@ await views.transition(() => renderView('recipes'), { style: 'curl', direction: 
 | `stage.atRest()` | A promise for the moment when nothing moves the content any more and it has its own size: measure, scroll or test then |
 | `skin` | The skin that draws the stage (default `holo`) |
 | `stage.discard(el, update?, {exit})` | Removes an element with motion: it crumbles (`exit: 'shatter'` breaks it into shards), and what follows it flies into the space it leaves. A framework passes `update`, which removes it from its state. A list of elements goes in one motion |
-| `stage.reveal(el, { from, after })` | Has an element that was just added assemble block by block, `from` the point where something lands on it |
+| `stage.reveal(el, { from, after, color })` | Has an element that was just added assemble block by block, `from` the point where something lands on it, once `after` (a promise) settles, with a front of light in `color`. What it leads down takes presses all the way, where it is seen. Returns whether the stage draws it |
 | `stage.mapPoint({x, y})` | The point of the live content shown at a visible point of the stage (CSS px), `null` where no element is shown |
 | `data-renderer`, `data-mode` | `webgpu` / `loading` / `dom`; and, while the compositor runs, `native` (Chrome's own HTML-in-Canvas), `native-bridged` (an earlier native draft that the polyfill completes) or `polyfill` |
 | `loom-fallback` event | The compositor failed and the stage went back to plain DOM; `detail.error` says why |
@@ -350,7 +350,7 @@ They animate boxes: move, scale, fade, clip. DomLoom's effects work on the pixel
 The browser's form controls remain the source of values, form validation and submission. Some controls use DomLoom's custom listbox and focus management, so test keyboard and assistive activation on the target device. A hold-to-confirm button also confirms with a double activation, for assistive technology that can only send a click. Reduced motion and forced colours are honoured. The browser suite compares the accessibility tree with and without the GPU.
 
 **What does it cost?**
-About 100 KB of JavaScript (minified, gzip) for every component, 47 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 95 KB of JavaScript, gzipped.
+About 100 KB of JavaScript (minified, gzip) for every component, 48 KB for the core; import only the components you use and the shader is built from their primitives alone. One canvas per stage, one GPU device for the page, and no frame at rest. On Chrome 157+ the whole demo loads about 160 KB of JavaScript, gzipped.
 
 **Does it work with React, Vue, Svelte?**
 Yes: `<loom-stage>` is a custom element. React and Vue have small helpers (`dom-loom/react`, `dom-loom/vue`) that flush your state updates inside a transition. See [Frameworks](#frameworks).
@@ -359,7 +359,7 @@ Yes: `<loom-stage>` is a custom element. React and Vue have small helpers (`dom-
 The look is a skin: draw hooks that turn each control's state into compositor primitives, plus a stylesheet for the controls at rest. `holo` is the default; you can theme it with CSS custom properties or [write your own](#skins).
 
 **I build with an AI agent.**
-Point it at [the DomLoom skill](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md): a runnable form, component markup, framework recipes and the checks to run in a browser.
+Point it at [the DomLoom skill](https://github.com/GiuseppeScottoLavina/dom-loom/blob/main/skills/domloom/SKILL.md). It is in the package too, in `node_modules/dom-loom/skills/domloom/`: a finished app to copy, ten recipes, a reference and the checks to run in a browser. A small local model does best with the copy: it only rewrites `content.js`.
 
 ## Frameworks
 
@@ -523,7 +523,7 @@ The blends of the paint primitives: `ADD` (light), `BEHIND` (only the dark parts
 - Top-layer content (an open modal `<dialog>`, an open popover) is not drawn into the canvas of the page's stages: give it its own `<loom-stage overlay>` (dom-loom/dialog, dom-loom/popover).
 - A stage takes the box that its content would have, and takes it again when the window changes width or its content changes. When only the column around it gets narrower, in the same window (a sidebar that unfolds next to `1fr`, a scrollbar that comes), it cannot by itself: give that column `minmax(0, 1fr)`, or `min-width: 0` in a flex row.
 - Date and colour pickers open with the browser's own look. Desktop select keyboard navigation uses the native popup before the stage list opens. On touch browsers a combobox trigger keeps the system picker from opening when the focus moves.
-- Opening or closing a `<details>` changes the height of the stage at once (the canvas must have the size of its content); the content inside slides. In a multi-column layout only the column of the `<details>` slides.
+- In a multi-column layout, opening or closing a `<details>` slides only its own column.
 - On a software GPU (SwiftShader, as in headless test runs) the first draw of a stage compiles its shader on the CPU, and the page can get no new frame for seconds to minutes. Clicks still land meanwhile. Browsers do not enable WebGPU on SwiftShader by default.
 - In Safari a positive `tabindex` in a stage orders its element among that stage's content only, not among the whole page. `0` and `-1` work as usual.
 - A page stage's transition covers the visible part of the page from the stage's top down, as a canvas fixed to the viewport: content over it (a sticky header with no `z-index`) is under it for the transition, a click there waits for the end, and an ancestor with a `transform` or a `filter` would move the canvas. On Chrome's own HTML-in-Canvas a view transition holds the page for the frames before the canvas's first picture: only the stages outside the page stage are live. On the polyfill nothing is held. The view's margins stay inside a page stage (`display: flow-root`). On the polyfill the stages of the new view start when the transition has ended, and its last picture stays over them until they have drawn, or until a press, a key or a scroll. A large photo in a stage belongs in an `<img decoding="sync">`: Safari leaves a large CSS background out of the first picture.
@@ -546,7 +546,9 @@ npm run test:lost        # a GPU that is missing, late, or lost half way
 npm run test:dialog      # overlays born in closed dialogs, and overlay="zoom"
 npm run test:select      # select and combobox lists over the page, and menus that shut with motion
 npm run test:page        # a page stage around an app's views
-npm run test:opening     # presses on controls entering in a combobox or details opening
+npm run test:opening     # presses on what is on its way: a list or a details that opens, a button that a new row leads down
+npm run test:starter     # the app and the recipes that the AI skill gives to copy
+npm run test:demo        # the demo as a page: its loader, its layout on a phone, the size of its targets
 npm run test:effects     # the loupe, lit, fluid, shatter, melt, curl, water and vessel suites
 npm run test:guide       # every example of the guide and the way its links scroll, on both paths
 npm run test:browsers    # Chrome, Safari and Firefox: panels that change size, and every control of the guide clicked

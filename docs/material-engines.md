@@ -76,7 +76,7 @@ input.value = '';
 - **No stall on the first flight.** A stage with transfers compiles the three pipelines in the background as soon as it has a GPU device. Compiling them at the first flight froze its first 350 ms.
 - **Sampling.** One particle per 2 CSS px, from 4 to 128 per axis, so at most 16,384 instances in one draw. No CPU readback.
 
-- **Between two stages.** The flight has a canvas of its own in the top layer, as large as the way it goes (in 64 px steps, at density 2 at most) and one for all the flights under way. It opens a frame after the start, when a dialog that shuts has done its own work, and closes with the last landing. On an iPad Pro (M1) and a Pixel 7 Pro a dialog that shuts has the same frames with one flight, six flights or none.
+- **Between two stages.** The flight has a canvas of its own in the top layer, as large as the way it goes (in 64 px steps, at density 2 at most) and one for all the flights under way. It opens a frame after the start, when a dialog that shuts has done its own work, and closes with the last landing. `delay` holds a flight back; until it leaves, its destination may be out of sight, as while the page scrolls to a new row. On an iPad Pro (M1) and a Pixel 7 Pro a dialog that shuts has the same frames with one flight, six flights or none.
 
 The promise resolves to `true` on completion. It resolves to `false` in these cases:
 

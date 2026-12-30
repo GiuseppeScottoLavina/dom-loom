@@ -483,7 +483,8 @@ nav.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
         after it flies into the space it leaves. <code class="short">{ exit: 'shatter' }</code> breaks it into shards instead
         (<code class="short">dom-loom/shatter</code>). A framework passes its own update as the second argument, which removes the
         element from its state: <code>stage.discard(element, update, { exit })</code>. <code class="short">stage.reveal(element)</code>
-        has an element you just added assemble block by block. A list of elements goes in one motion:
+        has an element you just added assemble block by block; what comes after it goes down to make room, and can be
+        pressed on the way, where it is seen. A list of elements goes in one motion:
         <code>stage.discard([...done])</code>.
       </p>
       <section class="example" id="discard-example">

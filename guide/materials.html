@@ -197,8 +197,9 @@ input.addEventListener(<span class="tok-string">'keydown'</span>, (event) =&gt; 
         still open, and let the dialog close: a <code class="short">removable</code> row that has just been added has its place at once,
         and assembles when the first grains land. For any other element, <code>stage.reveal(row, { from: [x, y] })</code>
         does the same <a href="transitions.html#reveal">from a point</a>. <code class="short">delay</code> (ms) sends several one after
-        the other. The flight follows its destination if the page scrolls, and gives <code class="short">false</code> when that is out
-        of sight, without WebGPU and with reduced motion.
+        the other; until a flight leaves, its destination may still be out of sight. The flight follows its destination
+        if the page scrolls, and gives <code class="short">false</code> when that is out of sight as it flies, without WebGPU and with
+        reduced motion.
       </p>
       <section class="example" id="crossing-example">
         <div class="live"><loom-stage loading="lazy">

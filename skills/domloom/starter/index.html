@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- data-palette: ember, tide or plum (style.css). lang: the language of the words in content.js. -->
+<html lang="en" data-palette="ember" boot="none" fps="60">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DomLoom starter</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#make"></a>
+      <loom-stage bare fill bleed="inline"><nav aria-label="Pages" current="line">
+        <a href="#make"></a>
+        <a href="#shelf"></a>
+      </nav></loom-stage>
+    </header>
+
+    <!-- The pages turn inside this stage. main.js writes them into #view. -->
+    <loom-stage page id="pages"><main id="view" tabindex="-1"></main></loom-stage>
+
+    <!-- One region for every notice. -->
+    <loom-stage bare><ol id="notices" toasts="viewport" aria-label="Notifications" data-timeout="6s"></ol></loom-stage>
+
+    <!-- One window for every form. main.js writes its content each time it opens. -->
+    <dialog id="window" aria-labelledby="window-title"><loom-stage overlay><form method="dialog"></form></loom-stage></dialog>
+  </body>
+</html>
