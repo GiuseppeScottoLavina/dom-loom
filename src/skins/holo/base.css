@@ -62,9 +62,10 @@
   content: '';
   position: absolute;
   inset: 0;
+  /* The size of the two layers is 0 without a cut, or a dot is left where the corner would be. */
   background:
-    linear-gradient(135deg, transparent calc(var(--loom-cut) * 0.7071 - 0.6px), var(--loom-line) calc(var(--loom-cut) * 0.7071 - 0.6px) calc(var(--loom-cut) * 0.7071 + 0.6px), transparent calc(var(--loom-cut) * 0.7071 + 0.6px)) top left / calc(var(--loom-cut) + 1px) calc(var(--loom-cut) + 1px) no-repeat,
-    linear-gradient(315deg, transparent calc(var(--loom-cut) * 0.7071 - 0.6px), var(--loom-line) calc(var(--loom-cut) * 0.7071 - 0.6px) calc(var(--loom-cut) * 0.7071 + 0.6px), transparent calc(var(--loom-cut) * 0.7071 + 0.6px)) bottom right / calc(var(--loom-cut) + 1px) calc(var(--loom-cut) + 1px) no-repeat;
+    linear-gradient(135deg, transparent calc(var(--loom-cut) * 0.7071 - 0.6px), var(--loom-line) calc(var(--loom-cut) * 0.7071 - 0.6px) calc(var(--loom-cut) * 0.7071 + 0.6px), transparent calc(var(--loom-cut) * 0.7071 + 0.6px)) top left / calc(var(--loom-cut) + min(var(--loom-cut), 1px)) calc(var(--loom-cut) + min(var(--loom-cut), 1px)) no-repeat,
+    linear-gradient(315deg, transparent calc(var(--loom-cut) * 0.7071 - 0.6px), var(--loom-line) calc(var(--loom-cut) * 0.7071 - 0.6px) calc(var(--loom-cut) * 0.7071 + 0.6px), transparent calc(var(--loom-cut) * 0.7071 + 0.6px)) bottom right / calc(var(--loom-cut) + min(var(--loom-cut), 1px)) calc(var(--loom-cut) + min(var(--loom-cut), 1px)) no-repeat;
   pointer-events: none;
 }
 

@@ -56,6 +56,21 @@ async function run(path) {
     await settled();
   });
 
+  // At 1x a trace this small is not drawn at all.
+  await check('on a dense screen the round corners of a panel are clean', async () => {
+    const phone = await browser.newPage({ viewport: { width: 411, height: 770 }, deviceScaleFactor: 3, reducedMotion: path === 'reduced' ? 'reduce' : 'no-preference' });
+    await phone.goto(`${url}skills/domloom/starter/index.html`);
+    await phone.waitForFunction((gpu) => [...document.querySelectorAll('.panel')].every((stage) => !gpu || stage.dataset.renderer === 'webgpu'), drawn, { timeout: 30000 });
+    await phone.evaluate(() => Promise.all([...document.querySelectorAll('.panel')].map((stage) => stage.atRest?.())));
+    await phone.waitForTimeout(300);
+    const [x, y] = await phone.evaluate(() => { const r = document.querySelector('.panel').getBoundingClientRect(); return [r.x * 3, r.y * 3].map(Math.round); });
+    const shot = await phone.screenshot();
+    const [around] = await colours([shot], [x - 9, y - 9]);
+    const [tip] = await colours([shot], [x, y]);
+    assert.ok(tip.every((v, i) => Math.abs(v - around[i]) < 6), `the tip of the corner is ${tip}, the page ${around}`);
+    await phone.close();
+  });
+
   await check('an amount changes the total and the shares', async () => {
     await page.locator('.parts li').first().getByRole('button', { name: '+5' }).click();
     await page.waitForFunction(() => document.querySelector('.total strong').textContent === '325');
@@ -102,11 +117,15 @@ async function run(path) {
   });
 
   await check('the page turns, and a card opens with its title', async () => {
-    // The field of an amount is a faint light over its panel: while the page turns too.
+    // The field of an amount is a faint light over its panel: while the page turns too. This one
+    // turn is slow, or on a busy computer the pictures are of the crest or of the new page.
+    const pace = (times) => page.evaluate((k) => { document.querySelector('#pages').skin.transition.ms *= k; }, times);
+    if (drawn) await pace(6);
     const at = await page.locator('.amount input').first().evaluate((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.x + 6), Math.round(r.y + r.height / 2)]; });
     const shots = [await page.screenshot()];
     await page.locator('.topbar nav a').nth(1).click();
     if (drawn) for (let i = 0; i < 2; i++) shots.push(await page.screenshot());
+    if (drawn) await pace(1 / 6);
     const [rest, ...turning] = await colours(shots, at);
     for (const colour of turning) assert.ok(colour.every((c, i) => Math.abs(c - rest[i]) < 12), `the field is ${rest} at rest and ${colour} in the turn`);
     await page.locator('h1', { hasText: 'Saved blends' }).waitFor();
