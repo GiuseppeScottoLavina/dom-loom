@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A finger that comes down in a dialog or a list and lifts after it has closed presses nothing of the page under it. The browser gives the click to what is there by then: with a double tap on a button that closes a dialog, or a `hold` button that does, the second press or the end of the hold could land on a button of the page. The next tap is one of its own.
+
 ## 0.9.22 - 2026-12-30
 
 ### Added

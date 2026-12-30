@@ -1,5 +1,5 @@
 import { Spring } from '../core/spring.js';
-import { onePress } from './util.js';
+import { onePress, strayClick } from './util.js';
 
 const FROM = { center: 0, left: 1, right: 2, top: 3, bottom: 4, zoom: 5 };
 // How long an overlay waits, unseen, for its stage to start before it shows as HTML.
@@ -72,6 +72,7 @@ export class Overlays {
     this.waiting = false; // for the stage to start
     this.click = null; // the last one in it
     this.passes = false; // see yield
+    this.press = null; // the one in it that has not had its click: { lifted } (see strayClick)
     if (!this.host) return;
     const host = this.host;
     overlays.set(host, this);
@@ -110,6 +111,17 @@ export class Overlays {
       e.preventDefault();
       e.stopImmediatePropagation();
     }, { capture: true });
+    const track = (type, listener) => stage.listenOn(host, type, listener, { capture: true });
+    track('pointerdown', (e) => {
+      if (e.isPrimary) this.press = { lifted: NaN };
+    });
+    track('pointerup', (e) => {
+      if (e.isPrimary && this.press) this.press.lifted = performance.now();
+    });
+    track('pointercancel', () => (this.press = null));
+    track('click', (e) => {
+      if (e.isTrusted) this.press = null;
+    });
     stage.listenOn(host, 'toggle', (e) => (e.newState === 'open' ? this.opened() : this.closed()));
     if (host.localName !== 'dialog') return;
     // A dialog shown with showModal() or show(): the open attribute appears.
@@ -239,6 +251,8 @@ export class Overlays {
     this.heldList = null;
   }
   closed() {
+    if (this.press) strayClick(this.host, this.press.lifted);
+    this.press = null;
     this.releaseList();
     this.turn = null;
     this.waiting = false;

@@ -100,9 +100,11 @@ for (const path of paths) {
     await page.waitForFunction(() => document.querySelector('#lines').dataset.renderer === 'webgpu', null, { timeout: 30000 });
     await page.waitForTimeout(500);
     let past = 0;
-    for (let i = 0; i < 12; i++) {
+    // The last six: a row with a button of its own, where the press comes down, and presses held until all is still.
+    for (let i = 0; i < 18; i++) {
       phase = `row ${i}`;
-      const at = await page.evaluate(async (atOnce) => {
+      const own = i >= 12, held = own && i % 2 === 1;
+      const at = await page.evaluate(async ([atOnce, withButton]) => {
         const stage = document.querySelector('#lines'), add = document.querySelector('#add'), rows = document.querySelector('#rows');
         window.__clicks.length = 0;
         if (rows.children.length > 1) {
@@ -111,7 +113,8 @@ for (const path of paths) {
         }
         document.querySelector('#card').scrollIntoView({ block: 'center' });
         const line = document.createElement('p');
-        line.textContent = 'A line';
+        if (withButton) line.innerHTML = '<button type="button" id="own" style="width: 100%; height: 80px">Remove</button>';
+        else line.textContent = 'A line';
         const before = stage.rectOf(add);
         rows.append(line);
         stage.reveal(line);
@@ -126,18 +129,21 @@ for (const path of paths) {
         // Near its lower edge, which gets past the card's first (it goes on down until the press).
         const b = add.getBoundingClientRect();
         return { x: x + w / 2 - o[0], y: y + h - 10 - o[1], past: !document.elementsFromPoint(b.x + b.width / 2, b.bottom - 12).includes(add) };
-      }, path === 'polyfill' && i % 3 === 0);
+      }, [path === 'polyfill' && i % 3 === 0, own]);
       past += at.past;
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
-      if (i % 2) await page.waitForTimeout(120);
+      if (i % 2) await page.waitForTimeout(held ? 600 : 120);
       await page.mouse.up();
       await page.waitForTimeout(400);
-      assert.deepEqual(await page.evaluate(() => window.__clicks), ['add'], `${path}: the press ${i} on a button that a new row leads down lands`);
+      const clicks = await page.evaluate(() => window.__clicks);
+      // Chrome's own: the button has left from under the pointer that holds, and there is no click.
+      if (held && path === 'native') assert.ok(!clicks.length || clicks.join() === 'add', `${path}: a held press ${i} reaches no other button (${clicks})`);
+      else assert.deepEqual(clicks, ['add'], `${path}: the press ${i} on a button that a new row leads down lands`);
     }
-    if (path === 'polyfill') assert.ok(past >= 4, `the button was past the edge of its card (${past} of 12)`);
+    if (path === 'polyfill') assert.ok(past >= 4, `the button was past the edge of its card (${past} of 18)`);
 
-    console.log(`  ok   ${path}: 8 immediate list-option presses, 8 immediate details presses, 12 on a button led down by a new row`);
+    console.log(`  ok   ${path}: 8 immediate list-option presses, 8 immediate details presses, 18 on a button led down by a new row`);
   } catch (error) {
     const state = await page.evaluate(() => ({
       stages: [...document.querySelectorAll('body > loom-stage')].map(s => [s.id, s.dataset.renderer, s.dataset.mode]),

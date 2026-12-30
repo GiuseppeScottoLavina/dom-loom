@@ -63,6 +63,33 @@ export function onePress(click, at = click) {
   globalThis.addEventListener('keydown', () => over.abort(), { capture: true, signal: over.signal });
 }
 
+// How long after the pointer has left its click can come (Safari on an iPad: 100 to 160 ms).
+const CLICK_MS = 300;
+
+/**
+ * For a press that is still down, or without its click yet, in a dialog or a list that has closed:
+ * the browser gives the click to what is under the point by then, which nobody pressed. It goes
+ * nowhere. The next press is one of its own. (`lifted`: when the pointer left, NaN if it is down.)
+ */
+export function strayClick(host, lifted) {
+  if (performance.now() - lifted > CLICK_MS) return;
+  const over = new AbortController();
+  const options = { capture: true, signal: over.signal };
+  const soon = () => setTimeout(() => over.abort(), CLICK_MS);
+  if (lifted) soon();
+  globalThis.addEventListener('pointerdown', (e) => e.isPrimary && over.abort(), options);
+  for (const type of ['pointerup', 'pointercancel']) globalThis.addEventListener(type, soon, options);
+  // A tap's mousedown comes just before its click, and would move the focus.
+  for (const type of ['mousedown', 'click']) {
+    globalThis.addEventListener(type, (e) => {
+      if (!e.isTrusted || !e.detail || e.composedPath().includes(host)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (type === 'click') over.abort();
+    }, options);
+  }
+}
+
 /** "900ms", "1.2s" or "900" (ms) as ms. */
 export function parseMs(value, fallback) {
   if (!value) return fallback;

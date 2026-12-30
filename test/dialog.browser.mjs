@@ -117,6 +117,42 @@ async function run(path, browser, url) {
     assert.equal(await page.evaluate(() => window.__submits), 1);
   });
 
+  await check(`${path}: a finger that came down in a dialog and lifts after it has closed presses nothing of the page`, async () => {
+    const touched = await open(browser, url, { hasTouch: true });
+    const cdp = await touched.context().newCDPSession(touched);
+    const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    await touched.evaluate(() => {
+      window.__under = 0;
+      document.body.insertAdjacentHTML('beforeend', '<button id="under" style="position: fixed; inset: 0; width: 100%; height: 100%">Under</button>');
+      document.querySelector('#under').addEventListener('click', () => window.__under++);
+    });
+    const at = await touched.evaluate(async () => {
+      document.querySelector('#zoom').showModal();
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      const r = document.querySelector('#zoom-ok').getBoundingClientRect();
+      return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+    });
+    // On a button, and beside the panel; closed at once by a script, and with its motion.
+    for (const [name, point, how] of [['a button, close()', at, 'close'], ['beside it, close()', { x: 20, y: 20 }, 'close'], ['a button, requestClose()', at, 'requestClose']]) {
+      await touched.evaluate(async () => {
+        const dialog = document.querySelector('#zoom');
+        if (!dialog.open) dialog.showModal();
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+      await touch('touchStart', point);
+      await touched.evaluate((call) => document.querySelector('#zoom')[call](), how);
+      await touched.waitForFunction(() => !document.querySelector('#zoom').open, null, { timeout: 4000 });
+      await touch('touchEnd');
+      await touched.waitForTimeout(200);
+      assert.equal(await touched.evaluate(() => window.__under), 0, `${name}: the page took the click`);
+      // The next tap is one of its own.
+      await touched.touchscreen.tap(point.x, point.y);
+      await touched.waitForTimeout(100);
+      assert.equal(await touched.evaluate(() => { const n = window.__under; window.__under = 0; return n; }), 1, `${name}: the next tap reaches the page`);
+    }
+    await touched.close();
+  });
+
   await check(`${path}: nothing throws`, async () => {
     assert.deepEqual(errors, []);
   });
