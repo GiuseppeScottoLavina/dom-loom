@@ -3002,7 +3002,7 @@ export class LoomStage extends ElementBase {
         if (this.#swap === swap) this.#endSwap();
       });
       // Skipped before it shows (a stage that could not start): its ready rejects.
-      swap.ready.catch(() => {});
+      swap.ready.then(() => alone && this.#swap === swap && this.#levelSwap(), () => {});
       this.#swap = swap;
       try {
         await swap.updateCallbackDone;
@@ -3121,6 +3121,18 @@ export class LoomStage extends ElementBase {
     return false;
   }
 
+  /**
+   * On Android Chrome places the picture of an element's own view transition too low by its address bar,
+   * while that is shown: 56 px, until the canvas took its place. Where the picture is can be read, and
+   * what is too much is taken off, in the frame that has it.
+   */
+  #levelSwap() {
+    const { transform } = getComputedStyle(this, '::view-transition-group(loom-view)');
+    if (!transform?.startsWith('matrix(')) return;
+    const by = new DOMMatrixReadOnly(transform).f - (this.#source.getBoundingClientRect().top - this.getBoundingClientRect().top);
+    if (by > 1) this.style.setProperty('--loom-swap-y', `${-by}px`);
+  }
+
   /** As tall as the view again. Before the page is laid out without it: it would be too short for where it is scrolled. */
   #lengthen() {
     if (!this.#short) return;
@@ -3201,6 +3213,7 @@ export class LoomStage extends ElementBase {
     if (!this.#swap) return;
     this.#swap.skipTransition();
     this.#swap = null;
+    this.style.removeProperty('--loom-swap-y');
     // In the same frame as the picture goes.
     this.#lengthen();
     this.classList.remove('loom-page-swap');

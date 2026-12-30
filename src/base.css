@@ -68,6 +68,7 @@ loom-stage[fill] .loom-source { display: grid; grid-template-rows: minmax(0, 1fr
  * stage itself is not in it: of a tall element Chrome takes only a part, and stretches it. */
 loom-stage.loom-page-swap { view-transition-name: none; }
 loom-stage.loom-page-swap > .loom-source { view-transition-name: loom-view; }
+loom-stage.loom-page-swap::view-transition-group(loom-view) { translate: 0 var(--loom-swap-y, 0px); }
 /* Under the picture it would be drawn twice: the text looked bolder for a frame or two. */
 loom-stage.loom-page-swap > .loom-canvas { opacity: 0 !important; }
 /* Only the page stage's view is held: every other stage stays live meanwhile (a nav's press

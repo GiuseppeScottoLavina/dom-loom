@@ -1005,9 +1005,9 @@ async function run(path, browser, url) {
   // Chrome holds the stage alone where it can (Element.startViewTransition), or else the whole page.
   // `layout`: a stage that is a flex column whose view grows to fill it; then a view longer than a picture
   // can be, in a block, in such a column, and in a stage that does not get shorter (its CSS says so: the
-  // whole page is held then).
+  // whole page is held then). 'low': Chrome's picture 56 px too low, as on Android under the address bar.
   if (path === 'native') for (const [whole, layout, name] of [
-    [false, '', 'the stage held'], [true, '', 'the page held'], [false, 'grows', 'one that grows'], [false, 'block', 'a very long one'],
+    [false, '', 'the stage held'], [true, '', 'the page held'], [false, 'grows', 'one that grows'], [false, 'low', 'a picture too low'], [false, 'block', 'a very long one'],
     [false, 'column', 'a very long one, in a column'], [false, 'min', 'a very long one with a height of its own'],
   ]) await check(`${path}: nothing changes on the screen while the view goes into its canvas (${name})`, async () => {
     const turn = await open(browser, url);
@@ -1020,7 +1020,8 @@ async function run(path, browser, url) {
         if (layout) {
           const style = document.createElement('style');
           style.textContent = `header { position: sticky; top: 0; z-index: 2 }
-            .tall { height: ${layout === 'grows' ? 2900 : 20000}px; background: repeating-linear-gradient(#13204a 0 30px, #a0b0f0 30px 47px) }
+            .tall { height: ${['grows', 'low'].includes(layout) ? 2900 : 20000}px; background: repeating-linear-gradient(#13204a 0 30px, #a0b0f0 30px 47px) }
+            ${layout === 'low' ? `#view::view-transition-group(loom-view) { transform: translateY(${Math.max(0, top - 60) + 56}px) !important }` : ''}
             ${layout === 'min' ? '#view { min-height: 3000px }' : ''}
             ${['column', 'grows'].includes(layout) ? 'body, main, #view { display: flex; flex-direction: column } main, #view, #view > .loom-source { flex: 1 0 auto }' : ''}`;
           document.head.append(style);
