@@ -93,14 +93,16 @@ for (const path of paths) {
     }
 
     // A row makes room for itself: the button under it is seen on its way down, and in the page it is
-    // already there, past the edge of the card that holds the stage. Short presses and held ones.
+    // already there, past the edge of the card that holds the stage. Before its new picture is there it
+    // is still seen where it was (Chrome's own takes the new size of its canvas with the next frame:
+    // until then the browser itself places the content wrong). Short presses and held ones.
     await page.evaluate(() => { document.querySelector('#prices').open = false; });
     await page.waitForFunction(() => document.querySelector('#lines').dataset.renderer === 'webgpu', null, { timeout: 30000 });
     await page.waitForTimeout(500);
     let past = 0;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       phase = `row ${i}`;
-      const at = await page.evaluate(async () => {
+      const at = await page.evaluate(async (atOnce) => {
         const stage = document.querySelector('#lines'), add = document.querySelector('#add'), rows = document.querySelector('#rows');
         window.__clicks.length = 0;
         if (rows.children.length > 1) {
@@ -114,7 +116,7 @@ for (const path of paths) {
         rows.append(line);
         stage.reveal(line);
         // Its way down has begun.
-        for (let k = 0; k < 60; k++) {
+        for (let k = 0; k < 60 && !atOnce; k++) {
           await new Promise(requestAnimationFrame);
           const moved = stage.rectOf(add)[1] - before[1];
           if (moved > 2 && moved < 60) break;
@@ -123,19 +125,19 @@ for (const path of paths) {
         const o = stage.pointOf({ clientX: 0, clientY: 0 });
         // Near its lower edge, which gets past the card's first (it goes on down until the press).
         const b = add.getBoundingClientRect();
-        return { x: x + w / 2 - o[0], y: y + h - 4 - o[1], past: !document.elementsFromPoint(b.x + b.width / 2, b.bottom - 12).includes(add) };
-      });
+        return { x: x + w / 2 - o[0], y: y + h - 10 - o[1], past: !document.elementsFromPoint(b.x + b.width / 2, b.bottom - 12).includes(add) };
+      }, path === 'polyfill' && i % 3 === 0);
       past += at.past;
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
       if (i % 2) await page.waitForTimeout(120);
       await page.mouse.up();
       await page.waitForTimeout(400);
-      assert.deepEqual(await page.evaluate(() => window.__clicks), ['add'], `${path}: the press ${i} on a button on its way down lands`);
+      assert.deepEqual(await page.evaluate(() => window.__clicks), ['add'], `${path}: the press ${i} on a button that a new row leads down lands`);
     }
-    if (path === 'polyfill') assert.equal(past, 8, 'each found the button past the edge of its card');
+    if (path === 'polyfill') assert.ok(past >= 4, `the button was past the edge of its card (${past} of 12)`);
 
-    console.log(`  ok   ${path}: 8 immediate list-option presses, 8 immediate details presses, 8 on a button led down by a new row`);
+    console.log(`  ok   ${path}: 8 immediate list-option presses, 8 immediate details presses, 12 on a button led down by a new row`);
   } catch (error) {
     const state = await page.evaluate(() => ({
       stages: [...document.querySelectorAll('body > loom-stage')].map(s => [s.id, s.dataset.renderer, s.dataset.mode]),

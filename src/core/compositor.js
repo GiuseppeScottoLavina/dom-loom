@@ -644,9 +644,11 @@ export function createCompositor(runtime, stage) {
             return unmoved;
           }
           const { shows: { uniforms: u, items, count, field, tables }, fill, bottom } = presented;
-          // Null in the presented frame: what opens now has started since, and is not in the picture.
-          const opening = presented.opening ?? stage._started();
-          const mapPoint = (point, arriving) => {
+          // The mapper is made with the frame, the press comes later. Null in the frame: what opens at
+          // the press has started since, and is not in the picture.
+          const { opening: drawnOpening } = presented;
+          const openingNow = () => drawnOpening ?? stage._started();
+          const mapPoint = (point, opening, arriving) => {
             // Past the edge of the picture nothing is drawn: the page itself decides.
             if (point.x > u[U.viewport + 2] + 0.5 || point.y > Math.min(bottom, u[U.viewport + 3]) + 0.5) return { x: point.x, y: point.y };
             const opened = mapOpening(point.x, point.y, u, opening);
@@ -655,12 +657,17 @@ export function createCompositor(runtime, stage) {
               ?? (arriving ? point : null);
             return at ? { x: at.x, y: at.y * fill } : NO_TARGET;
           };
-          const mapper = (point) => mapPoint(point, opening?.whole);
-          // A cached frame can predate the list reopening. Freeze that exception
-          // at pointerdown so closing the list cannot change an ongoing gesture.
-          mapper.captureGestureSnapshot = () => !opening?.whole && stage.overlay && stage._started()?.whole
-            ? (point) => mapPoint(point, true)
-            : mapper;
+          const mapper = (point) => {
+            const opening = openingNow();
+            return mapPoint(point, opening, opening?.whole);
+          };
+          // For a whole gesture, as it is at its press: a list that closes meanwhile cannot change it.
+          // The frame can also be from before the list opened again.
+          mapper.captureGestureSnapshot = () => {
+            const opening = openingNow();
+            const arriving = opening?.whole || (stage.overlay && stage._started()?.whole);
+            return (point) => mapPoint(point, opening, arriving);
+          };
           return mapper;
         },
         resize() {

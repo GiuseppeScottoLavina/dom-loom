@@ -846,7 +846,7 @@ export class LoomStage extends ElementBase {
     const point = { clientX: box.left + at.x, clientY: box.top + at.y * (this.#compositor.fill ?? 1) };
     if (this.getRootNode().elementsFromPoint(point.clientX, point.clientY).some((el) => this.#source.contains(el))) return null;
     const el = this.#under(point);
-    return el?.closest('[inert]') ? null : el;
+    return el?.closest('[inert], :disabled') ? null : el;
   }
 
   /** Started, with its content in the canvas, and not drawn yet: the renderer routes no input. */
@@ -2546,8 +2546,11 @@ export class LoomStage extends ElementBase {
   #opening() {
     const r = this.#reflow?.ghosted && !this.#transition ? this.#reflow : null;
     const t = this.#transition;
+    // A new element has its room already, and the picture is from before: what is under it is still seen where it was.
+    const room = !t && !this.#reflow && this.#glide?.held ? this.#glide.room : null;
     const slide = t?.slide && t.pending ? { pending: true, line: t.slide.from + 2, column: [0, this.#source.clientWidth], moves: [[t.slide.from + 2, t.slide.to - t.slide.from]] }
-      : r && { moves: r.moves, open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest };
+      : r ? { moves: r.moves, open: r.open, pending: r.pending, line: r.line, by: r.height, shown: r.shown, column: r.column ?? [0, 0], rest: r.rest }
+        : room && { pending: true, line: room.top, column: [0, this.#source.clientWidth], moves: [[room.top, room.by]] };
     // A list that folds has gone already: a press there reaches what it was over (see Overlays.yield).
     const rects = t ? (t.pending ? t.stands : []) : this.#changes.filter((c) => c.rect).map((c) => c.rect);
     const whole = this.#behaviors.some((behavior) => behavior.arriving);
