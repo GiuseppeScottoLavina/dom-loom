@@ -1003,16 +1003,30 @@ async function run(path, browser, url) {
   });
 
   // Chrome holds the stage alone where it can (Element.startViewTransition), or else the whole page.
-  if (path === 'native') for (const whole of [false, true]) await check(`${path}: nothing changes on the screen while the view goes into its canvas (${whole ? 'the page' : 'the stage'} held)`, async () => {
+  // `tall`: a view longer than a picture can be, in a block, in a column that gives it its height, and
+  // in a stage that does not get shorter (its CSS says so: the whole page is held then).
+  if (path === 'native') for (const [whole, tall, name] of [
+    [false, '', 'the stage held'], [true, '', 'the page held'], [false, 'block', 'a very long one'],
+    [false, 'column', 'a very long one, in a column'], [false, 'min', 'a very long one with a height of its own'],
+  ]) await check(`${path}: nothing changes on the screen while the view goes into its canvas (${name})`, async () => {
     const turn = await open(browser, url);
     turn.on('pageerror', (e) => errors.push(e.message));
-    for (const top of [0, 2500]) {
-      await turn.evaluate(([whole, top]) => {
+    for (const top of tall ? [0, 9000, 1e6] : [0, 2500]) {
+      const held = await turn.evaluate(([whole, top, tall]) => {
         if (whole) delete Element.prototype.startViewTransition;
         // No stage in the view: this is about its picture.
         for (const stage of document.querySelectorAll('#view loom-stage')) stage.remove();
-        scrollTo(0, top);
-      }, [whole, top]);
+        if (tall) {
+          const style = document.createElement('style');
+          style.textContent = `header { position: sticky; top: 0; z-index: 2 }
+            .tall { height: 20000px; background: repeating-linear-gradient(#13204a 0 30px, #a0b0f0 30px 47px) }
+            ${tall === 'min' ? '#view { min-height: 3000px }' : ''}
+            ${tall === 'column' ? 'body, main, #view { display: flex; flex-direction: column } main, #view, #view > .loom-source { flex: 1 0 auto }' : ''}`;
+          document.head.append(style);
+        }
+        scrollTo({ top, behavior: 'instant' });
+        return scrollY;
+      }, [whole, top, tall]);
       await turn.waitForTimeout(500);
       const cdp = await turn.context().newCDPSession(turn);
       const frames = [];
@@ -1033,6 +1047,8 @@ async function run(path, browser, url) {
       });
       await cdp.send('Page.stopScreencast');
       await cdp.detach();
+      const left = await turn.evaluate(() => [scrollY, document.querySelector('#view').getAttribute('style') || null]);
+      assert.deepEqual(left, [held, null], 'the page is where it was, and the stage as it was');
       assert.ok(updated - asked < 500, `at ${top} px the canvas had its picture after ${updated - asked} ms`);
       const [before, during] = [frames.filter((f) => f.at < asked), frames.filter((f) => f.at >= asked && f.at < updated + 280)];
       assert.ok(before.length, 'a frame before the change');

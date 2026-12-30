@@ -2,6 +2,13 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A press held while a new row makes room for itself lands on the button it began on. What stands under the stage goes down with it, up to 40 px in the first tenth of a second, and a button left from under a pointer that held still: the browser gave the click to what holds both, and nothing happened, in every browser. A pointer that travels more than 10 px still presses nothing.
+- On Chrome's own HTML-in-Canvas, a page stage with a very long view (more than 16384 px of the screen) turns without a jump at the start. For some frames the view was seen stretched, almost three times as tall in a list of a thousand cards on a phone, then too low; where the page was scrolled it was not seen at all.
+
 ## 0.9.23 - 2026-12-30
 
 ### Fixed

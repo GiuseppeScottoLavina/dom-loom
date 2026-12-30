@@ -33,6 +33,7 @@ test('stage routes content edits, keeps custom sync and installs lazy behaviours
   globalThis.matchMedia = () => media;
   globalThis.requestAnimationFrame = cb => { frames.set(++frameId, cb); return frameId; };
   globalThis.cancelAnimationFrame = id => frames.delete(id);
+  globalThis.addEventListener = globalThis.removeEventListener = () => {};
   globalThis.MutationObserver = class {
     constructor(cb) { this.cb = cb; observers.push(this); }
     observe(target) { this.target = target; }
