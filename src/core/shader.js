@@ -106,8 +106,15 @@ fn fieldAt(p: vec2f) -> vec2f {
   return top + (bottom - top) * f.y;
 }
 
-// The pictures are premultiplied. On an opaque canvas what the page leaves transparent shows
-// the stage's background (a page whose own CSS paints no panel); a transparent canvas keeps it.
+// A pixel of a picture, premultiplied. The pictures of an opaque canvas come with their colours
+// as they are, whatever their alpha (the host's alphaMode).
+fn pixel(c: vec4f) -> vec4f {
+  if (u.alpha.x > 0.5) { return c; }
+  return vec4f(c.rgb * c.a, c.a);
+}
+// On an opaque canvas what the page leaves transparent shows the stage's background: a page whose
+// own CSS paints no panel, or a stage in a page stage's view, whose picture has no background of
+// its own in Chrome's HTML-in-Canvas while the view is in a canvas. A transparent canvas keeps it.
 fn overBg(c: vec4f) -> vec3f {
   if (u.alpha.x > 0.5) { return c.rgb; }
   return c.rgb + u.bg.rgb * (1.0 - c.a);
@@ -133,7 +140,7 @@ var<private> plainView: bool = false;
 fn srcAt(at: vec2f) -> vec4f {
   let p = vec2f(at.x, at.y - u.source.z);
   if (p.x > u.source.x + 0.5 || p.y > u.source.y + 0.5) { return vec4f(0.0); }
-  return textureSampleLevel(src, samp, p / u.source.xy, 0.0);
+  return pixel(textureSampleLevel(src, samp, p / u.source.xy, 0.0));
 }
 fn sampleSrc(at: vec2f) -> vec3f {
   let c = srcAt(at);
@@ -152,7 +159,7 @@ fn splitSrc(red: vec2f, green: vec2f, blue: vec2f) -> vec3f {
 }
 fn ghostAt(p: vec2f) -> vec4f {
   if (u.ghost.z < 0.5 || p.x > u.ghost.x + 0.5 || p.y > u.ghost.y + 0.5) { return vec4f(0.0); }
-  return textureSampleLevel(ghostTex, samp, p / u.ghost.xy, 0.0);
+  return pixel(textureSampleLevel(ghostTex, samp, p / u.ghost.xy, 0.0));
 }
 fn sampleGhost(p: vec2f) -> vec3f {
   let c = ghostAt(p);
