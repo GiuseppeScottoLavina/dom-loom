@@ -55,6 +55,8 @@ const KEEP_MS = 30000;
 const PRESS_MS = 1200;
 // The longest side of the picture Chrome takes of an element for its view transition.
 const PICTURE_MAX = 16384;
+// Room under a stage in that picture, px: more than any address bar (see #activatePage).
+const PICTURE_ROOM = 120;
 const PAGE_START_MS = 1000; // a page stage's change of view waits this long for the GPU
 // Safari sends the click of a tap 100 to 160 ms after the finger has left (measured on iPadOS
 // 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
@@ -377,6 +379,7 @@ export class LoomStage extends ElementBase {
   #frozenStages = []; // the stages a page stage froze for its transition, and the hosts it paused
   #turning = false; // a page stage with its view in its canvas, in Chrome's own HTML-in-Canvas: the stages in it rest
   #leaving = null; // the paused hosts of the view that leaves, until the update
+  #shadow = null; // the inline box-shadow of a page stage, while a transparent one is under it (see #activatePage)
   #short = null; // { above, full, inline }: a tall page stage, no taller than the screen for a moment (see #shorten)
   #swap = null; // the view transition that holds the screen while the view goes into its canvas
   #kept = null; // a page stage over the polyfill: its canvas, its effect host and its compositor, paused between transitions
@@ -2965,7 +2968,7 @@ export class LoomStage extends ElementBase {
     // second on a phone, with the press on the nav standing still. The transition of an element
     // (newer versions of Chrome) holds the stage alone, and the rest of the page goes on.
     const lone = typeof this.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition
-      && (place.full * devicePixelRatio <= PICTURE_MAX || this.#shorten(place));
+      && ((place.full + PICTURE_ROOM) * devicePixelRatio <= PICTURE_MAX || this.#shorten(place));
     const scope = lone ? this : document;
     if (typeof scope.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition) {
       const alone = scope === this;
@@ -2974,9 +2977,16 @@ export class LoomStage extends ElementBase {
       // Of an element much taller than the screen Chrome takes the top, wherever the page is
       // scrolled: the view becomes the window of its visible part now, still in the page.
       if (alone) {
-        this.#windowOf(place);
-        if (!this.#short) Object.assign(this.#source.style, { position: 'relative', top: `${place.top - place.box.top}px` });
+        if (!this.#short) {
+          this.#windowOf(place);
+          Object.assign(this.#source.style, { position: 'relative', top: `${place.top - place.box.top}px` });
+        }
         this.#scrollTo(place);
+        // While its address bar is shown, Chrome on Android stretches the picture of a stage that is not
+        // taller than the view by the height of the bar. What a shadow paints counts, seen or not.
+        const { boxShadow } = getComputedStyle(this);
+        this.#shadow = this.style.boxShadow;
+        this.style.boxShadow = `${boxShadow === 'none' ? '' : `${boxShadow}, `}0 ${PICTURE_ROOM}px transparent`;
       }
       root.classList.add('loom-page-swap');
       let entered = false;
@@ -3090,12 +3100,14 @@ export class LoomStage extends ElementBase {
 
   /**
    * Makes a tall stage as tall as that window, over the same part of the page, which a margin keeps as
-   * long as it was. From the call of the stage's view transition until its picture of the view is there,
-   * Chrome shows one of the whole stage, where the stage is. A long view does not fit in it: it was seen
-   * stretched for some frames, almost three times as tall in a list of a thousand cards, or not at all
-   * where the page was scrolled. False, and nothing has changed, where the page would move.
+   * long as it was; and the content becomes the window. From the call of the stage's view transition
+   * until its picture of the view is there, Chrome shows one of the whole stage, where the stage is. A
+   * long view does not fit in it: it was seen stretched for some frames, almost three times as tall in a
+   * list of a thousand cards, or not at all where the page was scrolled. False, and nothing has changed,
+   * where the page would move.
    */
-  #shorten({ box, top, height, full }) {
+  #shorten(place) {
+    const { box, top, height, full } = place;
     const { style } = this;
     const [atX, atY] = [scrollX, scrollY];
     const css = getComputedStyle(this);
@@ -3113,10 +3125,13 @@ export class LoomStage extends ElementBase {
     }
     this.#short = { above, full, inline: Object.fromEntries(Object.keys(next).map((name) => [name, style[name]])) };
     Object.assign(style, next);
+    // Before anything is measured: the whole view would stick out under the stage, and the page be longer.
+    this.#windowOf(place);
     const now = this.getBoundingClientRect();
     const same = [now.x - box.x, now.y - top, now.width - box.width, now.height - tall, ...lengths().map((length, i) => length - were[i])];
     if (same.every((by) => Math.abs(by) <= 1)) return true;
     this.#lengthen();
+    Object.assign(this.#source.style, { flex: '', width: '', height: '', overflow: '', paddingBottom: '' });
     if (scrollX !== atX || scrollY !== atY) scrollTo({ left: atX, top: atY, behavior: 'instant' });
     return false;
   }
@@ -3214,6 +3229,8 @@ export class LoomStage extends ElementBase {
     this.#swap.skipTransition();
     this.#swap = null;
     this.style.removeProperty('--loom-swap-y');
+    if (this.#shadow != null) this.style.boxShadow = this.#shadow;
+    this.#shadow = null;
     // In the same frame as the picture goes.
     this.#lengthen();
     this.classList.remove('loom-page-swap');

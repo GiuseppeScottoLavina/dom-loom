@@ -1038,19 +1038,29 @@ async function run(path, browser, url) {
       });
       await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
       await turn.waitForTimeout(200);
-      const { asked, updated } = await turn.evaluate(async () => {
+      const { asked, updated, held: by } = await turn.evaluate(async () => {
         const asked = Date.now();
         let updated;
-        await document.querySelector('#view').transition(async () => {
+        const view = document.querySelector('#view');
+        const held = [];
+        for (const [name, scope] of [['page', document], ['stage', view]]) {
+          const start = scope.startViewTransition;
+          if (start) scope.startViewTransition = (update) => (held.push(name), start.call(scope, update));
+        }
+        await view.transition(async () => {
           updated = Date.now();
           await new Promise((resolve) => setTimeout(resolve, 300));
         }, { stay: true });
-        return { asked, updated };
+        delete document.startViewTransition;
+        delete view.startViewTransition;
+        return { asked, updated, held };
       });
       await cdp.send('Page.stopScreencast');
       await cdp.detach();
       const left = await turn.evaluate(() => [scrollY, document.querySelector('#view').getAttribute('style') || null]);
       assert.deepEqual(left, [held, null], 'the page is where it was, and the stage as it was');
+      // The fall back to the page is not seen here, but costs twice the time on a phone.
+      assert.deepEqual(by, [whole || layout === 'min' ? 'page' : 'stage'], `at ${top} px, what was held`);
       assert.ok(updated - asked < 500, `at ${top} px the canvas had its picture after ${updated - asked} ms`);
       const [before, during] = [frames.filter((f) => f.at < asked), frames.filter((f) => f.at >= asked && f.at < updated + 280)];
       assert.ok(before.length, 'a frame before the change');
