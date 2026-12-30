@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- In Safari and Firefox, a button that a new row leads down takes the press where it is seen, also in a card that cuts what goes past its edge (`overflow: hidden`) and at the bottom of the window. In the page it is at once where it is going, past that edge, and for about a third of a second some presses on it went nowhere.
+
 ## 0.9.21 - 2026-12-29
 
 ### Fixed

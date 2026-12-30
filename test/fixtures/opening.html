@@ -18,6 +18,9 @@
     loom-stage { width: 460px; margin: 0 0 24px; }
     #form .loom-source { min-height: 320px; }
     .body { height: 180px; padding: 12px 0; }
+    #card { width: 460px; overflow: hidden; }
+    #card .loom-source { padding: 0; }
+    #card p { height: 80px; margin: 0; }
   </style>
 </head>
 <body>
@@ -35,5 +38,7 @@
     <label>Oil <input id="oil" list="oils"></label>
     <datalist id="oils"><option>Salmon oil</option><option>Salmon extract</option><option>Hemp oil</option></datalist>
   </loom-stage>
+  <!-- In a card that cuts what goes past it: a new row leads the button under it down. -->
+  <div id="card"><loom-stage id="lines" boot="none"><div id="rows"></div><button type="button" id="add">Add a line</button></loom-stage></div>
 </body>
 </html>

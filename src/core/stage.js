@@ -58,6 +58,8 @@ const PAGE_START_MS = 1000; // a page stage's change of view waits this long for
 // Safari sends the click of a tap 100 to 160 ms after the finger has left (measured on iPadOS
 // 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
 const CLICK_MS = 300;
+// A pointer that travels no farther than this between its press and its release has not left what it pressed.
+const TAP_PX = 10;
 const ARM_MS = 4000;
 const ROLL_MS = 260;
 const ARRIVE_MS = 520;
@@ -588,6 +590,7 @@ export class LoomStage extends ElementBase {
       this.#split = e.target === this.#canvas && this.#undrawn() ? { id: e.pointerId, end: null } : null;
     }, { capture: true });
     this.#trackPresses();
+    this.#trackPressesPastEdge();
     this.listenGlobal('pointerup', (e) => {
       if (this.#split?.id === e.pointerId) this.#split.end = e.target;
     }, { capture: true });
@@ -778,6 +781,10 @@ export class LoomStage extends ElementBase {
   /** Gives an element the click that the browser gave to something else, and its focus. */
   #clickOn(el, event) {
     event.stopImmediatePropagation();
+    this.#click(el);
+  }
+
+  #click(el) {
     el.closest(CONTROLS)?.focus({ preventScroll: true });
     // The shapes of an icon have no click() of their own.
     while (!el.click) el = el.parentElement;
@@ -801,6 +808,45 @@ export class LoomStage extends ElementBase {
       // Released elsewhere than where it began, the click comes to what holds both.
       if (press?.el.isConnected && (e.target === this || e.target === this.#canvas) && e.pointerId === press.id && isAt(press.el, e)) this.#clickOn(press.el, e);
     }, { capture: true });
+  }
+
+  /**
+   * What the picture leads down (see #makeRoom) is in the page already where it is going. There a
+   * card around the stage that cuts what goes past it, or the bottom of the window, can keep the
+   * polyfill from finding it: a press on it reached nothing. Its click goes to it all the same,
+   * unless the pointer travels. (Chrome's own HTML-in-Canvas brings the content under the pointer.)
+   */
+  #trackPressesPastEdge() {
+    let press = null;
+    this.listen('pointerdown', (e) => {
+      const el = e.isPrimary && e.button === 0 && !isNative() ? this.#pastEdge(e) : null;
+      press = el && { id: e.pointerId, el, x: e.clientX, y: e.clientY };
+    }, { capture: true });
+    this.listenGlobal('pointerup', (e) => {
+      if (press?.id !== e.pointerId) return;
+      const { el, x, y } = press;
+      press = null;
+      if (Math.hypot(e.clientX - x, e.clientY - y) > TAP_PX) return;
+      // As a click of the browser's: after all that hears the pointer lift.
+      setTimeout(() => {
+        if (this.#source?.contains(el)) this.#click(el);
+      });
+    }, { capture: true });
+    this.listenGlobal('pointercancel', () => (press = null), { capture: true });
+  }
+
+  /** The element the picture shows at an event's point, if the page has it where the browser finds none of the content. */
+  #pastEdge(event) {
+    const canvas = this.#canvas;
+    if (!canvas || !this.#compositor?.drawn || event.target.closest('loom-stage') !== this) return null;
+    const [x, y] = this.pointOf(event);
+    const at = this.mapPoint({ x, y });
+    if (!at || (Math.abs(at.x - x) < 1 && Math.abs(at.y - y) < 1)) return null;
+    const box = canvas.getBoundingClientRect();
+    const point = { clientX: box.left + at.x, clientY: box.top + at.y * (this.#compositor.fill ?? 1) };
+    if (this.getRootNode().elementsFromPoint(point.clientX, point.clientY).some((el) => this.#source.contains(el))) return null;
+    const el = this.#under(point);
+    return el?.closest('[inert]') ? null : el;
   }
 
   /** Started, with its content in the canvas, and not drawn yet: the renderer routes no input. */
