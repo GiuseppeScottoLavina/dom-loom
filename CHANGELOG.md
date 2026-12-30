@@ -4,10 +4,20 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## 0.9.22 - 2026-12-30
 
+### Added
+
+- The skill for AI agents has a finished app to copy (`skills/domloom/starter`), which works as it is and becomes another by rewriting its words and its data in one file: pages that turn, titles that fly between them, parts that fly from a window to their row, rows that shatter with Undo, a ring that pours, a light when it is saved. It is made of choices proven in a real app.
+
+### Changed
+
+- `skills/domloom/SKILL.md` is a third of what it was, for models with little room: the starter, ten short recipes for the moments that count, a few rules and a list of checks. All the rest is in `skills/domloom/reference.md`.
+
 ### Fixed
 
 - In Safari and Firefox, a button that a new row leads down takes the press where it is seen, also in a card that cuts what goes past its edge (`overflow: hidden`) and at the bottom of the window. In the page it is at once where it is going, past that edge, and for about a third of a second some presses on it went nowhere.
 - In Safari and Firefox, a press in the moment between the arrival of a new row and its first picture reaches the button that is still seen under the finger. It used to go to the new row, which was already there and not drawn yet.
+- On Chrome's own HTML-in-Canvas, the panels of a page that turns keep their colours. While the view is in the page stage's canvas the picture of a panel comes without its background, and what is translucent over it, such as the field of a number or the main button of the holo skin, was drawn in full colour, with jagged letters, for as long as the page turned. The same went for a stage whose own CSS paints no background, in every browser.
+- A panel with rounded corners (`--loom-cut: 0px` with `--loom-radius`) has nothing outside them. On a dense screen the line of the cut corner left a dot of two pixels at the tips of the top left and the bottom right corner.
 
 ## 0.9.21 - 2026-12-29
 
