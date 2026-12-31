@@ -114,8 +114,8 @@ description: Every form control in DomLoom with a live example: buttons that den
         <code>type="email"</code>, <code>minlength</code> and the rest.
       </p>
       <p>
-        With <code>keystroke="glitch"</code> on a single-line field, each character typed tears and settles into its
-        letter, valid or not. It is quiet and in the accent colour, so an error still looks like one. To enable a
+        With <code>keystroke="glitch"</code> on a field or a <code>&lt;textarea&gt;</code>, each character typed tears and
+        settles into its letter, valid or not. It is quiet and in the accent colour, so an error still looks like one. To enable a
         button while someone types, ask <code>form.matches(':valid')</code>: <code>checkValidity()</code> tells the
         browser to report the invalid fields, and each one glitches as an error at every key.
       </p>
@@ -127,7 +127,7 @@ description: Every form control in DomLoom with a live example: buttons that den
                 <input name="tag" keystroke="glitch" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
               </label>
               <label>Email <input type="email" name="email" required></label>
-              <label>Bio <textarea name="bio" rows="2"></textarea></label>
+              <label>Bio <textarea name="bio" rows="3" keystroke="glitch"></textarea></label>
               <button>Create profile</button>
             </form>
           </loom-stage>
@@ -136,7 +136,7 @@ description: Every form control in DomLoom with a live example: buttons that den
           const form = document.querySelector('#fields-example form');
           form.addEventListener('submit', (event) => event.preventDefault());
         </script>
-        <p class="try">Press Create profile with the form empty. Then type a gamertag and watch the letters settle. Type a gamertag with a space in it and leave the field.</p>
+        <p class="try">Press Create profile with the form empty. Then type a gamertag and watch the letters settle; in Bio, write until the line wraps. Type a gamertag with a space in it and leave the field.</p>
       </section>
 
       <h2 id="numbers">Numbers</h2>

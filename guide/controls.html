@@ -264,8 +264,8 @@ fov.addEventListener(<span class="tok-string">'input'</span>, () =&gt; {
         <code class="short">type="email"</code>, <code class="short">minlength</code> and the rest.
       </p>
       <p>
-        With <code class="short">keystroke="glitch"</code> on a single-line field, each character typed tears and settles into its
-        letter, valid or not. It is quiet and in the accent colour, so an error still looks like one. To enable a
+        With <code class="short">keystroke="glitch"</code> on a field or a <code class="short">&lt;textarea&gt;</code>, each character typed tears and
+        settles into its letter, valid or not. It is quiet and in the accent colour, so an error still looks like one. To enable a
         button while someone types, ask <code class="short">form.matches(':valid')</code>: <code class="short">checkValidity()</code> tells the
         browser to report the invalid fields, and each one glitches as an error at every key.
       </p>
@@ -276,7 +276,7 @@ fov.addEventListener(<span class="tok-string">'input'</span>, () =&gt; {
       <input name="tag" keystroke="glitch" required minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="off">
     </label>
     <label>Email <input type="email" name="email" required></label>
-    <label>Bio <textarea name="bio" rows="2"></textarea></label>
+    <label>Bio <textarea name="bio" rows="3" keystroke="glitch"></textarea></label>
     <button>Create profile</button>
   </form>
 </loom-stage></div>
@@ -286,7 +286,7 @@ fov.addEventListener(<span class="tok-string">'input'</span>, () =&gt; {
       <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">name</span>=<span class="tok-string">"tag"</span> <span class="tok-attr">keystroke</span>=<span class="tok-string">"glitch"</span> <span class="tok-attr">required</span> <span class="tok-attr">minlength</span>=<span class="tok-string">"3"</span> <span class="tok-attr">pattern</span>=<span class="tok-string">"[A-Za-z0-9_]+"</span> <span class="tok-attr">autocomplete</span>=<span class="tok-string">"off"</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Email <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">type</span>=<span class="tok-string">"email"</span> <span class="tok-attr">name</span>=<span class="tok-string">"email"</span> <span class="tok-attr">required</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
-    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Bio <span class="tok-punct">&lt;</span><span class="tok-tag">textarea</span> <span class="tok-attr">name</span>=<span class="tok-string">"bio"</span> <span class="tok-attr">rows</span>=<span class="tok-string">"2"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">textarea</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>Bio <span class="tok-punct">&lt;</span><span class="tok-tag">textarea</span> <span class="tok-attr">name</span>=<span class="tok-string">"bio"</span> <span class="tok-attr">rows</span>=<span class="tok-string">"3"</span> <span class="tok-attr">keystroke</span>=<span class="tok-string">"glitch"</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">textarea</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
     <span class="tok-punct">&lt;</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>Create profile<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
   <span class="tok-punct">&lt;/</span><span class="tok-tag">form</span><span class="tok-punct">&gt;</span>
 <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
@@ -296,7 +296,7 @@ form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; ev
           const form = document.querySelector('#fields-example form');
           form.addEventListener('submit', (event) => event.preventDefault());
         </script>
-        <p class="try">Press Create profile with the form empty. Then type a gamertag and watch the letters settle. Type a gamertag with a space in it and leave the field.</p>
+        <p class="try">Press Create profile with the form empty. Then type a gamertag and watch the letters settle; in Bio, write until the line wraps. Type a gamertag with a space in it and leave the field.</p>
       </section>
 
       <h2 id="numbers">Numbers <a class="anchor" href="#numbers" aria-label="Link to “Numbers”">#</a></h2>

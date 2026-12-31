@@ -1,6 +1,7 @@
 // A number that turns over like a counter: each digit that changes is a wheel of its own.
 import { ROLL } from '../primitives/roll.js';
 import { Spring, clamp01 } from './spring.js';
+import { copyOf } from './text.js';
 
 // One turn takes about a third of a second, and goes a little past its face before it stops.
 const TURN = { stiffness: 330, damping: 25, epsilon: 0.004 };
@@ -140,9 +141,6 @@ export class Drum {
   }
 }
 
-const TEXT = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'fontKerning', 'fontVariantNumeric', 'fontFeatureSettings',
-  'fontVariationSettings', 'fontOpticalSizing', 'letterSpacing', 'wordSpacing', 'textTransform', 'textRendering'];
-
 /** Where each character of `text` is in a field, [x, width, character]; null where that cannot be told. */
 function digitsOf(el, rect, text) {
   const css = getComputedStyle(el);
@@ -154,9 +152,7 @@ function digitsOf(el, rect, text) {
   if (align !== 'left' && css.appearance !== 'textfield' && css.appearance !== 'none') return null;
   // A text field does not say where its letters are: the same text, for a moment, in the page.
   const doc = el.ownerDocument;
-  const probe = doc.createElement('span');
-  probe.style.cssText = 'all: initial; position: fixed; top: 0; left: 0; visibility: hidden; white-space: pre; pointer-events: none;';
-  for (const name of TEXT) if (css[name]) probe.style[name] = css[name];
+  const probe = copyOf(el, css);
   probe.textContent = text;
   doc.documentElement.append(probe);
   const range = doc.createRange();

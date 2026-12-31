@@ -20,7 +20,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>reticle="focus"</code></td><td>The lock-on brackets follow the keyboard's focus here, not the pointer. <a href="controls.html#buttons">Buttons and focus</a></td></tr>
           <tr><td><code>role="switch"</code></td><td>On a checkbox: a switch. <a href="controls.html#choices">Radios, checkboxes and switches</a></td></tr>
           <tr><td><code>interval</code></td><td>Around two ranges: one track with two thumbs. <a href="controls.html#ranges">Ranges and intervals</a></td></tr>
-          <tr><td><code>keystroke="glitch"</code></td><td>On a single-line field: each character tears and settles as it is typed. <a href="controls.html#fields">Text fields</a></td></tr>
+          <tr><td><code>keystroke="glitch"</code></td><td>On a text field or a <code>&lt;textarea&gt;</code>: each character tears and settles as it is typed. <a href="controls.html#fields">Text fields</a></td></tr>
           <tr><td><code>data-step</code></td><td>On a button with <code>aria-controls</code>: how far it moves a number field or a carousel. <a href="controls.html#numbers">Numbers</a></td></tr>
           <tr><td><code>data-step-by</code></td><td>On a field with <code>step="any"</code>: what an arrow key or the wheel adds. <a href="controls.html#numbers">Numbers</a></td></tr>
           <tr><td><code>rating</code></td><td>Around radios: stars. <a href="controls.html#rating">Stars</a></td></tr>
@@ -164,7 +164,7 @@ description: Every attribute, event, function, entry and word of DomLoom in one 
           <tr><td><code>switch</code>, <code>checkbox</code>, <code>toggled</code></td><td><code>rect</code>, and <code>position</code>, <code>velocity</code>, <code>on</code>, or <code>amount</code>, or <code>t</code>, <code>on</code>, <code>select</code></td></tr>
           <tr><td><code>range</code></td><td><code>rect</code>, <code>value</code>, <code>drag</code>, <code>slosh</code></td></tr>
           <tr><td><code>field</code></td><td><code>rect</code>, <code>scan</code>, <code>focus</code>, <code>typing</code>, <code>invalid</code>, <code>glitch</code></td></tr>
-          <tr><td><code>keystroke</code></td><td><code>rect</code>, <code>marks</code>: the characters typed last, each with <code>x</code>, <code>width</code>, <code>size</code> (its font size) and <code>t</code></td></tr>
+          <tr><td><code>keystroke</code></td><td><code>rect</code>, <code>lines</code> (true in a <code>&lt;textarea&gt;</code>), <code>marks</code>: the characters typed last, each with <code>x</code>, <code>y</code> (the middle of its line), <code>width</code>, <code>size</code> (its font size) and <code>t</code></td></tr>
           <tr><td><code>gauge</code></td><td><code>rect</code>, <code>kind</code>, <code>fill</code>, <code>trail</code>, <code>gaining</code>, <code>tone</code> (0 good, 1 caution, 2 bad), <code>segments</code>, <code>indeterminate</code>, <code>hit</code> (<code>amount</code>, <code>t</code>, <code>from</code>, <code>to</code>; <code>wave</code>: of the hits under way, the one that may move the whole stage), <code>complete</code></td></tr>
           <tr><td><code>current</code></td><td><code>rect</code>, <code>alpha</code>, <code>motion</code>, <code>value</code> (the <code>aria-current</code> value), <code>items</code>, <code>index</code>, <code>list</code></td></tr>
           <tr><td><code>sorted</code></td><td><code>rect</code>, <code>t</code>, <code>direction</code></td></tr>

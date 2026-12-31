@@ -7,6 +7,14 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Added
 
 - `stage.roll(input, update, direction)`: the digits of any field turn like the wheels of a counter when your code changes its number, as they do when an `<input type="number">` is stepped. For a preset, or a text field with buttons of its own.
+- `keystroke="glitch"` on a `<textarea>`: each character typed tears and settles where it is, with the text wrapped and scrolled as it is. The field does not shake as one of a single line does: a long text stays readable while it is written. For a skin of your own, the `keystroke` hook now gets `lines`, and each mark its `y`.
+
+### Fixed
+
+- `keystroke="glitch"`: in a field centred or aligned to the right, the light is on the letter that is typed. It was to the left of it by the padding of the field, or half of it.
+- There, a digit typed in the middle of an `<input type="number">` tears where it is, not at the end of the number; the same in an email field.
+- There, on the keyboard of a phone, only the new letter tears: the keyboard sends the word it is composing at each key, and all of it tore.
+- There, a number that is stepped turns its digits and nothing else: its last digit also tore, as if it were typed. The same goes for any value that the page sets.
 
 ## 0.9.25 - 2026-12-31
 

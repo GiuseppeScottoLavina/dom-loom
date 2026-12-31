@@ -50,7 +50,7 @@ async function letters(browser, path) {
         const before = span.getBoundingClientRect().width;
         span.remove();
         const pad = parseFloat(cs.paddingLeft);
-        const free = el.clientWidth - 2 * pad - whole;
+        const free = el.offsetWidth - 2 * pad - 2 * parseFloat(cs.borderLeftWidth) - whole;
         return [window.seen.marks.at(-1).at(-1), { x: pad + before + free * { left: 0, center: 0.5, right: 1 }[cs.textAlign], width: whole - before }];
       });
       assert.ok(Math.abs(mark.x - real.x) < 2 && Math.abs(mark.width - real.width) < 2, `${align}: ${JSON.stringify({ mark, real })}`);
@@ -58,6 +58,19 @@ async function letters(browser, path) {
     const seen = await page.evaluate(() => window.seen);
     assert.equal(seen.glitches, 0, 'not the invalid glitch');
     assert.ok(!seen.sounds.includes('error'), 'no error sound');
+    // The keyboard of a phone sends the whole word at each key: only the new letter tears.
+    await field.evaluate((el) => { el.value = ''; el.style.textAlign = 'left'; window.seen.marks = []; });
+    const keys = await page.context().newCDPSession(page);
+    for (const text of ['F', 'Fo', 'Fox']) await keys.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await page.waitForFunction(() => window.seen.marks.some((m) => m.length === 3));
+    const word = await page.evaluate(() => window.seen.marks.find((m) => m.length === 3));
+    for (let i = 1; i < 3; i++) assert.ok(word[i].x > word[i - 1].x + word[i - 1].width - 1, `one after the other: ${JSON.stringify(word)}`);
+    await keys.send('Input.insertText', { text: 'Fox' });
+    // A value the page sets is not typed.
+    await page.waitForTimeout(500);
+    await field.evaluate((el) => { window.seen.marks = []; el.value = 'Foxtrot'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.seen.marks.length), 0, 'a value that is set does not tear');
     // An email field does not tell its caret; deleting tears too.
     await field.evaluate((el) => { el.type = 'email'; window.seen.marks = []; });
     await page.keyboard.press('Backspace');

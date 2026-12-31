@@ -39,7 +39,7 @@ interface DomLoomAttributes {
   hold?: string;
   sortable?: '' | 'sortable';
   nosort?: '' | 'nosort';
-  /** On a single-line field: each character typed tears and settles into its letter. */
+  /** On a text field or a textarea: each character typed tears and settles into its letter. */
   keystroke?: 'glitch';
   /** 'row': removable, but not drawn as a chip. */
   removable?: '' | 'removable' | 'row';

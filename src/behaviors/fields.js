@@ -1,4 +1,5 @@
 import { Spring } from '../core/spring.js';
+import { Lines } from '../core/text.js';
 import { CHOICE, TEXTUAL } from './util.js';
 
 // Fast typing keeps a few characters settling at once, never more than these.
@@ -6,10 +7,28 @@ const MARKS = 6;
 let pen;
 
 /**
- * Where the characters typed last stand in a single-line field: [offset from its left edge,
- * width, font size], in CSS px. An input has no ranges to measure: a canvas measures its font.
+ * Which characters of a field a key changed, [start, end]: from its text before and after, and
+ * from where the caret is. A keyboard that composes says the whole word at each key.
  */
-function typedAt(el, count) {
+export function typed(before, after, caret) {
+  let same = 0;
+  while (same < before.length && same < after.length && before[same] === after[same]) same++;
+  // Email and number fields do not tell where the caret is: it is before what did not change.
+  if (caret == null) {
+    let rest = 0;
+    const most = Math.min(before.length, after.length) - same;
+    while (rest < most && before.at(-1 - rest) === after.at(-1 - rest)) rest++;
+    caret = after.length - rest;
+  }
+  // One of two equal letters, or a letter taken away: the one before the caret.
+  return [Math.max(0, Math.min(same, caret - Math.max(1, after.length - before.length))), caret];
+}
+
+/**
+ * Where some characters of a single-line field stand: the offset from its left edge, the width
+ * and the font size, in CSS px. An input has no ranges to measure: a canvas measures its font.
+ */
+function placeIn(el, start, end) {
   const cs = getComputedStyle(el);
   pen ??= document.createElement('canvas').getContext('2d');
   pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
@@ -18,16 +37,18 @@ function typedAt(el, count) {
       : cs.textTransform === 'lowercase' ? el.value.toLowerCase() : el.value;
   const spacing = parseFloat(cs.letterSpacing) || 0;
   const widthOf = (text) => pen.measureText(text).width + text.length * spacing;
-  // Email and number fields do not tell where the caret is: typing is at the end.
-  const caret = el.selectionStart ?? shown.length;
-  const from = Math.max(0, caret - count);
   const px = (name) => parseFloat(cs[name]) || 0;
   const left = px('borderLeftWidth') + px('paddingLeft');
-  const free = el.clientWidth - px('paddingLeft') - px('paddingRight') - widthOf(shown);
-  const end = cs.textAlign === 'right' || (cs.direction === 'rtl' ? cs.textAlign === 'start' : cs.textAlign === 'end');
-  const lead = Math.max(0, free) * (cs.textAlign === 'center' ? 0.5 : end ? 1 : 0);
-  const x = left + lead + widthOf(shown.slice(0, from)) - el.scrollLeft;
-  return [x, Math.max(widthOf(shown.slice(from, caret)), 4), px('fontSize')];
+  // The client width of an input is that of its text, without the padding: with it by the standard.
+  const room = Math.min(el.clientWidth, el.offsetWidth - left - px('paddingRight') - px('borderRightWidth'));
+  const free = room - widthOf(shown);
+  const right = cs.textAlign === 'right' || (cs.direction === 'rtl' ? cs.textAlign === 'start' : cs.textAlign === 'end');
+  const lead = Math.max(0, free) * (cs.textAlign === 'center' ? 0.5 : right ? 1 : 0);
+  return {
+    x: left + lead + widthOf(shown.slice(0, start)) - el.scrollLeft,
+    width: Math.max(widthOf(shown.slice(start, end)), 4),
+    size: px('fontSize'),
+  };
 }
 
 export class Fields {
@@ -35,6 +56,8 @@ export class Fields {
     this.stage = stage;
     this.states = new Map();
     this.lastError = -1e9;
+    this.lines = new Lines();
+    this.before = null;
     const root = stage.source;
     const state = (el) => {
       let s = this.states.get(el);
@@ -54,22 +77,25 @@ export class Fields {
       stage.wake();
     });
     stage.listen('focusout', (e) => {
+      this.lines.drop();
       const s = this.states.get(e.target);
       if (!s) return;
       s.under.set(0);
       if (stage.reduced) s.under.snap();
       stage.wake();
     });
+    stage.listen('beforeinput', (e) => { this.before = e.target.value ?? null; });
     stage.listen('input', (e) => {
-      if (!e.target.matches?.(TEXTUAL)) return;
-      const s = state(e.target);
+      const el = e.target;
+      const before = this.before;
+      this.before = null;
+      if (!el.matches?.(TEXTUAL)) return;
+      const s = state(el);
       s.pulse = 1;
-      // keystroke="glitch": what is typed tears, and settles into its letter.
-      if (e.target.getAttribute('keystroke') === 'glitch' && e.target.matches('input') && !stage.reduced) {
-        const typed = e.inputType?.startsWith('delete') ? 1 : e.data?.length || 1;
-        const [x, width, size] = typedAt(e.target, typed);
-        s.marks.push({ x, width, size, at: performance.now() });
-        if (s.marks.length > MARKS) s.marks.shift();
+      // keystroke="glitch": what is typed tears, and settles into its letter. A value that the
+      // page sets is not typed (no inputType): a number that is stepped turns its digits instead.
+      if (el.getAttribute('keystroke') === 'glitch' && e.inputType && !el.matches('select') && !stage.reduced) {
+        this.#mark(el, s, before ?? el.value);
       }
       stage.wake();
     });
@@ -82,6 +108,25 @@ export class Fields {
       this.lastError = now;
       stage.wake();
     }, { capture: true });
+  }
+  #mark(el, s, before) {
+    const at = performance.now();
+    // A number that is not one yet ("12e") does not tell its text.
+    if (el.validity?.badInput) return;
+    const [start, end] = typed(before, el.value, el.selectionStart);
+    if (start === end) return;
+    if (el.matches('textarea')) {
+      this.lines.read(el);
+      const now = this.lines.rects(start, end);
+      // A word that no longer fits goes to the next line with the letters still settling in it.
+      s.marks = s.marks.flatMap((m) => (m.end <= start ? this.lines.rects(m.start, m.end).map((r) => ({ ...m, ...r }))
+        : now.some((r) => Math.abs(r.y - m.y) < 1) ? [m] : []));
+      s.marks.push(...now.map((r) => ({ ...r, start, end, at })));
+    } else s.marks.push({ ...placeIn(el, start, end), at });
+    s.marks = s.marks.slice(-MARKS);
+  }
+  dispose() {
+    this.lines.drop();
   }
   step(now, dt) {
     let active = false;
@@ -107,9 +152,13 @@ export class Fields {
         el, rect, scan: now - s.scanAt, focus: s.under.x, typing: s.pulse, invalid, glitch: now - s.glitchAt,
       });
       if (s.marks.length && !this.stage.reduced) {
-        this.stage.draw('keystroke', scene, {
-          el, rect, marks: s.marks.map((m) => ({ x: rect[0] + m.x, width: m.width, size: m.size, t: now - m.at })),
-        });
+        // On a field of many lines, each mark is on its own, and goes with the text as it scrolls.
+        const many = el.matches('textarea');
+        const { scrollLeft, scrollTop } = many ? el : {};
+        const marks = s.marks.map((m) => ({
+          x: rect[0] + m.x - (many ? scrollLeft : 0), y: rect[1] + (many ? m.y - scrollTop : rect[3] / 2), width: m.width, size: m.size, t: now - m.at,
+        })).filter((m) => m.y > rect[1] && m.y < rect[1] + rect[3]);
+        if (marks.length) this.stage.draw('keystroke', scene, { el, rect, marks, lines: many });
       }
     }
   }
