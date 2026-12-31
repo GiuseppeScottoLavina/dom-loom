@@ -2,6 +2,14 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- On Chrome's own HTML-in-Canvas, a view with a `mix-blend-mode`, or with a `clip-path` inside something faded or filtered, no longer takes the tab down as its page starts to turn. It is a fault of Chrome (seen in version 159) while it holds an element with a view transition of its own, there since DomLoom holds the page stage alone (0.9.16): a clipped element now has an opacity of its own for that moment, and where that does not help the whole page is held, as before 0.9.16. The same goes for a `clip-path` that an animation moves.
+- There, a view with a clipped element (a heading for screen readers is one) turns whole. What came before it was missing in the view that leaves: the rows of a panel, or all of a view with such a heading outside its panels.
+- There, a page at its top does not jump as it starts to turn when the control with the focus is out of sight.
+
 ## 0.9.24 - 2026-12-30
 
 ### Fixed

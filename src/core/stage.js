@@ -13,6 +13,7 @@ import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
 import { canvasOf, encode } from './pixels.js';
 import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
+import { clipsIn } from './clips.js';
 import { CONTROLS, TAP_PX, keepPresses, pageMoved } from './moved-press.js';
 import { getSkin, hexColour } from './skin.js';
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic } from './spring.js';
@@ -379,6 +380,8 @@ export class LoomStage extends ElementBase {
   #frozenStages = []; // the stages a page stage froze for its transition, and the hosts it paused
   #turning = false; // a page stage with its view in its canvas, in Chrome's own HTML-in-Canvas: the stages in it rest
   #leaving = null; // the paused hosts of the view that leaves, until the update
+  #clips = []; // what gives the clipped elements of a view their own opacity again (see clips.js)
+  #showStages = null; // lets the stages of the view that leaves take new pictures again (see #keepStages)
   #shadow = null; // the inline box-shadow of a page stage, while a transparent one is under it (see #activatePage)
   #short = null; // { above, full, inline }: a tall page stage, no taller than the screen for a moment (see #shorten)
   #swap = null; // the view transition that holds the screen while the view goes into its canvas
@@ -2784,6 +2787,7 @@ export class LoomStage extends ElementBase {
         await this.#released(PRESS_MS);
         await run();
         this.#endLeaving();
+        this.#showStages?.();
         // Given back meanwhile (a failed effect, a stage taken out of the page): nothing to place.
         if (!this.#pageRestore) return;
         if (options.stay) this.#placeSameView();
@@ -2967,8 +2971,9 @@ export class LoomStage extends ElementBase {
     // While the browser takes that picture it draws nothing, of the whole page: up to a tenth of a
     // second on a phone, with the press on the nav standing still. The transition of an element
     // (newer versions of Chrome) holds the stage alone, and the rest of the page goes on.
-    const lone = typeof this.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition
-      && ((place.full + PICTURE_ROOM) * devicePixelRatio <= PICTURE_MAX || this.#shorten(place));
+    const clips = typeof this.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition
+      ? clipsIn(this.#source) : null;
+    const lone = clips && ((place.full + PICTURE_ROOM) * devicePixelRatio <= PICTURE_MAX || this.#shorten(place));
     const scope = lone ? this : document;
     if (typeof scope.startViewTransition === 'function' && !document.activeViewTransition && !this.activeViewTransition) {
       const alone = scope === this;
@@ -2988,6 +2993,7 @@ export class LoomStage extends ElementBase {
         this.#shadow = this.style.boxShadow;
         this.style.boxShadow = `${boxShadow === 'none' ? '' : `${boxShadow}, `}0 ${PICTURE_ROOM}px transparent`;
       }
+      if (alone) this.#keepStages(clips);
       root.classList.add('loom-page-swap');
       let entered = false;
       const swap = scope.startViewTransition(() => {
@@ -3163,9 +3169,14 @@ export class LoomStage extends ElementBase {
     return this.#short ? new DOMRect(box.x, box.y - this.#short.above, box.width, this.#short.full) : box;
   }
 
-  /** That window, scrolled to where the page is. */
+  /**
+   * That window, scrolled to where the page is: also from its top, where the view goes with a focused
+   * control that is out of sight. Chrome scrolls the window to it, and the view jumped.
+   */
   #scrollTo({ box, top }) {
-    if (top > box.top) this.#source.scrollTop = top - box.top;
+    if (top > box.top || this.#source.contains(document.activeElement)) {
+      this.#source.scrollTo({ left: 0, top: Math.max(0, top - box.top), behavior: 'instant' });
+    }
   }
 
   /** The move of #activatePage: the view into its canvas. */
@@ -3228,6 +3239,7 @@ export class LoomStage extends ElementBase {
     if (!this.#swap) return;
     this.#swap.skipTransition();
     this.#swap = null;
+    for (const back of this.#clips.splice(0)) back();
     this.style.removeProperty('--loom-swap-y');
     if (this.#shadow != null) this.style.boxShadow = this.#shadow;
     this.#shadow = null;
@@ -3286,6 +3298,38 @@ export class LoomStage extends ElementBase {
     }, { capture: true, signal: over });
     for (const type of ['pointerdown', 'keydown', 'input', 'wheel']) addEventListener(type, show, { capture: true, passive: true, signal: over });
     return show;
+  }
+
+  /**
+   * From the call of a stage's own view transition until it ends, a new picture of a stage in it may miss
+   * a part of what it shows (see clips.js): panels were empty in the view that leaves. They keep the one
+   * they have until the update, and one whose content has changed meanwhile takes a new one then. `clips`:
+   * the elements to be drawn with an opacity of their own until the transition ends.
+   */
+  #keepStages(clips) {
+    this.#clips = clips.map((el) => {
+      const { style } = el;
+      const was = [style.getPropertyValue('opacity'), style.getPropertyPriority('opacity')];
+      const bare = !el.hasAttribute('style');
+      style.setProperty('opacity', '0.999', 'important');
+      return () => {
+        style.setProperty('opacity', ...was);
+        if (bare && !style.length) el.removeAttribute('style');
+      };
+    });
+    const inner = new Map([...this.#source.querySelectorAll('loom-stage')].filter((stage) => stage.#canvas).map((stage) => [stage.#canvas, stage]));
+    const changed = new Set();
+    const kept = new AbortController();
+    this.addEventListener('paint', (event) => {
+      if (!inner.has(event.target)) return;
+      event.stopImmediatePropagation();
+      changed.add(event.target);
+    }, { capture: true, signal: kept.signal });
+    this.#showStages = () => {
+      this.#showStages = null;
+      kept.abort();
+      for (const canvas of changed) if (canvas.isConnected && inner.get(canvas).#canvas === canvas) canvas.dispatchEvent(new Event('paint'));
+    };
   }
 
   /** The update has run: what it has left of the old view (`stay`) is live again. */
@@ -3498,6 +3542,7 @@ export class LoomStage extends ElementBase {
     this.#pageRestore = null;
     this.#endSwap();
     this.#endLeaving();
+    this.#showStages?.();
     const turned = this.#turning;
     this.#turning = false;
     // Where the stage's top was shown (the top of the window, less how far it is scrolled,
