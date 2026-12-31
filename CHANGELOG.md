@@ -2,6 +2,17 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.30 - 2026-12-31
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.25. Where the polyfill draws, its copies in memory of a password field that is hidden or out of view hold dots, not the password.
+
+### Fixed
+
+- A dialog that opens again lays its content out at its own width from the first moment. It was laid out in no width for an instant, and Safari on an iPad kept some of those heights: a grid of buttons whose text can break anywhere came out up to 80 px too tall, and shrank while the dialog opened, or stayed so.
+- One dialog used for one thing after another no longer opens on what was in it the last time. When the polyfill took more than half a second to draw the new content (a busy device, a large picture), the old one was seen until it had. The dialog now waits for it, up to 3 seconds; a press on it meanwhile does nothing.
+
 ## 0.9.29 - 2026-12-31
 
 ### Changed
