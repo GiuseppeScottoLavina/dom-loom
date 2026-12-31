@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One dialog, again and again</title>
+  <!-- test/dialog-again.browser.mjs: one dialog that is opened each time with something else in it. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script>
+    // The polyfill's pictures come `slow` ms late (its images are SVG data: addresses).
+    window.slow = 0;
+    {
+      const ready = new WeakSet();
+      const { prototype } = HTMLImageElement;
+      const { decode } = prototype;
+      const { get } = Object.getOwnPropertyDescriptor(prototype, 'complete');
+      const held = (img) => window.slow && !ready.has(img) && img.src.startsWith('data:image/svg');
+      Object.defineProperty(prototype, 'complete', { configurable: true, get() { return held(this) ? false : get.call(this); } });
+      prototype.decode = async function () {
+        if (held(this)) {
+          await new Promise((resolve) => setTimeout(resolve, window.slow));
+          ready.add(this);
+        }
+        return decode.call(this);
+      };
+    }
+  </script>
+  <script type="module">import '/src/index.js';</script>
+  <style>
+    body { margin: 0; background: #0a0e24; color: #e8f4ff; }
+    dialog { width: 420px; max-width: calc(100vw - 32px); padding: 0; border: 0; }
+    .colour { height: 200px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .grid button { min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <dialog id="again"><loom-stage overlay><div id="content"></div></loom-stage></dialog>
+</body>
+</html>

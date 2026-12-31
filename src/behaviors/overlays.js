@@ -4,6 +4,11 @@ import { onePress, strayClick } from './util.js';
 const FROM = { center: 0, left: 1, right: 2, top: 3, bottom: 4, zoom: 5 };
 // How long an overlay waits, unseen, for its stage to start before it shows as HTML.
 const ARRIVE_MS = 600;
+// How long it waits, unseen, for a picture of what is in it now: until one comes the canvas has the
+// last opening's, and a dialog used again for something else would show that. After LATE_MS it takes
+// no press: nobody sees what it would be on.
+const PICTURE_MS = 3000;
+const LATE_MS = 500;
 
 /** Each overlay's behaviour, by its dialog or popover. */
 const overlays = new WeakMap();
@@ -69,7 +74,7 @@ export class Overlays {
     this.hiding = 0;
     this.shown = !this.host || this.isOpen();
     this.turn = null; // this opening: one that waited past its closing must not open the next
-    this.waiting = false; // for the stage to start
+    this.waiting = false; // for the stage to start, or for a picture that is late
     this.click = null; // the last one in it
     this.passes = false; // see yield
     this.press = null; // the one in it that has not had its click: { lifted } (see strayClick)
@@ -200,14 +205,24 @@ export class Overlays {
     if (this.stage.reduced) {
       this.open.snap(1);
       this.stage.wake();
-      const show = () => turn === this.turn && this.unseen(false);
-      if (this.stage.gpu && this.stage._settled) this.stage._settled().then(show);
-      else show();
+      void this.pictured(turn, () => this.unseen(false));
       return;
     }
     this.stage.wake();
-    if (this.stage.gpu && this.stage._settled) this.stage._settled().then(() => turn === this.turn && this.start());
-    else this.start();
+    void this.pictured(turn, () => this.start());
+  }
+  /** Runs `show` once the stage has a picture of what is in it now, unless it has closed meanwhile. */
+  async pictured(turn, show) {
+    if (this.stage.gpu && this.stage._settled) {
+      const late = setTimeout(() => {
+        if (turn === this.turn) this.waiting = true;
+      }, LATE_MS);
+      await this.stage._settled(PICTURE_MS, 100);
+      clearTimeout(late);
+      if (turn !== this.turn) return;
+      this.waiting = false;
+    }
+    show();
   }
   start() {
     if (!this.shown) return;

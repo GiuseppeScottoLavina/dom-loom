@@ -1895,8 +1895,14 @@ export class LoomStage extends ElementBase {
    */
   #setWidth(width, { style } = this.#canvas) {
     const whole = isNative() ? wholePixels(width) : width;
+    const { style: content } = this.#source;
     this.#given = width;
-    this.#source.style.width = style.width = `${whole}px`;
+    style.width = `${whole}px`;
+    // A closed overlay has no width, but its content keeps the last one: the browser lays it out as
+    // the dialog opens, before the stage hears of it. In no width, a letter to a line, Safari on the
+    // iPad left the rows of a grid as tall as that.
+    if (whole || !this.overlay) content.width = style.width;
+    else if (!parseFloat(content.width)) content.width = 'max-content';
     style.marginRight = whole > width ? `${width - whole}px` : '';
   }
 
@@ -1965,12 +1971,17 @@ export class LoomStage extends ElementBase {
   /**
    * @internal Resolves after a frame with a new picture of the content at its present size
    * has been drawn (or after `ms`): an overlay that has just been sized starts to open then,
-   * never on a picture of its old size.
+   * never on a picture of its old size. That size is read again `every` so many ms: with an image
+   * that comes meanwhile the content gets taller.
    */
-  async _settled(ms = 500) {
+  async _settled(ms = 500, every = ms) {
     const compositor = this.#compositor;
     if (!compositor) return;
-    await compositor.waitForSource(compositor.sourceVersion, ms, undefined, this.#contentHeight());
+    const version = compositor.sourceVersion;
+    const end = performance.now() + ms;
+    let came;
+    do came = await compositor.waitForSource(version, Math.min(every, end - performance.now()), undefined, this.#contentHeight());
+    while (!came && every < ms && performance.now() < end && compositor === this.#compositor);
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 
