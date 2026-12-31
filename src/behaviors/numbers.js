@@ -50,14 +50,11 @@ export class Numbers {
         });
         if (Number.isFinite(next)) el.value = String(next);
       }
-      if (el.value === before) return false;
+      if (el.value === before) return;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
     };
-    this.stage._change(el, update, 'roll', amount > 0 ? 1 : -1).then((changed) => {
-      this.stage.play(changed ? 'tick' : 'error');
-    });
+    void this.stage.roll(el, update, amount);
   }
   step() {
     return false;

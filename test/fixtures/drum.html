@@ -5,7 +5,16 @@
   <title>Numbers that turn over</title>
   <!-- test/drum.browser.mjs: only the digits that change turn, where they are in the field. -->
   <link rel="stylesheet" href="/src/loom.css">
-  <script type="module">import '/src/index.js';</script>
+  <script type="module">
+    import '/src/index.js';
+    // A text field that the page steps by itself, up to 1,5 (see stage.roll).
+    const own = document.querySelector('#own');
+    document.querySelector('[aria-controls=own]').addEventListener('click', () => {
+      window.rolled = own.closest('loom-stage').roll(own, () => {
+        own.value = Math.min(1.5, Number(own.value.replace(',', '.')) + 0.04).toFixed(2).replace('.', ',');
+      }, 1);
+    });
+  </script>
   <style>
     body { margin: 0; padding: 20px; background: #0a0e24; }
     loom-stage { width: 460px; }
@@ -20,6 +29,7 @@
     <div class="row"><input id="centre" type="number" value="1298" max="1301" aria-label="Centre"><button type="button" aria-controls="centre" data-step="1" aria-label="More">+</button></div>
     <div class="row"><input id="right" type="number" value="418" aria-label="Right"><button type="button" aria-controls="right" data-step="1" aria-label="More">+</button></div>
     <div class="row"><input id="left" type="number" value="2110" aria-label="Left"><button type="button" aria-controls="left" data-step="1" aria-label="More">+</button></div>
+    <div class="row"><input id="own" role="spinbutton" inputmode="decimal" value="1,45" aria-label="Own"><button type="button" aria-controls="own" aria-label="More">+</button></div>
   </loom-stage>
 </body>
 </html>

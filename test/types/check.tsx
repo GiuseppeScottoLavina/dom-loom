@@ -51,6 +51,8 @@ if (stage) {
   const name: string | undefined = stage.skin?.name;
   void name;
   void stage.discard(document.body, undefined, { exit: 'shatter' });
+  const rolled: Promise<boolean> = stage.roll(document.querySelector('input')!, () => {}, -1);
+  void rolled;
   void stage.transition(() => {}, { morph: () => document.querySelectorAll('li'), cut: false, stay: true });
 }
 void Pill;

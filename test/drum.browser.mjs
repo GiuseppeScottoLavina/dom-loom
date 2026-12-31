@@ -133,6 +133,20 @@ async function run(name) {
       assert.ok(to - from <= await digit('centre') + 2, `${from}..${to}`);
       assert.deepEqual(end.last, []);
     });
+    await check('a text field that the page steps by itself turns too (stage.roll), and says whether it has changed', async () => {
+      const width = await digit('own');
+      const rolled = () => browser.eval(() => window.rolled);
+      const step = await browser.eval(turn, { id: 'own' });
+      assert.deepEqual([step.value, await rolled()], ['1,49', true]);
+      one(step, width);
+      const end = await browser.eval(turn, { id: 'own' });
+      assert.deepEqual([end.value, await rolled()], ['1,50', true]);
+      const limit = await browser.eval(turn, { id: 'own' });
+      assert.deepEqual([limit.value, await rolled()], ['1,50', false]);
+      const [from, to] = span(limit.moved);
+      assert.ok(limit.frames >= 5 && to - from <= width + 2, `at the limit ${limit.frames} frames, ${from}..${to}`);
+      assert.deepEqual(limit.last, []);
+    });
   } finally {
     await browser.close();
   }

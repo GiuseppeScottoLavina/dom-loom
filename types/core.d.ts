@@ -96,6 +96,13 @@ export declare class LoomStage extends HTMLElement {
    */
   reveal(el: Element, options?: RevealOptions): boolean;
   /**
+   * Changes the value of a field with its digits turning like the wheels of a counter, as a step of
+   * an `<input type="number">` does: for a field that the page itself sets or steps. `update` sets the
+   * value; `direction` above 0 brings the new number from below, under 0 from above. Resolves with
+   * whether the value has changed.
+   */
+  roll(el: HTMLInputElement, update: () => unknown, direction?: number): Promise<boolean>;
+  /**
    * Resolves with true once the stage is at rest: no change, fold, transition or overlay under way,
    * and its content at its own size. What is measured there then stays. False after 4 seconds, if it
    * never is.

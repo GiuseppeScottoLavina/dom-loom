@@ -1097,6 +1097,23 @@ export class LoomStage extends ElementBase {
   }
 
   /**
+   * Changes the value of a field with its digits turning like the wheels of a counter, as a step of
+   * an <input type="number"> does: for a field that the page itself sets or steps. `update` sets the
+   * value; where it leaves it as it was, the last digit gives a little and comes back. `direction`:
+   * above 0 the new number comes from below, under 0 from above. Resolves with whether the value has
+   * changed, once it is drawn. Where the stage does not draw, the value simply changes.
+   */
+  async roll(el, update, direction = 1) {
+    const change = () => {
+      const before = el.value;
+      return update() !== false && el.value !== before;
+    };
+    const changed = await (this.contains(el) ? this._change(el, change, 'roll', direction < 0 ? -1 : 1) : change());
+    this.play(changed ? 'tick' : 'error');
+    return changed;
+  }
+
+  /**
    * Removes an element with motion (named discard, not remove: an element's own
    * remove() takes the stage itself out): it crumbles where it was, and what comes
    * after it flies into the space it leaves. Resolves once it is gone. A framework that

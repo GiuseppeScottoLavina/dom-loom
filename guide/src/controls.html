@@ -180,6 +180,35 @@ description: Every form control in DomLoom with a live example: buttons that den
         </script>
         <p class="try">Press +: 12.35 goes to 12.5, the next half tonne. Then focus the field and use the arrow keys: tenths.</p>
       </section>
+      <p id="numbers-roll">
+        When your own code sets the number (a preset, a text field with its own buttons), change it inside
+        <code>stage.roll(input, update, direction)</code> and its digits turn in the same way.
+        <code>update</code> sets the value, and is the place to send your events. A <code>direction</code> under 0
+        turns the wheels the other way. Give a text field <code>font-variant-numeric: tabular-nums</code>: with digits
+        of one width only those that change turn, and the others stand still.
+      </p>
+      <section class="example" id="numbers-preset">
+        <script type="text/html">
+          <loom-stage loading="lazy">
+            <label for="grams">Flour (g)</label>
+            <input id="grams" inputmode="decimal" autocomplete="off" value="250" style="font-variant-numeric: tabular-nums">
+            <div role="group" aria-label="Quick amounts">
+              <button type="button" value="250">250</button>
+              <button type="button" value="500">500</button>
+              <button type="button" value="1000">1000</button>
+            </div>
+          </loom-stage>
+        </script>
+        <script type="text/plain" class="example-js">
+          const stage = document.querySelector('#numbers-preset loom-stage');
+          const input = stage.querySelector('input');
+          stage.addEventListener('click', (event) => {
+            const grams = event.target.closest('button')?.value;
+            if (grams) stage.roll(input, () => { input.value = grams; }, grams - input.value);
+          });
+        </script>
+        <p class="try">Press 500, then 1000, then 250: up and down, only the digits that change.</p>
+      </section>
 
       <h2 id="lists">Select and suggestions</h2>
       <p>

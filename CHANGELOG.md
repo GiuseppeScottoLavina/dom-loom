@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `stage.roll(input, update, direction)`: the digits of any field turn like the wheels of a counter when your code changes its number, as they do when an `<input type="number">` is stepped. For a preset, or a text field with buttons of its own.
+
 ## 0.9.25 - 2026-12-31
 
 ### Changed

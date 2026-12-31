@@ -352,6 +352,48 @@ form.addEventListener(<span class="tok-string">'submit'</span>, (event) =&gt; ev
 <span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure></div>
         <p class="try">Press +: 12.35 goes to 12.5, the next half tonne. Then focus the field and use the arrow keys: tenths.</p>
       </section>
+      <p id="numbers-roll">
+        When your own code sets the number (a preset, a text field with its own buttons), change it inside
+        <code>stage.roll(input, update, direction)</code> and its digits turn in the same way.
+        <code class="short">update</code> sets the value, and is the place to send your events. A <code class="short">direction</code> under 0
+        turns the wheels the other way. Give a text field <code>font-variant-numeric: tabular-nums</code>: with digits
+        of one width only those that change turn, and the others stand still.
+      </p>
+      <section class="example" id="numbers-preset">
+        <div class="live"><loom-stage loading="lazy">
+  <label for="grams">Flour (g)</label>
+  <input id="grams" inputmode="decimal" autocomplete="off" value="250" style="font-variant-numeric: tabular-nums">
+  <div role="group" aria-label="Quick amounts">
+    <button type="button" value="250">250</button>
+    <button type="button" value="500">500</button>
+    <button type="button" value="1000">1000</button>
+  </div>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">label</span> <span class="tok-attr">for</span>=<span class="tok-string">"grams"</span><span class="tok-punct">&gt;</span>Flour (g)<span class="tok-punct">&lt;/</span><span class="tok-tag">label</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">input</span> <span class="tok-attr">id</span>=<span class="tok-string">"grams"</span> <span class="tok-attr">inputmode</span>=<span class="tok-string">"decimal"</span> <span class="tok-attr">autocomplete</span>=<span class="tok-string">"off"</span> <span class="tok-attr">value</span>=<span class="tok-string">"250"</span> <span class="tok-attr">style</span>=<span class="tok-string">"font-variant-numeric: tabular-nums"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">role</span>=<span class="tok-string">"group"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Quick amounts"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"250"</span><span class="tok-punct">&gt;</span>250<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"500"</span><span class="tok-punct">&gt;</span>500<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">value</span>=<span class="tok-string">"1000"</span><span class="tok-punct">&gt;</span>1000<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">const</span> stage = document.querySelector(<span class="tok-string">'#numbers-preset loom-stage'</span>);
+<span class="tok-key">const</span> input = stage.querySelector(<span class="tok-string">'input'</span>);
+stage.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  <span class="tok-key">const</span> grams = event.target.closest(<span class="tok-string">'button'</span>)?.value;
+  <span class="tok-key">if</span> (grams) stage.roll(input, () =&gt; { input.value = grams; }, grams - input.value);
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          const stage = document.querySelector('#numbers-preset loom-stage');
+          const input = stage.querySelector('input');
+          stage.addEventListener('click', (event) => {
+            const grams = event.target.closest('button')?.value;
+            if (grams) stage.roll(input, () => { input.value = grams; }, grams - input.value);
+          });
+        </script>
+        <p class="try">Press 500, then 1000, then 250: up and down, only the digits that change.</p>
+      </section>
 
       <h2 id="lists">Select and suggestions <a class="anchor" href="#lists" aria-label="Link to “Select and suggestions”">#</a></h2>
       <p>
