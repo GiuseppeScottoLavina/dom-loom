@@ -125,11 +125,13 @@ async function run(name) {
   }
   await check('a picture the page makes is drawn with blob: in img-src and connect-src', async () => {
     const shown = POLICY.replace('data:', 'data: blob:');
-    const [r, g, b] = await picture(shown.replace("connect-src 'self'", "connect-src 'self' blob:"));
-    assert.ok(g > 200 && r < 60 && b < 60, `drawn: ${[r, g, b]}`);
+    const green = ([r, g, b]) => g > 200 && r < 60 && b < 60;
+    const both = await picture(shown.replace("connect-src 'self'", "connect-src 'self' blob:"));
+    assert.ok(green(both), `drawn: ${both}`);
     if (name === 'chrome') return;
-    const [, without] = await picture(shown);
-    assert.ok(without < 200, 'and the polyfill needs the second');
+    // In its place there is nothing, or (Safari) its alternative text.
+    const without = await picture(shown);
+    assert.ok(!green(without), 'and the polyfill needs the second');
   });
   // That this test would see it: the polyfill draws through data: images.
   if (name !== 'chrome') await check('without data: images the refusal is seen, and the page stays plain HTML', () => {
