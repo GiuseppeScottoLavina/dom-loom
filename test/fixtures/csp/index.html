@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Under a Content-Security-Policy</title>
+  <!-- test/csp.browser.mjs: built, then served with the policy that the README gives. Nothing inline here. -->
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <loom-stage page id="views"><section class="view">
+  <loom-stage id="main">
+    <h1>A strict page</h1>
+    <img src="./mark.svg" width="60" height="60" alt="A mark">
+    <label>Name <input id="name" keystroke="glitch" value="Winter"></label>
+    <label>Notes <textarea id="notes" keystroke="glitch" rows="2">Some words that wrap in a narrow field</textarea></label>
+    <label>Dose <input id="dose" type="number" value="298"></label>
+    <button id="more" type="button" aria-controls="dose" data-step="1">More</button>
+    <label>List <select id="list"><option>One</option><option>Two</option></select></label>
+    <ul id="rows"><li data-key="a">First</li><li data-key="b">Second</li></ul>
+    <button id="ask" type="button">Ask</button>
+  </loom-stage>
+  </section></loom-stage>
+  <dialog id="window"><loom-stage overlay><h2>A question</h2><form method="dialog"><button id="yes">Yes</button></form></loom-stage></dialog>
+</body>
+</html>

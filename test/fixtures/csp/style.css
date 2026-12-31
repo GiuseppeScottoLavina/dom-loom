@@ -1,0 +1,6 @@
+@font-face { font-family: "Fixture"; src: url("@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+body { margin: 0; padding: 20px; background: #0a0e24; }
+#main { width: 520px; }
+h1 { font: 700 34px/1.2 Fixture; }
+label { display: block; margin: 8px 0; }
+#main input, #main textarea { width: 240px; }

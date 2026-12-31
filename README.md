@@ -276,6 +276,22 @@ defineStrings('de', {
 
 With `prefers-reduced-motion`, springs snap, transitions swap at once and nothing shakes.
 
+## Security
+
+DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict Content-Security-Policy, with no `'unsafe-inline'`, `'unsafe-eval'` or `blob:`:
+
+```text
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'
+```
+
+- `data:` in `img-src` is for the pictures DomLoom draws from. Without it a stage on the polyfill path stays plain HTML.
+- `connect-src` is for the polyfill, which reads the page's own stylesheets, fonts and images again to draw them. When they come from another host, name that host here too, and have it answer with CORS.
+- `require-trusted-types-for 'script'` works as well.
+- On the polyfill path, Chrome and Safari can report a refused inline style in the console when a page stage turns with stages inside. The picture is the same; the polyfill 1.1.22 does it.
+- A `style="…"` attribute in your own markup, such as the `--of` of a vessel's layers, needs `'unsafe-inline'` in `style-src`, or `el.style.setProperty()` from your script.
+
+This is the policy the test suite runs under, in Chrome (both paths), Firefox and Safari (`npm run test:csp`). What people type is yours to handle: put it in the page with `textContent`, or escape it. The dots of a password field are drawn as dots. To report a problem, see [SECURITY.md](SECURITY.md).
+
 ## Mobile forms and the on-screen keyboard
 
 DomLoom manages the interaction and rendering of controls inside a stage. The application manages field values, validation rules, focus destinations, layout and scrolling of the page or modal. On-screen keyboard visibility depends on the application's scroll containers, fixed or sticky regions and the browser's visual viewport. There is no global keyboard-scrolling controller in DomLoom.

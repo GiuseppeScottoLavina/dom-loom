@@ -77,6 +77,7 @@
           <li><a href="#languages">Languages</a></li>
           <li><a href="#only-what-you-use">Import only what you use</a></li>
           <li><a href="#browsers">Browsers</a></li>
+          <li><a href="#security">Security</a></li>
           <li><a href="#limits">Limits</a></li>
           <li><a href="#next">Next</a></li>
         </ol>
@@ -112,6 +113,7 @@
           <li><a href="#languages">Languages</a></li>
           <li><a href="#only-what-you-use">Import only what you use</a></li>
           <li><a href="#browsers">Browsers</a></li>
+          <li><a href="#security">Security</a></li>
           <li><a href="#limits">Limits</a></li>
           <li><a href="#next">Next</a></li>
         </ol>
@@ -328,6 +330,21 @@ defineStrings(<span class="tok-string">'de'</span>, {
         </tbody>
       </table>
       <p>We test on Chrome, Safari on a Mac and an iPad, Firefox, and Chrome on an Android phone.</p>
+
+      <h2 id="security">Security <a class="anchor" href="#security" aria-label="Link to “Security”">#</a></h2>
+      <p>
+        DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict
+        Content-Security-Policy, and with Trusted Types:
+      </p>
+      <pre><code>default-src 'none'; script-src 'self'; style-src 'self';
+img-src 'self' data:; font-src 'self'; connect-src 'self'</code></pre>
+      <p>
+        <code class="short">data:</code> is for the pictures DomLoom draws from, <code class="short">connect-src</code> for the polyfill, which reads
+        the page’s own stylesheets, fonts and images again. When they come from another host, name it in
+        <code class="short">connect-src</code> too. A <code class="short">style</code> attribute in your own markup needs <code class="short">'unsafe-inline'</code>
+        in <code class="short">style-src</code>, or <code class="short">el.style.setProperty()</code> from your script. What people type is yours to
+        handle: put it in the page with <code class="short">textContent</code>, or escape it.
+      </p>
 
       <h2 id="limits">Limits <a class="anchor" href="#limits" aria-label="Link to “Limits”">#</a></h2>
       <ul>

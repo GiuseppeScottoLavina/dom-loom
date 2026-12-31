@@ -198,6 +198,21 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
       </table>
       <p>We test on Chrome, Safari on a Mac and an iPad, Firefox, and Chrome on an Android phone.</p>
 
+      <h2 id="security">Security</h2>
+      <p>
+        DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict
+        Content-Security-Policy, and with Trusted Types:
+      </p>
+      <pre><code>default-src 'none'; script-src 'self'; style-src 'self';
+img-src 'self' data:; font-src 'self'; connect-src 'self'</code></pre>
+      <p>
+        <code>data:</code> is for the pictures DomLoom draws from, <code>connect-src</code> for the polyfill, which reads
+        the page's own stylesheets, fonts and images again. When they come from another host, name it in
+        <code>connect-src</code> too. A <code>style</code> attribute in your own markup needs <code>'unsafe-inline'</code>
+        in <code>style-src</code>, or <code>el.style.setProperty()</code> from your script. What people type is yours to
+        handle: put it in the page with <code>textContent</code>, or escape it.
+      </p>
+
       <h2 id="limits">Limits</h2>
       <ul>
         <li>Use a few stages on a page, one per panel: each has its own canvas and its own picture of the content.</li>

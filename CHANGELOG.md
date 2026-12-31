@@ -4,6 +4,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- The Content-Security-Policy that DomLoom needs is in the README and in the guide: `script-src 'self'`, `style-src 'self'`, `img-src` with `data:`, `connect-src` for the page's own files, with Trusted Types if you like. A test holds it, in Chrome (both paths), Firefox and Safari.
+
 ### Fixed
 
 - A stage whose drawing outgrows its buffers (more than 128 lights, shards and flights at once) in the very frame that keeps the picture of the page before a transition no longer loses that frame. The GPU refused it, with `Buffer "domloom-reach" used in submit while destroyed` in the console. Since 0.9.5.
