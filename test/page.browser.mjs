@@ -948,7 +948,8 @@ async function run(path, browser, url) {
         }, { stay: true });
         if (by === 'scroll') {
           while (!view.querySelector(':scope > .loom-canvas .loom-source')) await new Promise((resolve) => setTimeout(resolve));
-          scrollBy({ top: far.getBoundingClientRect().top - 200, behavior: 'instant' });
+          // More than a screen: the canvas has to stay on it, or its picture does not come.
+          scrollBy({ top: 1130, behavior: 'instant' });
         }
         await new Promise((resolve) => setTimeout(resolve, 700));
         Object.assign(seen, { then: opacity('far'), drawn, turning: view.dataset.renderer, focused: document.activeElement === far.querySelector('input') });
@@ -957,7 +958,7 @@ async function run(path, browser, url) {
         return { ...seen, box: [r.x, r.y, r.width, r.height] };
       }, by);
       assert.deepEqual([r.near, r.far, r.then, r.focused], ['1', by === 'update' ? '0' : '1', '1', true], `${by}: ${JSON.stringify(r)}`);
-      assert.ok(by === 'scroll' || r.drawn >= 1, `${by}: drawn in the canvas of the view: ${r.drawn}`);
+      assert.ok(r.drawn >= 1, `${by}: drawn in the canvas of the view: ${r.drawn}`);
       await turn.evaluate(async () => {
         await window.__turned;
         document.querySelector('#gap').style.height = '1200px';

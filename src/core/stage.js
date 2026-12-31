@@ -3000,8 +3000,6 @@ export class LoomStage extends ElementBase {
         if (!alone) return move();
         // The page goes on, and may have scrolled since.
         place = this.#pageWindow() ?? place;
-        const { left, top } = this.getBoundingClientRect();
-        const back = `${-left - this.clientLeft}px ${-top - this.clientTop}px`;
         if (!this.#short) {
           this.style.height = height;
           Object.assign(this.#source.style, { position: '', top: '' });
@@ -3009,7 +3007,7 @@ export class LoomStage extends ElementBase {
         // Until it ends, the stage is what a fixed box in it is placed from, not the screen. Written
         // before the view goes in: it takes its focus along, and Chrome scrolls the page to where
         // the focused control is then.
-        move(back);
+        move(this.#toScreen());
         this.#followScroll(following);
       });
       swap.finished.catch(() => {}).finally(() => {
@@ -3386,10 +3384,19 @@ export class LoomStage extends ElementBase {
   #followScroll(signal) {
     addEventListener('scroll', () => {
       if (!this.#pageRestore) return;
+      // While the stage is held it takes its canvas along: off the screen Chrome draws nothing in it, and
+      // the change of view waited for its picture, up to 0.8 s.
+      if (this.#canvas.style.translate) this.#canvas.style.translate = this.#toScreen();
       this.#showScrolled();
       // One of those left out may come into the window.
       if (this.#leaving?.some(([, , show]) => show)) this.#endLeaving();
     }, { signal, passive: true });
+  }
+
+  /** From the corner of the stage to that of the screen, as a translate. */
+  #toScreen() {
+    const { left, top } = this.getBoundingClientRect();
+    return `${-left - this.clientLeft}px ${-top - this.clientTop}px`;
   }
 
   /** The canvas of a page stage shows what the page shows where it is scrolled. */
