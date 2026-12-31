@@ -9,6 +9,30 @@ export function runtimeMode() {
   return loadedMode;
 }
 
+let refused = () => {};
+/** @internal What to call when the page's policy refuses the polyfill's pictures, with the error. */
+export function onRefused(tell) {
+  refused = tell;
+}
+
+/**
+ * The polyfill draws from `data:` images. Where the page's Content-Security-Policy refuses them a
+ * stage has no picture, and would count as drawn all the same: at the first refusal the stages go
+ * back to plain HTML, and no other one starts. (One that was starting is told by its own.)
+ */
+function watchPolicy() {
+  let error = null;
+  document.addEventListener('securitypolicyviolation', (e) => {
+    if (e.disposition !== 'enforce' || e.effectiveDirective !== 'img-src' || !e.blockedURI.startsWith('data')) return;
+    if (!error) {
+      error = new Error("The page's Content-Security-Policy refuses data: images, which DomLoom draws from: add data: to img-src");
+      pending = Promise.reject(error);
+      pending.catch(() => {});
+    }
+    refused(error);
+  });
+}
+
 export function loadRuntime() {
   pending ??= (async () => {
     const [{ load }, effects] = await Promise.all([
@@ -20,6 +44,7 @@ export function loadRuntime() {
       throw loaded.error ?? new Error(loaded.reason ?? `HTML-in-Canvas is not available (${loaded.status})`);
     }
     loadedMode = loaded.mode ?? loaded.status;
+    if (!String(loadedMode).startsWith('native')) watchPolicy();
     return {
       api: effects.installEffects(),
       mode: loadedMode,

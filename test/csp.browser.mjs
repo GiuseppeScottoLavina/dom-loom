@@ -25,7 +25,7 @@ await build({ root: join(root, 'test/fixtures/csp'), configFile: false, base: '.
 
 // Loaded before all the rest: what the policy refuses, from the first thing on.
 const WATCH = `window.refused = [];
-document.addEventListener('securitypolicyviolation', (e) => window.refused.push(e.effectiveDirective + ' ' + e.blockedURI.slice(0, 80)));`;
+document.addEventListener('securitypolicyviolation', (e) => window.refused.push([e.effectiveDirective, e.blockedURI.slice(0, 80), e.target.localName].filter(Boolean).join(' ')));`;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const servers = [];
 const serve = (policy) => new Promise((resolve) => {
@@ -72,22 +72,25 @@ async function run(name) {
     }
   };
   /** The page under a policy: how it looks, what it does, what was refused. */
-  const visit = async (policy, act = true) => {
+  const visit = async (policy) => {
     const browser = await openBrowser(name, { width: 700, height: 800 });
     try {
       await browser.goto(await serve(policy));
-      await sleep(2600);
+      // However long it takes to start: four browsers at once are slow.
+      await browser.eval(async () => {
+        await customElements.whenDefined('loom-stage');
+        await Promise.race([document.querySelector('#main').ready, new Promise((resolve) => setTimeout(resolve, 15000))]);
+      });
+      await sleep(1500);
       const drawn = await browser.eval(() => document.querySelector('#main').dataset.renderer);
-      const seen = act ? await browser.eval(look) : null;
-      if (act) {
-        await browser.eval(async () => {
-          await window.change();
-          document.querySelector('#more').click();
-          document.querySelector('#ask').click();
-          await new Promise((resolve) => setTimeout(resolve, 900));
-        });
-      }
-      const after = act ? await browser.eval(look) : null;
+      const seen = await browser.eval(look);
+      await browser.eval(async () => {
+        await window.change();
+        document.querySelector('#more').click();
+        document.querySelector('#ask').click();
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      });
+      const after = await browser.eval(look);
       return { drawn, seen, after, ...await browser.eval(() => ({
         refused: window.refused, dose: document.querySelector('#dose').value, turned: Boolean(document.querySelector('h2')),
         asked: document.querySelector('#window loom-stage').dataset.renderer,
@@ -107,17 +110,16 @@ async function run(name) {
     const off = a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 60 ? 1 : 0), 0);
     assert.ok(off <= 8, `${off} of ${a.length} squares are not the same`);
   };
-  const [free, strict, trusted, less] = name === 'safari'
-    ? [await visit(''), await visit(POLICY), await visit(TRUSTED), await visit(POLICY.replace(' data:', ''), false)]
-    : await Promise.all([visit(''), visit(POLICY), visit(TRUSTED), visit(POLICY.replace(' data:', ''), false)]);
+  const [free, strict, trusted] = name === 'safari'
+    ? [await visit(''), await visit(POLICY), await visit(TRUSTED)]
+    : await Promise.all([visit(''), visit(POLICY), visit(TRUSTED)]);
   await check('the page draws and turns without a policy', () => {
     assert.deepEqual([free.drawn, free.asked, free.dose, free.turned], ['webgpu', 'webgpu', '299', true]);
   });
   for (const [what, page] of [["the README's policy", strict], ['the same with Trusted Types', trusted]]) {
     await check(`${what} refuses nothing, and the page looks the same`, () => {
-      // The polyfill 1.1.22 copies the style of a canvas inside the view as an attribute, which Chrome
-      // and Safari report; the picture has it all the same (see `after`).
-      assert.deepEqual(page.refused.filter((line) => name === 'chrome' || line !== 'style-src-attr inline'), []);
+      // Safari 27 reports one for a <select> as it reads the page, without DomLoom too.
+      assert.deepEqual(page.refused.filter((line) => name !== 'safari' || line !== 'style-src-attr inline select'), []);
       assert.deepEqual([page.drawn, page.asked, page.dose, page.turned], ['webgpu', 'webgpu', '299', true]);
       same(free.seen, page.seen);
       same(free.after, page.after);
@@ -134,9 +136,31 @@ async function run(name) {
     assert.ok(!green(without), 'and the polyfill needs the second');
   });
   // That this test would see it: the polyfill draws through data: images.
-  if (name !== 'chrome') await check('without data: images the refusal is seen, and the page stays plain HTML', () => {
-    assert.ok(less.refused.some((line) => line.startsWith('img-src')), JSON.stringify(less.refused));
-    assert.notEqual(less.drawn, 'webgpu');
+  if (name !== 'chrome') await check('without data: images the page goes back to plain HTML at once, says why, and works', async () => {
+    const browser = await openBrowser(name, { width: 700, height: 800 });
+    try {
+      await browser.goto(await serve(POLICY.replace(' data:', '')));
+      const got = await browser.eval(async () => {
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const errors = [];
+        document.addEventListener('loom-fallback', (e) => errors.push(e.detail.error.message));
+        await customElements.whenDefined('loom-stage');
+        const main = document.querySelector('#main');
+        const ready = await Promise.race([main.ready, wait(2500)]);
+        // Longer than a stage waits for its first picture.
+        await wait(4000);
+        await window.change();
+        document.querySelector('#more').click();
+        document.querySelector('#ask').click();
+        await wait(900);
+        const asked = document.querySelector('#window loom-stage');
+        const canvas = main.querySelector('canvas');
+        return { ready, errors, drawn: main.dataset.renderer, canvas: Boolean(canvas), asked: [asked.dataset.renderer, getComputedStyle(asked).opacity], dose: document.querySelector('#dose').value, turned: Boolean(document.querySelector('h2')), tries: window.refused.filter((line) => line.startsWith('img-src')).length };
+      });
+      assert.ok(got.tries >= 1 && got.tries < 6, `refused ${got.tries} times`);
+      assert.deepEqual([got.ready, got.drawn, got.canvas, got.asked, got.dose, got.turned], ['dom', 'dom', false, ['dom', '1'], '299', true]);
+      assert.ok(got.errors[0]?.includes('add data: to img-src'), `${got.errors}`);
+    } finally { await browser.close(); }
   });
 }
 

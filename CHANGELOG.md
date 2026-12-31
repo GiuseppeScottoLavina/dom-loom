@@ -8,9 +8,14 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 - `stage.reopen()`: a dialog or a popover that is shutting opens back from where it is. For one dialog that asks one thing after another: it is still `open` while it shuts, so `showModal()` does nothing, and it closed with the new question in it.
 
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.23. Where the polyfill draws, a `<textarea>` with `wrap="off"`, or `white-space: pre` or `nowrap`, keeps its long lines on one line. Under a strict Content-Security-Policy, Chrome and Safari no longer report a refused inline style when a page stage turns with stages inside. The console line of a GPU error says what the error is.
+
 ### Fixed
 
 - After a double click on a button that closes a dialog, a menu or a popover, a click made by your own code (`button.click()`, `input.click()` to choose a file) works at once. It was dropped until the next press on the page.
+- On a page whose Content-Security-Policy refuses `data:` images, the stages go back to plain HTML at the first refusal on the polyfill path, and `loom-fallback` says what to add. After three seconds they counted as drawn by the GPU, with no picture.
 - The README and the guide say that a `blob:` picture inside a stage needs `blob:` in `connect-src` as well as in `img-src`. In 0.9.27 they said that `blob:` is not needed: such a picture was missing from the drawing on the polyfill path.
 
 ## 0.9.27 - 2026-12-31

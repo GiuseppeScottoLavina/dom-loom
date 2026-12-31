@@ -121,13 +121,17 @@ async function run(name) {
       assert.equal(r.lines, false);
       on(r, { left: false });
     });
+    await check('on the dot of a password, not where its letter would be', async () => {
+      const r = await type('secret', 'm', 6);
+      assert.equal(r.value, 'Winterm');
+      on(r);
+    });
     await check('in a long word broken over lines, in a field that has scrolled', async () => {
       const r = await type('long', 'x');
       assert.ok(r.scroll[1] > 20, `${r.scroll}`);
       on(r);
     });
-    // The polyfill 1.1.22 breaks the lines of a field with wrap="off" in its picture.
-    if (name === 'chrome') await check('in a field that does not wrap, scrolled sideways', async () => {
+    await check('in a field that does not wrap, scrolled sideways', async () => {
       const r = await type('off', 'm');
       assert.ok(r.scroll[0] > 20, `${r.scroll}`);
       // The text has gone left by a letter: all of it is not as it was.

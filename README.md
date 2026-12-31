@@ -289,7 +289,7 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
 - `connect-src` is for the polyfill, which reads the page's own stylesheets, fonts and images again to draw them. When they come from another host, name that host here too, and have it answer with CORS.
 - A picture from `URL.createObjectURL()` inside a stage needs `blob:` in `img-src` and in `connect-src`: the polyfill reads it again too. With the first alone it shows on Chrome's own HTML-in-Canvas, and is missing from the drawing everywhere else.
 - `require-trusted-types-for 'script'` works as well.
-- On the polyfill path, Chrome and Safari can report a refused inline style in the console when a page stage turns with stages inside. The picture is the same; the polyfill 1.1.22 does it.
+- Safari 27 reports a refused inline style in the console for a `<select>`, on any page with `style-src 'self'`, with or without DomLoom. Nothing is missing from the page.
 - A `style="…"` attribute in your own markup, such as the `--of` of a vessel's layers, needs `'unsafe-inline'` in `style-src`, or `el.style.setProperty()` from your script.
 
 This is the policy the test suite runs under, in Chrome (both paths), Firefox and Safari (`npm run test:csp`). What people type is yours to handle: put it in the page with `textContent`, or escape it. The dots of a password field are drawn as dots. To report a problem, see [SECURITY.md](SECURITY.md).

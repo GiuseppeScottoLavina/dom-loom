@@ -19,6 +19,7 @@
     #rtl { height: 96px; font: 20px/1.6 Arial, sans-serif; }
     #middle { height: 96px; font: 18px/1.5 Georgia, serif; text-indent: 40px; }
     #name { font: 24px/1.5 Georgia, serif; text-align: center; padding: 6px 60px 6px 10px; }
+    #secret { font: 22px/1.5 Georgia, serif; }
     #dose { font-size: 30px; text-align: right; padding-right: 30px; appearance: textfield; }
   </style>
 </head>
@@ -41,6 +42,7 @@ a line that is longer than its field and does not go to the next line, it scroll
       <textarea id="middle" keystroke="glitch" aria-label="Middle">The first line is moved in, and a letter is typed in the middle of the second one, not at its end.</textarea>
       <input id="dose" type="number" step="any" keystroke="glitch" value="1234" aria-label="Dose">
       <input id="name" keystroke="glitch" value="Winter" aria-label="Name">
+      <input id="secret" type="password" keystroke="glitch" value="Winter" aria-label="Secret">
       <textarea id="plain" rows="2" aria-label="Plain">No letter tears here</textarea>
     </div>
   </loom-stage>

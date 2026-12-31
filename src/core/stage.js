@@ -10,7 +10,7 @@ import { SHIFT } from '../primitives/shift.js';
 import { primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
 import { canvasOf, encode } from './pixels.js';
-import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
+import { loadRuntime, onRefused, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
 import { clipsIn } from './clips.js';
 import { Drum } from './drum.js';
@@ -282,6 +282,8 @@ function follow(stage, signal) {
     followDensity(false);
   }, { once: true });
 }
+
+onRefused((error) => LoomStage._refused([...started], error));
 
 /** The holds of the regions below: the last one lets go. */
 const toastHolds = new WeakMap();
@@ -1720,6 +1722,11 @@ export class LoomStage extends ElementBase {
     const { clientWidth } = this;
     const own = this.#without((stage) => stage.clientWidth);
     return own < clientWidth;
+  }
+
+  /** @internal The page's policy refuses their pictures. */
+  static _refused(stages, error) {
+    for (const stage of stages) stage.#fallback(stage.#generation, error);
   }
 
   /** @internal The window has another size; `turned`: another width. */
