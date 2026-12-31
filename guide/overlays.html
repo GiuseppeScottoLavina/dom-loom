@@ -70,6 +70,7 @@
         <p>On this page</p>
         <ol>
           <li><a href="#dialog">Dialogs</a></li>
+          <li><a href="#dialog-again">One dialog, several questions</a></li>
           <li><a href="#drawer">Drawers</a></li>
           <li><a href="#menu">Menus and popovers</a></li>
         </ol>
@@ -98,6 +99,7 @@
         <p>On this page</p>
         <ol>
           <li><a href="#dialog">Dialogs</a></li>
+          <li><a href="#dialog-again">One dialog, several questions</a></li>
           <li><a href="#drawer">Drawers</a></li>
           <li><a href="#menu">Menus and popovers</a></li>
         </ol>
@@ -227,6 +229,23 @@ dialog.addEventListener(<span class="tok-string">'close'</span>, () =&gt; {
         <p class="try">Open it: the panel grows into place. Press Escape, or Save: it shrinks away, then the dialog closes.</p>
       </section>
 
+      <h2 id="dialog-again">One dialog, several questions <a class="anchor" href="#dialog-again" aria-label="Link to “One dialog, several questions”">#</a></h2>
+      <p>
+        A dialog stays <code class="short">open</code> until it has shut. If your code puts the next question in it before then,
+        <code class="short">showModal()</code> does nothing, and the dialog closes with the new question inside. Call
+        <code class="short">reopen()</code> on its stage instead: it opens back from where it is.
+      </p>
+      <figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">function</span> ask(content) {
+  <span class="tok-key">const</span> stage = dialog.querySelector(<span class="tok-string">'loom-stage'</span>);
+  stage.querySelector(<span class="tok-string">'form'</span>).replaceChildren(content);
+  <span class="tok-key">if</span> (dialog.open) stage.reopen();
+  <span class="tok-key">else</span> dialog.showModal();
+}</code></pre></figure>
+      <p>
+        On a dialog that is open and stays so, <code class="short">reopen()</code> does nothing. It returns <code class="short">true</code> when the
+        dialog was shutting. That time there is no <code class="short">close</code> event, so an answer that your code waits for there has
+        to be taken before.
+      </p>
       <h2 id="drawer">Drawers <a class="anchor" href="#drawer" aria-label="Link to “Drawers”">#</a></h2>
       <p>
         <code class="short">overlay="left"</code>, <code class="short">"right"</code>, <code class="short">"top"</code> or <code class="short">"bottom"</code> opens the panel from that

@@ -1114,6 +1114,16 @@ export class LoomStage extends ElementBase {
   }
 
   /**
+   * On a stage in a dialog or a popover (`overlay`) that is shutting: it opens back from where it
+   * is, and does not close. A dialog is still `open` until it has shut, so showModal() does nothing
+   * then, and what the page has just put in it would go with it. Returns whether it was shutting:
+   * false for one that is open and stays so, or closed already.
+   */
+  reopen() {
+    return this.#instances.get('overlays')?.reopen() ?? false;
+  }
+
+  /**
    * Removes an element with motion (named discard, not remove: an element's own
    * remove() takes the stage itself out): it crumbles where it was, and what comes
    * after it flies into the space it leaves. Resolves once it is gone. A framework that

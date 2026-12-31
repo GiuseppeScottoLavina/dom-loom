@@ -46,6 +46,8 @@ export function onePress(click, at = click) {
   let until = performance.now() + TWICE_MS;
   let again = false;
   const swallow = (e) => {
+    // A script's click, or a screen reader's, is no second press of the pointer.
+    if (!e.isTrusted || (e.type === 'click' && !e.detail)) return;
     if (e.type === 'pointerdown') {
       const now = performance.now();
       again = now < until && Math.hypot(e.clientX - clientX, e.clientY - clientY) <= TWICE_PX;

@@ -53,6 +53,8 @@ if (stage) {
   void stage.discard(document.body, undefined, { exit: 'shatter' });
   const rolled: Promise<boolean> = stage.roll(document.querySelector('input')!, () => {}, -1);
   void rolled;
+  const reopened: boolean = stage.reopen();
+  void reopened;
   void stage.transition(() => {}, { morph: () => document.querySelectorAll('li'), cut: false, stay: true });
 }
 void Pill;

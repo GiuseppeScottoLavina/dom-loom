@@ -2,11 +2,11 @@
 // polyfill: an overlay born in a closed dialog opens on a picture of its own size, and
 // overlay="zoom" opens and closes at scale, with clicks that land where they are seen.
 //   node test/dialog.browser.mjs            both paths
-//   node test/dialog.browser.mjs --native   only the native path
+//   node test/dialog.browser.mjs --native   only the native path (or --polyfill)
 import assert from 'node:assert/strict';
 import { launch, startServer } from './harness.mjs';
 
-const only = process.argv.includes('--native') ? ['native'] : ['native', 'polyfill'];
+const only = process.argv.includes('--native') ? ['native'] : process.argv.includes('--polyfill') ? ['polyfill'] : ['native', 'polyfill'];
 const results = [];
 
 async function check(name, fn) {
@@ -115,6 +115,54 @@ async function run(path, browser, url) {
     await page.mouse.click(...ok);
     await page.waitForFunction(() => !document.querySelector('#zoom').open, null, { timeout: 4000 });
     assert.equal(await page.evaluate(() => window.__submits), 1);
+    // The second press is over: a click of the page's own code is not part of it.
+    assert.equal(await page.evaluate(() => {
+      const button = document.body.appendChild(document.createElement('button'));
+      let clicks = 0;
+      button.addEventListener('click', () => clicks++);
+      button.click();
+      button.remove();
+      return clicks;
+    }), 1, 'a script can click right after');
+  });
+
+  await check(`${path}: stage.reopen() opens a dialog back while it shuts, with what was put in it, and does nothing to one that is open or closed`, async () => {
+    const got = await page.evaluate(async () => {
+      const dialog = document.querySelector('#line');
+      const stage = dialog.querySelector('loom-stage');
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const until = async (test) => { const end = performance.now() + 4000; while (!test() && performance.now() < end) await new Promise(requestAnimationFrame); };
+      let closes = 0;
+      dialog.addEventListener('close', () => closes++);
+      const closed = stage.reopen();
+      dialog.showModal();
+      await wait(900);
+      const open = stage.reopen();
+      window.__frames = [];
+      dialog.requestClose('first');
+      await until(() => window.__frames.some((f) => f.closing && f.open < 0.7));
+      const at = window.__frames.at(-1).open;
+      const input = dialog.querySelector('input');
+      input.value = 'Squid';
+      const back = stage.reopen();
+      const passes = dialog.style.pointerEvents;
+      const from = window.__frames.length;
+      await wait(1200);
+      const after = window.__frames.slice(from);
+      const still = [dialog.open, input.value, closes, dialog.returnValue];
+      // Its next press counts, and it closes as ever.
+      dialog.querySelector('button').click();
+      await until(() => !dialog.open);
+      await wait(50);
+      return { closed, open, at, back, passes, first: after[0]?.open, lowest: Math.min(...after.map((f) => f.open)), closing: after.filter((f) => f.closing).length, still, end: [dialog.open, dialog.returnValue, closes] };
+    });
+    assert.deepEqual([got.closed, got.open, got.back], [false, false, true], 'whether it was shutting');
+    assert.ok(got.at > 0.05 && got.at < 0.7, `called while it shut (${got.at})`);
+    assert.ok(got.lowest > got.at - 0.25 && got.lowest > 0.02, `from where it was (${got.at}, then no lower than ${got.lowest})`);
+    assert.equal(got.closing, 0, 'no more shutting');
+    assert.equal(got.passes, '', 'it takes presses');
+    assert.deepEqual(got.still, [true, 'Squid', 0, ''], 'open, with the new content, and never closed');
+    assert.deepEqual(got.end, [false, 'saved', 1], 'then it closes once');
   });
 
   await check(`${path}: a finger that came down in a dialog and lifts after it has closed presses nothing of the page`, async () => {
@@ -244,6 +292,13 @@ async function run(path, browser, url) {
     assert.equal(fade.property, 'opacity');
     await plain.waitForTimeout(400);
     assert.equal(await plain.evaluate(() => Number(getComputedStyle(document.querySelector('#zoom loom-stage')).opacity)), 1);
+    // It closes at once there: nothing to open back.
+    assert.deepEqual(await plain.evaluate(() => {
+      const dialog = document.querySelector('#zoom');
+      const before = dialog.querySelector('loom-stage').reopen();
+      dialog.requestClose();
+      return [before, dialog.open, dialog.querySelector('loom-stage').reopen()];
+    }), [false, false, false]);
     await plain.close();
   });
 }

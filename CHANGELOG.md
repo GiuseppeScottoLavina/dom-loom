@@ -4,8 +4,13 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- `stage.reopen()`: a dialog or a popover that is shutting opens back from where it is. For one dialog that asks one thing after another: it is still `open` while it shuts, so `showModal()` does nothing, and it closed with the new question in it.
+
 ### Fixed
 
+- After a double click on a button that closes a dialog, a menu or a popover, a click made by your own code (`button.click()`, `input.click()` to choose a file) works at once. It was dropped until the next press on the page.
 - The README and the guide say that a `blob:` picture inside a stage needs `blob:` in `connect-src` as well as in `img-src`. In 0.9.27 they said that `blob:` is not needed: such a picture was missing from the drawing on the polyfill path.
 
 ## 0.9.27 - 2026-12-31

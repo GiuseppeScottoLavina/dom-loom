@@ -84,6 +84,23 @@ description: DomLoom dialogs, drawers, popovers and menus: the native dialog and
         <p class="try">Open it: the panel grows into place. Press Escape, or Save: it shrinks away, then the dialog closes.</p>
       </section>
 
+      <h2 id="dialog-again">One dialog, several questions</h2>
+      <p>
+        A dialog stays <code>open</code> until it has shut. If your code puts the next question in it before then,
+        <code>showModal()</code> does nothing, and the dialog closes with the new question inside. Call
+        <code>reopen()</code> on its stage instead: it opens back from where it is.
+      </p>
+      <pre data-lang="js">function ask(content) {
+  const stage = dialog.querySelector('loom-stage');
+  stage.querySelector('form').replaceChildren(content);
+  if (dialog.open) stage.reopen();
+  else dialog.showModal();
+}</pre>
+      <p>
+        On a dialog that is open and stays so, <code>reopen()</code> does nothing. It returns <code>true</code> when the
+        dialog was shutting. That time there is no <code>close</code> event, so an answer that your code waits for there has
+        to be taken before.
+      </p>
       <h2 id="drawer">Drawers</h2>
       <p>
         <code>overlay="left"</code>, <code>"right"</code>, <code>"top"</code> or <code>"bottom"</code> opens the panel from that

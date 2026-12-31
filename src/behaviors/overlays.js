@@ -282,9 +282,9 @@ export class Overlays {
     this.stage.play('close');
     this.stage.wake();
   }
-  /** Shown again while it shuts: it opens back from where it is. */
+  /** Shown again while it shuts: it opens back from where it is. Returns whether it was shutting. */
   reopen() {
-    if (!this.after && !this.hiding) return;
+    if (!this.leaving) return false;
     this.after = null;
     clearTimeout(this.hiding);
     this.hiding = 0;
@@ -292,6 +292,7 @@ export class Overlays {
     this.open.set(1);
     this.stage.play('open');
     this.stage.wake();
+    return true;
   }
   /**
    * A list's popover on its way open: the visitor asked for its options, and a press on one

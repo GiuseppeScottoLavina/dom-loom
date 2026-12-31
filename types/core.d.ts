@@ -103,6 +103,12 @@ export declare class LoomStage extends HTMLElement {
    */
   roll(el: HTMLInputElement, update: () => unknown, direction?: number): Promise<boolean>;
   /**
+   * On a stage in a dialog or a popover (the `overlay` attribute) that is shutting: it opens back
+   * from where it is, and does not close. Returns whether it was shutting: false for one that is
+   * open and stays so, or closed already.
+   */
+  reopen(): boolean;
+  /**
    * Resolves with true once the stage is at rest: no change, fold, transition or overlay under way,
    * and its content at its own size. What is measured there then stays. False after 4 seconds, if it
    * never is.
