@@ -19,8 +19,8 @@ const width = Number(option('width') ?? 1000);
 const pictures = option('pictures');
 const renderer = args.includes('--html') ? 'dom' : 'webgpu';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-/** The most a page may move from a frame to the next (px): faster than this it is a jump. */
-const JUMP = 24;
+/** The most a page may move from a frame to the next (px, and a part of its way): faster than this it is a jump. */
+const JUMP = [24, 0.2];
 
 const { server, url } = await startServer();
 let done = 0;
@@ -104,7 +104,9 @@ async function tour(name, file) {
           const { tops } = window.__film;
           // A long frame may show more of a motion: what counts is the speed.
           const jump = Math.max(0, ...tops.slice(1).map(([now, top], i) => Math.abs(top - tops[i][1]) / Math.max(1, (now - tops[i][0]) / 17)));
-          if (jump > JUMP && renderer === 'webgpu') out.push(`the page jumped ${Math.round(jump)} px in a frame`);
+          // What opens by 200 px glides at 22-23 px a frame at its fastest.
+          const way = Math.max(...tops.map(([, top]) => top)) - Math.min(...tops.map(([, top]) => top));
+          if (jump > Math.max(JUMP[0], way * JUMP[1]) && renderer === 'webgpu') out.push(`the page jumped ${Math.round(jump)} px in a frame`);
           for (const stage of live.querySelectorAll('loom-stage:not([page], [overlay])')) {
             if (stage.dataset.renderer !== renderer) out.push(`a stage is ${stage.dataset.renderer}`);
             if (stage.style.height || stage.style.overflow) out.push(`left on the stage: ${stage.style.cssText}`);

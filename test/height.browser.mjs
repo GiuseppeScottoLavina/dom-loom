@@ -37,13 +37,17 @@ async function run(path) {
     });
   };
   const done = async () => errors.push(...await browser.eval(() => window.__errors));
-  /** A real press on the middle of an element. */
+  /** A real press on the middle of an element. In some runs Safari sends none to the page, whatever is pressed: it is said. */
   const press = async (selector) => {
     const [x, y] = await browser.eval((selector) => {
+      window.__presses = 0;
+      const seen = () => { window.__presses += 1; };
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) addEventListener(type, seen, { capture: true, once: true });
       const r = document.querySelector(selector).getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2];
     }, selector);
     await browser.click(x, y);
+    assert.ok(await browser.eval(() => window.__presses), `the browser sent no press to the page (${selector})`);
   };
   const show = async (id) => {
     await browser.eval((id) => document.getElementById(id).scrollIntoView({ block: 'start' }), id);
