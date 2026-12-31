@@ -254,7 +254,8 @@ async function android() {
       },
       async press(key) {
         const code = { Escape: 27, Tab: 9, Enter: 13, ArrowDown: 40 }[key];
-        for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+        const text = key.length === 1 ? { text: key } : {};
+        for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, ...(type === 'keyDown' && text) });
       },
       screenshot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
       close: end,

@@ -2,6 +2,14 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- `keystroke="glitch"` in an `<input>`: the light is on the letter typed when the text is longer than the field, too. It was off to the right by all that had scrolled away. In Firefox it is also in place in the font of the system.
+- `keystroke="glitch"` on a password: the light is on the dot in the font of the system on a Mac, an iPad and an iPhone, where that font has a dot of its own, and after an emoji in Chrome, which draws one dot for it.
+- The unseen copy of a `<textarea keystroke="glitch">`, on which its letters are measured, is in a closed shadow root: a tool that records the page and masks its fields does not find the text there.
+
 ## 0.9.28 - 2026-12-31
 
 ### Added

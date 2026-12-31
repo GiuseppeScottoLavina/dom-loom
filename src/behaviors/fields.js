@@ -4,7 +4,6 @@ import { CHOICE, TEXTUAL } from './util.js';
 
 // Fast typing keeps a few characters settling at once, never more than these.
 const MARKS = 6;
-let pen;
 
 /**
  * Which characters of a field a key changed, [start, end]: from its text before and after, and
@@ -22,36 +21,6 @@ export function typed(before, after, caret) {
   }
   // One of two equal letters, or a letter taken away: the one before the caret.
   return [Math.max(0, Math.min(same, caret - Math.max(1, after.length - before.length))), caret];
-}
-
-/** What a password shows for a character: on an iPad and an iPhone, which alone know this property, a larger dot. */
-const DOT = globalThis.CSS?.supports?.('-webkit-touch-callout', 'none') ? '\u25CF' : '\u2022';
-
-/**
- * Where some characters of a single-line field stand: the offset from its left edge, the width
- * and the font size, in CSS px. An input has no ranges to measure: a canvas measures its font.
- */
-function placeIn(el, start, end) {
-  const cs = getComputedStyle(el);
-  pen ??= document.createElement('canvas').getContext('2d');
-  pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const shown = el.type === 'password' ? DOT.repeat(el.value.length)
-    : cs.textTransform === 'uppercase' ? el.value.toUpperCase()
-      : cs.textTransform === 'lowercase' ? el.value.toLowerCase() : el.value;
-  const spacing = parseFloat(cs.letterSpacing) || 0;
-  const widthOf = (text) => pen.measureText(text).width + text.length * spacing;
-  const px = (name) => parseFloat(cs[name]) || 0;
-  const left = px('borderLeftWidth') + px('paddingLeft');
-  // The client width of an input is that of its text, without the padding: with it by the standard.
-  const room = Math.min(el.clientWidth, el.offsetWidth - left - px('paddingRight') - px('borderRightWidth'));
-  const free = room - widthOf(shown);
-  const right = cs.textAlign === 'right' || (cs.direction === 'rtl' ? cs.textAlign === 'start' : cs.textAlign === 'end');
-  const lead = Math.max(0, free) * (cs.textAlign === 'center' ? 0.5 : right ? 1 : 0);
-  return {
-    x: left + lead + widthOf(shown.slice(0, start)) - el.scrollLeft,
-    width: Math.max(widthOf(shown.slice(start, end)), 4),
-    size: px('fontSize'),
-  };
 }
 
 export class Fields {
@@ -118,14 +87,13 @@ export class Fields {
     if (el.validity?.badInput) return;
     const [start, end] = typed(before, el.value, el.selectionStart);
     if (start === end) return;
-    if (el.matches('textarea')) {
-      this.lines.read(el);
-      const now = this.lines.rects(start, end);
-      // A word that no longer fits goes to the next line with the letters still settling in it.
-      s.marks = s.marks.flatMap((m) => (m.end <= start ? this.lines.rects(m.start, m.end).map((r) => ({ ...m, ...r }))
-        : now.some((r) => Math.abs(r.y - m.y) < 1) ? [m] : []));
-      s.marks.push(...now.map((r) => ({ ...r, start, end, at })));
-    } else s.marks.push({ ...placeIn(el, start, end), at });
+    this.lines.read(el);
+    const now = this.lines.rects(start, end);
+    // A letter moves the ones before it in a centred text, and takes a word that no longer fits to
+    // the next line: those still settling go with them.
+    s.marks = s.marks.flatMap((m) => (m.end <= start ? this.lines.rects(m.start, m.end).map((r) => ({ ...m, ...r }))
+      : now.some((r) => Math.abs(r.y - m.y) < 1) ? [m] : []));
+    s.marks.push(...now.map((r) => ({ ...r, start, end, at })));
     s.marks = s.marks.slice(-MARKS);
   }
   dispose() {
@@ -155,12 +123,12 @@ export class Fields {
         el, rect, scan: now - s.scanAt, focus: s.under.x, typing: s.pulse, invalid, glitch: now - s.glitchAt,
       });
       if (s.marks.length && !this.stage.reduced) {
-        // On a field of many lines, each mark is on its own, and goes with the text as it scrolls.
+        // Each mark goes with the text as it scrolls. A field of one line has it in its middle.
         const many = el.matches('textarea');
-        const { scrollLeft, scrollTop } = many ? el : {};
+        const { scrollLeft, scrollTop } = el;
         const marks = s.marks.map((m) => ({
-          x: rect[0] + m.x - (many ? scrollLeft : 0), y: rect[1] + (many ? m.y - scrollTop : rect[3] / 2), width: m.width, size: m.size, t: now - m.at,
-        })).filter((m) => m.y > rect[1] && m.y < rect[1] + rect[3]);
+          x: rect[0] + m.x - scrollLeft, y: rect[1] + (many ? m.y - scrollTop : rect[3] / 2), width: m.width, size: m.size, t: now - m.at,
+        })).filter((m) => m.y > rect[1] && m.y < rect[1] + rect[3] && m.x + m.width > rect[0] && m.x < rect[0] + rect[2]);
         if (marks.length) this.stage.draw('keystroke', scene, { el, rect, marks, lines: many });
       }
     }
