@@ -2,7 +2,7 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.28 - 2026-12-31
 
 ### Added
 
@@ -10,7 +10,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
-- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.23. Where the polyfill draws, a `<textarea>` with `wrap="off"`, or `white-space: pre` or `nowrap`, keeps its long lines on one line. Under a strict Content-Security-Policy, Chrome and Safari no longer report a refused inline style when a page stage turns with stages inside. The console line of a GPU error says what the error is.
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.23. Where the polyfill draws, a `<textarea>` with `wrap="off"`, or `white-space: pre` or `nowrap`, keeps its long lines on one line. Under a strict Content-Security-Policy, Chrome and Safari no longer report a refused inline style when a page stage turns with stages inside. The console line of a GPU error says what the error is. It also has the fixes of a security audit: of a password, only its length goes into the data that the picture is made from.
 
 ### Fixed
 
