@@ -2,7 +2,11 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.29 - 2026-12-31
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.24. Where the polyfill draws, the caret and the selection of a password stand after its dots: on an iPad and an iPhone in every font, in Safari on a Mac in the font of the system, and in Chrome after an emoji.
 
 ### Fixed
 

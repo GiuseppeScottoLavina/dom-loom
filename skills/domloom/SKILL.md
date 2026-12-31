@@ -7,7 +7,7 @@ description: Build interfaces with a wow effect in plain HTML, React or Vue with
 
 DomLoom draws real HTML with WebGPU. You write normal buttons, lists and forms inside a `<loom-stage>`; DomLoom moves them. A button is still a `<button>`, and without WebGPU the page works the same, without the effects.
 
-This file is enough for a result that surprises. [reference.md](reference.md) has every control and option: open it only for something that is not here. This guide targets DomLoom 0.9.28.
+This file is enough for a result that surprises. [reference.md](reference.md) has every control and option: open it only for something that is not here. This guide targets DomLoom 0.9.29.
 
 ## New app: copy the starter, then change one file
 
