@@ -15,6 +15,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Fixed
 
 - After a double click on a button that closes a dialog, a menu or a popover, a click made by your own code (`button.click()`, `input.click()` to choose a file) works at once. It was dropped until the next press on the page.
+- `keystroke="glitch"` on a password, on an iPad or an iPhone: the light is on the dot that is typed. The dots are larger there, and it fell behind by a third of a dot for each one.
 - On a page whose Content-Security-Policy refuses `data:` images, the stages go back to plain HTML at the first refusal on the polyfill path, and `loom-fallback` says what to add. After three seconds they counted as drawn by the GPU, with no picture.
 - The README and the guide say that a `blob:` picture inside a stage needs `blob:` in `connect-src` as well as in `img-src`. In 0.9.27 they said that `blob:` is not needed: such a picture was missing from the drawing on the polyfill path.
 

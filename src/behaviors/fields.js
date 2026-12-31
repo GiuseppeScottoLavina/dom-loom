@@ -24,6 +24,9 @@ export function typed(before, after, caret) {
   return [Math.max(0, Math.min(same, caret - Math.max(1, after.length - before.length))), caret];
 }
 
+/** What a password shows for a character: on an iPad and an iPhone, which alone know this property, a larger dot. */
+const DOT = globalThis.CSS?.supports?.('-webkit-touch-callout', 'none') ? '\u25CF' : '\u2022';
+
 /**
  * Where some characters of a single-line field stand: the offset from its left edge, the width
  * and the font size, in CSS px. An input has no ranges to measure: a canvas measures its font.
@@ -32,7 +35,7 @@ function placeIn(el, start, end) {
   const cs = getComputedStyle(el);
   pen ??= document.createElement('canvas').getContext('2d');
   pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const shown = el.type === 'password' ? '\u2022'.repeat(el.value.length)
+  const shown = el.type === 'password' ? DOT.repeat(el.value.length)
     : cs.textTransform === 'uppercase' ? el.value.toUpperCase()
       : cs.textTransform === 'lowercase' ? el.value.toLowerCase() : el.value;
   const spacing = parseFloat(cs.letterSpacing) || 0;
