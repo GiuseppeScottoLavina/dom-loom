@@ -172,6 +172,7 @@ export function createCompositor(runtime, stage) {
       const uniforms = new Float32Array(UNIFORM_FLOATS);
 
       let ghost = null; // { texture, view, cssW, cssH }
+      let strip = null; // the texture a strip of the old picture passes through (see captureGhost)
       const ghostRequests = new Set();
       const versionWaiters = new Set();
       const frameWaiters = new Set();
@@ -334,21 +335,38 @@ export function createCompositor(runtime, stage) {
        * `goesOn`: a motion on the screen is cut short by one that goes on from it. The old picture
        * is then that very frame, which has the one before it in it too (`old`): it is drawn again
        * from there, into another texture.
+       * `drum`: a number that turns (core/drum.js) takes the bare page, and under it, while its
+       * wheels are still in motion, the strip of the picture before that has its field.
        */
-      function captureGhost(frame, goesOn) {
+      function captureGhost(frame, goesOn, drum) {
         const u = presented?.uniforms;
-        const asShown = ghostScene && ghostScene.version === shader.version && u && u[U.alpha] < 0.5;
+        const asShown = !drum && ghostScene && ghostScene.version === shader.version && u && u[U.alpha] < 0.5;
         const old = goesOn && asShown && presented.held ? ghost : null;
         if (old) ghost = null;
         const width = asShown ? u[U.viewport] : frame.sourceTexture.width;
-        const height = asShown ? u[U.viewport + 1] : frame.sourceTexture.height;
-        if (!ghost || ghost.texture.width !== width || ghost.texture.height !== height) {
+        const bottom = asShown ? u[U.viewport + 1] : frame.sourceTexture.height;
+        const scale = bottom / heightOf(frame);
+        const top = drum ? Math.max(Math.floor(drum.field[0] * scale), 0) : 0;
+        let rows = drum ? Math.max(Math.min(Math.ceil(drum.field[1] * scale) + 2, bottom - top), 0) : 0;
+        if (bottom + rows > device.limits.maxTextureDimension2D) rows = 0;
+        const height = bottom + rows;
+        const same = ghost?.texture.width === width && ghost.texture.height === height;
+        if (same && drum?.waits(sourceVersion)) return;
+        const kept = Boolean(same && rows && drum.turning);
+        if (kept) {
+          if (strip?.width !== width || strip.height !== rows) {
+            strip?.destroy();
+            strip = device.createTexture({ label: 'domloom-strip', size: [width, rows], format: 'rgba8unorm', usage: TexUsage.COPY_SRC | TexUsage.COPY_DST });
+          }
+          frame.encoder.copyTextureToTexture({ texture: ghost.texture, origin: [0, top] }, { texture: strip }, [width, rows]);
+        }
+        if (!same) {
           ghost?.texture.destroy();
           const texture = device.createTexture({
             label: 'domloom-ghost',
             size: [width, height],
             format: 'rgba8unorm',
-            usage: TexUsage.TEXTURE_BINDING | TexUsage.RENDER_ATTACHMENT,
+            usage: TexUsage.TEXTURE_BINDING | TexUsage.RENDER_ATTACHMENT | TexUsage.COPY_SRC | TexUsage.COPY_DST,
           });
           ghost = { texture, view: texture.createView(), cssW: 0, cssH: 0 };
           groups = new WeakMap();
@@ -356,9 +374,9 @@ export function createCompositor(runtime, stage) {
         ghost.lit = Boolean(asShown);
         ghost.cutShort = Boolean(old);
         ghost.cssW = asShown ? u[U.viewport + 2] : frame.cssWidth;
-        ghost.cssH = asShown ? u[U.viewport + 3] : heightOf(frame);
+        ghost.cssH = asShown ? u[U.viewport + 3] : height / scale;
         // How tall the panel is in it: less than the canvas while that follows its content.
-        ghost.panelH = asShown && u[U.glide] > 0 ? u[U.glide] : ghost.cssH;
+        ghost.panelH = asShown && u[U.glide] > 0 ? u[U.glide] : asShown ? ghost.cssH : heightOf(frame);
         if (asShown) {
           // The buffers still hold the last presented frame, until this one is written to them
           // ahead of the host's encoder: that frame goes to the GPU now.
@@ -389,8 +407,12 @@ export function createCompositor(runtime, stage) {
         });
         pass.setPipeline(blit);
         pass.setBindGroup(0, group);
+        pass.setViewport(0, 0, width, bottom, 0, 1);
         pass.draw(3);
         pass.end();
+        if (kept) frame.encoder.copyTextureToTexture({ texture: strip }, { texture: ghost.texture, origin: [0, bottom] }, [width, rows]);
+        // How far under its place in the picture the strip is, px.
+        drum?.taken(kept ? (bottom - top) / scale : 0);
       }
 
       // The polyfill's picture has its own size, as wide as the canvas (the browser's own
@@ -409,13 +431,14 @@ export function createCompositor(runtime, stage) {
 
       // An offscreen host may never draw the requested picture. Clear timers
       // and abort handlers on every exit, including teardown and supersession.
-      function waitForFrame(queue, version, timeoutMs, signal, height, take) {
+      function waitForFrame(queue, version, timeoutMs, signal, height, take, drum) {
         if (destroyed || signal?.aborted) return Promise.resolve(false);
         return new Promise((resolve) => {
           const waiter = {
             version,
             height,
             take,
+            drum,
             finish(value) {
               clearTimeout(timer);
               signal?.removeEventListener('abort', abort);
@@ -432,9 +455,12 @@ export function createCompositor(runtime, stage) {
       }
 
       const compositor = {
-        /** Keeps the picture of now. `goesOn`: as it is in the middle of a motion (see cutShort). */
-        captureGhost(signal, goesOn = false) {
-          return waitForFrame(ghostRequests, null, 250, signal, undefined, goesOn);
+        /**
+         * Keeps the picture of now. `goesOn`: as it is in the middle of a motion (see cutShort).
+         * `drum`: for a number that turns, which is told in the same frame.
+         */
+        captureGhost(signal, goesOn = false, drum = null) {
+          return waitForFrame(ghostRequests, null, 250, signal, undefined, goesOn, drum);
         },
         /** Whether the old picture is a frame of a motion, just as it was on the screen. */
         get cutShort() {
@@ -487,6 +513,8 @@ export function createCompositor(runtime, stage) {
           for (const queue of [ghostRequests, versionWaiters, frameWaiters, stillRequests]) for (const waiter of queue) waiter.finish(false);
           ghost?.texture.destroy();
           ghost = null;
+          strip?.destroy();
+          strip = null;
           groups = new WeakMap();
         },
         requestRender: () => context.requestRender(),
@@ -515,7 +543,7 @@ export function createCompositor(runtime, stage) {
           }
 
           const captures = ghostRequests.size && frame.sourceReady ? [...ghostRequests] : null;
-          if (captures) captureGhost(frame, captures.some((waiter) => waiter.take));
+          if (captures) captureGhost(frame, captures.some((waiter) => waiter.take), captures.every((waiter) => waiter.drum) ? captures.at(-1).drum : null);
 
           const cutShort = Boolean(captures && ghost.cutShort);
           const scene = stage._step(frame.now, dt, cutShort);
@@ -683,6 +711,7 @@ export function createCompositor(runtime, stage) {
           for (const waiter of frameWaiters) waiter.finish(false);
           for (const waiter of stillRequests) waiter.finish(false);
           ghost?.texture.destroy();
+          strip?.destroy();
           blank.destroy();
           uniformBuffer.destroy();
           itemBuffer.destroy();

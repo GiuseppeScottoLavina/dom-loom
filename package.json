@@ -90,6 +90,7 @@
     "test:app": "node test/app.browser.mjs && node test/bare.browser.mjs",
     "test:dialog": "node test/dialog.browser.mjs",
     "test:select": "node test/select.browser.mjs",
+    "test:drum": "node test/drum.browser.mjs",
     "test:page": "node test/page.browser.mjs && node test/page-keep.browser.mjs",
     "test:startup": "node test/startup.browser.mjs",
     "test:lost": "node test/lost.browser.mjs",

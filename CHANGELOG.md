@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The digits of an `<input type="number">` turn like the wheels of a counter when it is stepped. Only those that change turn, each on a wheel of its own, the units first and the carry after them: round while they move, lit from above, flat again when they stop. Until now the whole number slid up or down. Quick steps and a key held down keep the wheels turning, and at `min` or `max` the last one gives a little and comes back.
+
 ## 0.9.24 - 2026-12-30
 
 ### Fixed

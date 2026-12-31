@@ -29,6 +29,7 @@ npm run test:startup     # no click lost while stages start (hardware and softwa
 npm run test:lost        # a GPU that is missing, late, or lost half way
 npm run test:dialog      # overlays in dialogs: first opening, overlay="zoom"
 npm run test:select      # select and combobox lists over the page; menus that shut with motion
+npm run test:drum        # the digits of a stepped number, in Chrome, Safari and Firefox
 npm run test:page        # a page stage around an app's views
 npm run test:opening     # presses on controls entering in a combobox or details opening
 npm run test:effects     # the effect suites, each in its own process

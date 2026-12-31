@@ -62,11 +62,6 @@ const draw = {
     scene.push(SWEEP, rect, [0.18 * Math.sin(k * Math.PI), 0, 0.9], colors.signal, BEHIND);
   },
 
-  rolled(scene, { rect, t }, { colors }) {
-    const k = clamp01(t / 260);
-    scene.push(PILL, rect, [1, 0, 6, (1 - k) * 0.22], colors.holo, ADD);
-  },
-
   unfold(scene, { rect, line, k }, { colors }) {
     scene.push(PILL, [rect[0], line - 1, rect[2], 2], [0, 0, 8, 0.4 + 0.6 * (1 - k)], colors.holo, ADD);
   },

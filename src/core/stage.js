@@ -6,13 +6,13 @@ import { wordFor } from './strings.js';
 import { GHOST } from '../primitives/ghost.js';
 import { MATERIALIZE, arrivalFront } from '../primitives/materialize.js';
 import { MORPH } from '../primitives/morph.js';
-import { ROLL } from '../primitives/roll.js';
 import { SHIFT } from '../primitives/shift.js';
 import { primitives } from './primitives.js';
 import { FIELD_COLS, FIELD_ROWS, Scene, U, UNIFORM_FLOATS } from './scene.js';
 import { canvasOf, encode } from './pixels.js';
 import { loadRuntime, runtimeMode, sharedDevice } from './runtime.js';
 import { audio } from './audio.js';
+import { Drum } from './drum.js';
 import { CONTROLS, TAP_PX, keepPresses, pageMoved } from './moved-press.js';
 import { getSkin, hexColour } from './skin.js';
 import { clamp01, easeInOutCubic, easeOutBack, easeOutCubic } from './spring.js';
@@ -62,7 +62,6 @@ const PAGE_START_MS = 1000; // a page stage's change of view waits this long for
 // 27.2), to what is under the point by then. A tap with no click (on plain text) ends after this.
 const CLICK_MS = 300;
 const ARM_MS = 4000;
-const ROLL_MS = 260;
 const ARRIVE_MS = 520;
 const UNFOLD_MS = 240;
 // A stage in view this long before it could start gets no line of light: it would come late.
@@ -1197,25 +1196,42 @@ export class LoomStage extends ElementBase {
   async _change(el, update, kind, direction = 1) {
     const compositor = this.#compositor;
     if (this.#transition || this.#reflow) return update() !== false;
+    // A number stepped again while it turns goes on from there.
+    let drum = kind === 'roll' && el ? this.#changes.find((c) => c.drum && c.el === el)?.drum : null;
     // One picture of the past at a time: earlier changes end now.
     this.#finishVisual();
     if (!this.#canPresent()) {
       return (await this.#withoutVisual(update)) !== false;
     }
     const signal = this.#watchVisual();
-    const change = { el, kind, direction, rect: null, pending: true, ghosted: false, start: NaN };
+    if (kind === 'roll' && el) {
+      drum ??= new Drum(el);
+      drum.place(this.#layoutRect(el));
+    }
+    const change = { el, kind, direction, drum, rect: null, pending: true, ghosted: false, start: NaN };
     this.#changes.push(change);
     try {
-      if (!(await compositor.captureGhost(signal)) || signal.aborted) return update() !== false;
+      if (!(await compositor.captureGhost(signal, false, drum)) || signal.aborted) return update() !== false;
       const version = compositor.sourceVersion;
       const before = kind === 'fold' ? this.#layoutRect(el) : null;
-      if (update() === false) return false;
+      if (update() === false) {
+        if (!drum || signal.aborted) return false;
+        drum.bump(this.#layoutRect(el), direction);
+        // The picture of the step before this one may still be on its way.
+        if (drum.version !== null && (!(await painted(compositor, drum.version, signal, this.#contentHeight())) || signal.aborted)) return false;
+        drum.arrived();
+        change.pending = false;
+        this.wake();
+        return false;
+      }
       if (signal.aborted) return true;
       change.rect = before ?? this.#layoutRect(el);
       change.ghosted = true;
+      drum?.turn(change.rect, direction, version);
       this.wake();
       if (!(await painted(compositor, version, signal, this.#contentHeight())) || signal.aborted) return true;
       change.pending = false;
+      drum?.arrived();
       this.wake();
       return true;
     } finally {
@@ -2452,25 +2468,29 @@ export class LoomStage extends ElementBase {
       for (const c of this.#changes) {
         if (!c.pending) active = true;
         const rect = c.kind === 'roll' && c.rect ? [c.rect[0] + 1, c.rect[1] + 1, c.rect[2] - 2, c.rect[3] - 2] : c.rect;
+        if (c.drum) {
+          // It turns while its new picture is made, too.
+          if (c.drum.step(dt)) active = true;
+          else if (!c.pending) c.done = true;
+          c.drum.push(scene);
+        }
         if (!rect) continue;
         if (c.pending) {
           if (c.ghosted) scene.push(GHOST, rect);
           continue;
         }
         if (Number.isNaN(c.start)) c.start = now;
-        const ms = c.kind === 'roll' ? ROLL_MS : UNFOLD_MS;
-        const k = clamp01((now - c.start) / ms);
         if (c.kind === 'roll') {
-          scene.push(ROLL, rect, [easeOutCubic(k), c.direction]);
           this.draw('rolled', scene, { el: c.el, rect, t: now - c.start, direction: c.direction });
         } else {
+          const k = clamp01((now - c.start) / UNFOLD_MS);
           // unfold: the new picture is uncovered top-down; fold: the old one shuts upward.
           const shown = rect[3] * (c.kind === 'unfold' ? easeOutCubic(k) : 1 - easeOutCubic(k));
           if (c.kind === 'unfold') scene.push(GHOST, [rect[0], rect[1] + shown, rect[2], rect[3] - shown]);
           else scene.push(GHOST, [rect[0], rect[1], rect[2], shown]);
           this.draw('unfold', scene, { el: c.el, rect, line: rect[1] + shown, k, opening: c.kind === 'unfold' });
+          if (k >= 1) c.done = true;
         }
-        if (k >= 1) c.done = true;
       }
       this.#changes = this.#changes.filter((c) => !c.done);
     }

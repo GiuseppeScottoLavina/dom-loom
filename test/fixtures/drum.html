@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Numbers that turn over</title>
+  <!-- test/drum.browser.mjs: only the digits that change turn, where they are in the field. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">import '/src/index.js';</script>
+  <style>
+    body { margin: 0; padding: 20px; background: #0a0e24; }
+    loom-stage { width: 460px; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .row input { width: 200px; font-size: 34px; }
+    #right { text-align: right; padding-right: 30px; }
+    #left { text-align: left; font-family: Georgia, serif; font-variant-numeric: proportional-nums; }
+  </style>
+</head>
+<body>
+  <loom-stage>
+    <div class="row"><input id="centre" type="number" value="1298" max="1301" aria-label="Centre"><button type="button" aria-controls="centre" data-step="1" aria-label="More">+</button></div>
+    <div class="row"><input id="right" type="number" value="418" aria-label="Right"><button type="button" aria-controls="right" data-step="1" aria-label="More">+</button></div>
+    <div class="row"><input id="left" type="number" value="2110" aria-label="Left"><button type="button" aria-controls="left" data-step="1" aria-label="More">+</button></div>
+  </loom-stage>
+</body>
+</html>
