@@ -59,6 +59,7 @@ async function letters(browser, path) {
     assert.equal(seen.glitches, 0, 'not the invalid glitch');
     assert.ok(!seen.sounds.includes('error'), 'no error sound');
     // The keyboard of a phone sends the whole word at each key: only the new letter tears.
+    await page.waitForTimeout(500); // the letters typed before have settled
     await field.evaluate((el) => { el.value = ''; el.style.textAlign = 'left'; window.seen.marks = []; });
     const keys = await page.context().newCDPSession(page);
     for (const text of ['F', 'Fo', 'Fox']) await keys.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });

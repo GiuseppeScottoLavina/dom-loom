@@ -336,8 +336,8 @@ defineStrings(<span class="tok-string">'de'</span>, {
         DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict
         Content-Security-Policy, and with Trusted Types:
       </p>
-      <pre><code>default-src 'none'; script-src 'self'; style-src 'self';
-img-src 'self' data:; font-src 'self'; connect-src 'self'</code></pre>
+      <figure class="code"><figcaption><span>HTTP header</span><button type="button" class="copy">Copy</button></figcaption><pre><code>Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self';
+  img-src 'self' data:; font-src 'self'; connect-src 'self'</code></pre></figure>
       <p>
         <code class="short">data:</code> is for the pictures DomLoom draws from, <code class="short">connect-src</code> for the polyfill, which reads
         the page’s own stylesheets, fonts and images again. When they come from another host, name it in

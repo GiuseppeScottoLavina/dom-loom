@@ -33,7 +33,7 @@ function highlightJs(code) {
   return out.replace(/\u0000([\ue000-\uf8ff])\u0000/g, (m, c) => kept[c.charCodeAt(0) - 0xe000]);
 }
 
-const LANGS = { html: 'HTML', css: 'CSS', js: 'JavaScript', sh: 'Terminal' };
+const LANGS = { html: 'HTML', css: 'CSS', js: 'JavaScript', sh: 'Terminal', http: 'HTTP header' };
 
 /** A code block with a label and a copy button (guide.js copies). */
 function codeBlock(source, lang) {

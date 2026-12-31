@@ -203,8 +203,10 @@ description: Install DomLoom, put your first form in a loom-stage, and learn wha
         DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict
         Content-Security-Policy, and with Trusted Types:
       </p>
-      <pre><code>default-src 'none'; script-src 'self'; style-src 'self';
-img-src 'self' data:; font-src 'self'; connect-src 'self'</code></pre>
+      <pre data-lang="http">
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self';
+  img-src 'self' data:; font-src 'self'; connect-src 'self'
+      </pre>
       <p>
         <code>data:</code> is for the pictures DomLoom draws from, <code>connect-src</code> for the polyfill, which reads
         the page's own stylesheets, fonts and images again. When they come from another host, name it in
