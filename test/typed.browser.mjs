@@ -134,18 +134,20 @@ async function run(name) {
     // Safari has a dot of its own for the system's font, and Firefox a font size for it that a canvas has not.
     await check('on the dot of a password in the font of the system', async () => on(await type('secret', 'm', 12, { value: 'Winter Heron', fontFamily: 'system-ui' })));
     await check('after an emoji in a password: one dot in Chrome, one for each of its parts in the others', async () => on(await type('secret', 'm', 18, { value: 'Win👍🏽ter👨‍👩‍👧' })));
-    await check('in a field of one line, in the font of the system', async () => on(await type('catch', 'm', 16, { value: 'Winter Heron Ltd', fontFamily: 'system-ui', textAlign: 'left' })));
-    await check('at the end of a text longer than its field of one line, which has scrolled', async () => {
-      const r = await type('catch', 'm', 61, { value: 'A name that is longer than its field, so that it scrolls away' });
-      assert.ok(r.scroll[0] > 20, `${r.scroll}`);
-      on(r, { left: false });
-    });
     await check('the copy of a password that is measured is not the password, and a script does not find it', async () => {
       const found = await browser.eval(() => {
         const copies = [...document.documentElement.children].filter((el) => el.localName === 'span');
         return { copies: copies.length, open: copies.some((el) => el.shadowRoot), text: copies.map((el) => el.textContent).join('') };
       });
       assert.deepEqual(found, { copies: 1, open: false, text: '' });
+    });
+    await check('in a field of one line, in the font of the system', async () => on(await type('catch', 'm', 16, { value: 'Winter Heron Ltd', fontFamily: 'system-ui', textAlign: 'left' })));
+    await check('at the end of a text longer than its field of one line, which has scrolled', async () => {
+      // The first letter scrolls it. (Where its text ends is for the browser to say: with a password in the page, Safari keeps room for a button there.)
+      await type('catch', 'm', 61, { value: 'A name that is longer than its field, so that it scrolls away' });
+      const r = await type('catch', 'w', 62);
+      assert.ok(r.scroll[0] > 20, `${r.scroll}`);
+      on(r, { left: false });
     });
     await check('in a long word broken over lines, in a field that has scrolled', async () => {
       const r = await type('long', 'x');
