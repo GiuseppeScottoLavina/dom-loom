@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A stage whose drawing outgrows its buffers (more than 128 lights, shards and flights at once) in the very frame that keeps the picture of the page before a transition no longer loses that frame. The GPU refused it, with `Buffer "domloom-reach" used in submit while destroyed` in the console. Since 0.9.5.
+
 ## 0.9.26 - 2026-12-31
 
 ### Added

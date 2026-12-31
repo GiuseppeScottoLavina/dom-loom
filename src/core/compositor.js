@@ -161,11 +161,11 @@ export function createCompositor(runtime, stage) {
       let reach;
       let reachBuffer;
       function createReach() {
-        reachBuffer?.destroy();
         reach = new Float32Array(itemBuffer.size / Float32Array.BYTES_PER_ELEMENT);
         reachBuffer = device.createBuffer({ label: 'domloom-reach', size: itemBuffer.size, usage: GPUUsage.STORAGE | GPUUsage.COPY_DST });
       }
       createReach();
+      const outgrown = []; // buffers that a frame not yet submitted reads
       const fieldBuffer = device.createBuffer({ size: FIELD_COLS * FIELD_ROWS * 2 * 4, usage: GPUUsage.STORAGE | GPUUsage.COPY_DST });
       const blank = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: TexUsage.TEXTURE_BINDING | TexUsage.RENDER_ATTACHMENT });
       const blankView = blank.createView();
@@ -530,6 +530,7 @@ export function createCompositor(runtime, stage) {
         },
         render(frame) {
           pace.frame();
+          for (const buffer of outgrown.splice(0)) buffer.destroy();
           // Idle intervals precede the next motion. During a running motion use
           // elapsed time even at low refresh rates; springs limit their own substeps.
           const dt = Number.isNaN(lastNow) ? 0 : Math.max((frame.now - lastNow) / 1000, 0);
@@ -560,14 +561,15 @@ export function createCompositor(runtime, stage) {
               // The host routes a failed draw to the stage's ordinary HTML fallback.
               throw new RangeError(`DomLoom: scene requires ${required} primitives, but this device supports ${maxItems} per stage`);
             }
-            const previous = itemBuffer;
+            const previous = [itemBuffer, reachBuffer];
             itemBuffer = createItemBuffer(Math.min(Math.max(required, scene.data.length / ITEM_FLOATS), maxItems));
             createReach();
             groups = new WeakMap();
             pictureGroups = new WeakMap();
             // Earlier frames have been submitted. WebGPU keeps their storage alive until completion.
-            // (The old picture taken in this frame has not: it reads the buffer still.)
-            if (!captures) previous.destroy();
+            // The old picture taken in this frame has not, and reads both: they go with the next one.
+            if (captures) outgrown.push(...previous);
+            else for (const buffer of previous) buffer.destroy();
           }
           lastNow = stage._needsFrames() ? frame.now : NaN;
           uniforms.fill(0);
@@ -717,6 +719,7 @@ export function createCompositor(runtime, stage) {
           itemBuffer.destroy();
           fieldBuffer.destroy();
           reachBuffer.destroy();
+          for (const buffer of outgrown.splice(0)) buffer.destroy();
         },
       };
     },

@@ -162,6 +162,27 @@ test('the item buffer grows across frames and gesture mapping stays tied to each
   assert.equal(grownBuffer.destroyed, true);
 });
 
+test('buffers that grow in the frame that takes the old picture stay until that frame has gone to the GPU', async () => {
+  const device = gpu();
+  const { draw, instance, stage } = await mount(device);
+  stage.scene.push(SHIFT, [0, 0, 50, 50], [2, 0]);
+  draw();
+  const taken = stage.compositor.captureGhost();
+  while (stage.scene.count < 200) stage.scene.push(GHOST, [60, 60, 1, 1]);
+  const before = device.log.groups.length;
+  draw();
+  await taken;
+  // The first group of that frame draws the picture again: it reads the buffers as they were.
+  const [picture, scene] = device.log.groups.slice(before).map((group) => [3, 6].map((index) => group.entries.find((entry) => entry.binding === index).resource.buffer));
+  assert.ok(scene.every((buffer, i) => buffer.size > picture[i].size), 'the frame itself has larger ones');
+  assert.deepEqual(picture.map((buffer) => buffer.destroyed), [false, false]);
+  draw();
+  assert.deepEqual(picture.map((buffer) => buffer.destroyed), [true, true]);
+  assert.deepEqual(scene.map((buffer) => buffer.destroyed), [false, false]);
+  instance.destroy();
+  assert.deepEqual(scene.map((buffer) => buffer.destroyed), [true, true]);
+});
+
 test('a new device fits a previously grown scene up to its binding or allocation limit', async () => {
   const stage = stageFixture();
   const { scene } = stage;
