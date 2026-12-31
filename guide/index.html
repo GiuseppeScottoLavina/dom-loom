@@ -341,7 +341,8 @@ defineStrings(<span class="tok-string">'de'</span>, {
       <p>
         <code class="short">data:</code> is for the pictures DomLoom draws from, <code class="short">connect-src</code> for the polyfill, which reads
         the page’s own stylesheets, fonts and images again. When they come from another host, name it in
-        <code class="short">connect-src</code> too. A <code class="short">style</code> attribute in your own markup needs <code class="short">'unsafe-inline'</code>
+        <code class="short">connect-src</code> too. A picture from <code class="short">URL.createObjectURL()</code> inside a stage needs
+        <code class="short">blob:</code> in both <code class="short">img-src</code> and <code class="short">connect-src</code>. A <code class="short">style</code> attribute in your own markup needs <code class="short">'unsafe-inline'</code>
         in <code class="short">style-src</code>, or <code class="short">el.style.setProperty()</code> from your script. What people type is yours to
         handle: put it in the page with <code class="short">textContent</code>, or escape it.
       </p>

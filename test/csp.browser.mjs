@@ -94,6 +94,15 @@ async function run(name) {
       })) };
     } finally { await browser.close(); }
   };
+  /** The colour a stage draws where the page shows a picture that it has made itself (blob:). */
+  const picture = async (policy) => {
+    const browser = await openBrowser(name, { width: 700, height: 800 });
+    try {
+      await browser.goto(await serve(policy));
+      await sleep(2000);
+      return await browser.eval(() => window.picture());
+    } finally { await browser.close(); }
+  };
   const same = (a, b) => {
     const off = a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 60 ? 1 : 0), 0);
     assert.ok(off <= 8, `${off} of ${a.length} squares are not the same`);
@@ -114,6 +123,14 @@ async function run(name) {
       same(free.after, page.after);
     });
   }
+  await check('a picture the page makes is drawn with blob: in img-src and connect-src', async () => {
+    const shown = POLICY.replace('data:', 'data: blob:');
+    const [r, g, b] = await picture(shown.replace("connect-src 'self'", "connect-src 'self' blob:"));
+    assert.ok(g > 200 && r < 60 && b < 60, `drawn: ${[r, g, b]}`);
+    if (name === 'chrome') return;
+    const [, without] = await picture(shown);
+    assert.ok(without < 200, 'and the polyfill needs the second');
+  });
   // That this test would see it: the polyfill draws through data: images.
   if (name !== 'chrome') await check('without data: images the refusal is seen, and the page stays plain HTML', () => {
     assert.ok(less.refused.some((line) => line.startsWith('img-src')), JSON.stringify(less.refused));

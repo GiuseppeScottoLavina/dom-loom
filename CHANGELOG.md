@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- The README and the guide say that a `blob:` picture inside a stage needs `blob:` in `connect-src` as well as in `img-src`. In 0.9.27 they said that `blob:` is not needed: such a picture was missing from the drawing on the polyfill path.
+
 ## 0.9.27 - 2026-12-31
 
 ### Added

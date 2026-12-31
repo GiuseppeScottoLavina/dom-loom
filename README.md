@@ -278,7 +278,7 @@ With `prefers-reduced-motion`, springs snap, transitions swap at once and nothin
 
 ## Security
 
-DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict Content-Security-Policy, with no `'unsafe-inline'`, `'unsafe-eval'` or `blob:`:
+DomLoom sends nothing anywhere, stores nothing, and never turns text into markup or code. It works under a strict Content-Security-Policy, with no `'unsafe-inline'` or `'unsafe-eval'`:
 
 ```text
 Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'
@@ -286,6 +286,7 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
 
 - `data:` in `img-src` is for the pictures DomLoom draws from. Without it a stage on the polyfill path stays plain HTML.
 - `connect-src` is for the polyfill, which reads the page's own stylesheets, fonts and images again to draw them. When they come from another host, name that host here too, and have it answer with CORS.
+- A picture from `URL.createObjectURL()` inside a stage needs `blob:` in `img-src` and in `connect-src`: the polyfill reads it again too. With the first alone it shows on Chrome's own HTML-in-Canvas, and is missing from the drawing everywhere else.
 - `require-trusted-types-for 'script'` works as well.
 - On the polyfill path, Chrome and Safari can report a refused inline style in the console when a page stage turns with stages inside. The picture is the same; the polyfill 1.1.22 does it.
 - A `style="…"` attribute in your own markup, such as the `--of` of a vessel's layers, needs `'unsafe-inline'` in `style-src`, or `el.style.setProperty()` from your script.
