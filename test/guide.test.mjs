@@ -23,7 +23,7 @@ const missing = (words) => [...words].filter((word) => !says(word)).sort();
 // who uses DomLoom has to know it: otherwise the guide says it.
 const OWN = {
   attributes: ['data-dragged', 'data-draws', 'data-for-select', 'data-gliding', 'data-loom-active', 'data-loom-float', 'data-loom-list', 'data-loom-sky', 'data-over', 'data-unanchored'],
-  platform: ['aria-activedescendant', 'aria-autocomplete', 'aria-description', 'aria-disabled', 'aria-invalid', 'aria-live', 'aria-orientation', 'aria-required', 'contenteditable', 'drawable', 'inert'],
+  platform: ['aria-activedescendant', 'aria-autocomplete', 'aria-description', 'aria-disabled', 'aria-invalid', 'aria-live', 'aria-orientation', 'aria-required', 'clip-path', 'contenteditable', 'drawable', 'inert'],
   polyfill: ['framecap', 'livefirst'],
   events: ['loom-behaviors', 'loom-primitives', 'loom-skin', 'loom-styles'],
   variables: ['--loom-charge', '--loom-fill', '--loom-round', '--loom-split', '--loom-swap-y', '--loom-value', '--loom-from'],

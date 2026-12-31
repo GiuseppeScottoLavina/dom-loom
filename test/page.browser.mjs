@@ -948,7 +948,8 @@ async function run(path, browser, url) {
         }, { stay: true });
         if (by === 'scroll') {
           while (!view.querySelector(':scope > .loom-canvas .loom-source')) await new Promise((resolve) => setTimeout(resolve));
-          scrollBy({ top: far.getBoundingClientRect().top - 200, behavior: 'instant' });
+          // More than a screen: the canvas has to stay on it, or its picture does not come.
+          scrollBy({ top: 1130, behavior: 'instant' });
         }
         await new Promise((resolve) => setTimeout(resolve, 700));
         Object.assign(seen, { then: opacity('far'), drawn, turning: view.dataset.renderer, focused: document.activeElement === far.querySelector('input') });
@@ -957,7 +958,7 @@ async function run(path, browser, url) {
         return { ...seen, box: [r.x, r.y, r.width, r.height] };
       }, by);
       assert.deepEqual([r.near, r.far, r.then, r.focused], ['1', by === 'update' ? '0' : '1', '1', true], `${by}: ${JSON.stringify(r)}`);
-      assert.ok(by === 'scroll' || r.drawn >= 1, `${by}: drawn in the canvas of the view: ${r.drawn}`);
+      assert.ok(r.drawn >= 1, `${by}: drawn in the canvas of the view: ${r.drawn}`);
       await turn.evaluate(async () => {
         await window.__turned;
         document.querySelector('#gap').style.height = '1200px';
@@ -999,6 +1000,172 @@ async function run(path, browser, url) {
     assert.ok(r.ended > 0 && r.ended < 1000, `the inner transition ended after ${r.ended} ms`);
     assert.ok(r.during >= 1, `the stage was drawn with its change during the turn: ${r.during}`);
     assert.ok(r.same && r.renderer === 'webgpu' && r.height < 1, JSON.stringify(r));
+    await turn.close();
+  });
+
+  // While Chrome holds the stage alone, a stage in it that takes a new picture may lose what comes before an
+  // element with a clip-path (a heading for screen readers). And it scrolls the window to a focused control
+  // that is out of sight.
+  if (path === 'native') await check(`${path}: the stages in the view that leaves keep all that they show, and the view stays where it is with a focused control out of sight`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => {
+      const row = (name) => `<tr style="background:#e8f4ff;color:#0a0e24"><td style="padding:10px 60px">${name}</td><td><button type="button">Remove</button></td></tr>`;
+      const table = `<table><caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Flours</caption>${row('Maize flour')}${row('Soya flour')}</table>`;
+      const panel = (id) => `<loom-stage id="${id}" style="display:block">${table}</loom-stage>`;
+      document.querySelector('#lab').innerHTML = `${panel('first')}<div style="height:40px"></div>${panel('second')}<div id="plain">${table}</div><div style="height:1400px"></div><button type="button" id="end">Show the cost</button>`;
+      scrollTo(0, 0);
+    });
+    await turn.waitForTimeout(1200);
+    const cdp = await turn.context().newCDPSession(turn);
+    let last = null;
+    cdp.on('Page.screencastFrame', (f) => {
+      last = f.data;
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    // How much of each panel is bright: its rows.
+    const bright = () => turn.evaluate(async (png) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      c.drawImage(bitmap, 0, 0);
+      return window.__panels.map(([x, y, width, height]) => {
+        const { data } = c.getImageData(x, y, width, height);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2] > 500;
+        return n;
+      });
+    }, last);
+    for (const focused of [false, true]) {
+      const top = await turn.evaluate((focused) => {
+        document.querySelector('#first button').focus();
+        document.activeElement.blur();
+        if (focused) document.querySelector('#end').focus({ preventScroll: true });
+        window.__panels = ['first', 'second', 'plain'].map((id) => document.querySelector(`#${id}`).getBoundingClientRect()).map((r) => [r.x, r.y, r.width, r.height].map(Math.round));
+        return window.__panels[0][1];
+      }, focused);
+      await turn.waitForTimeout(400);
+      const before = await bright();
+      const at = await turn.evaluate(async () => {
+        const view = document.querySelector('#view');
+        const first = document.querySelector('#first');
+        // A panel that is painted again just then, as by a button that is let go.
+        view.startViewTransition = function (update) {
+          delete view.startViewTransition;
+          const held = view.startViewTransition(update);
+          first.querySelector('td').style.outline = '1px solid #e8f4ff';
+          return held;
+        };
+        let at;
+        await new Promise((resolve) => {
+          window.__turned = view.transition(async () => {
+            at = Math.round(first.getBoundingClientRect().top);
+            resolve();
+            await new Promise((go) => (window.__go = go));
+          }, { stay: true });
+        });
+        return at;
+      });
+      await turn.waitForTimeout(250);
+      const during = await bright();
+      const kept = await turn.evaluate(async () => {
+        const kept = document.activeElement === document.querySelector('#end');
+        window.__go();
+        await window.__turned;
+        return kept;
+      });
+      assert.equal(at, top, `where the first panel is in the turn${focused ? ', with the focus on a button out of sight' : ''}`);
+      assert.ok(before.every((n) => n > 4000), `bright pixels of the panels at rest: ${before}`);
+      assert.ok(during.every((n, i) => Math.abs(n - before[i]) < before[i] * 0.03), `bright pixels of the panels at rest ${before}, in the turn ${during}`);
+      assert.equal(kept, focused, 'the focus is where it was');
+    }
+    // What changes in one meanwhile is seen when the update has run.
+    await turn.evaluate(async () => {
+      const first = document.querySelector('#first');
+      await document.querySelector('#view').transition(() => first.querySelectorAll('tr')[0].remove(), { stay: true });
+      window.__panels = [first.getBoundingClientRect()].map((r) => [r.x, r.y, r.width, r.height].map(Math.round));
+    });
+    await turn.waitForTimeout(500);
+    const [left] = await bright();
+    assert.ok(left > 2000, `bright pixels of the row that is left: ${left}`);
+    await cdp.send('Page.stopScreencast');
+    await turn.close();
+  });
+
+  // In a stage that Chrome holds alone some styles of the view wiped out a part of its picture, or took the
+  // tab down (see src/core/clips.js): the elements get an opacity of their own meanwhile, or the page is held.
+  if (path === 'native') await check(`${path}: a view with clipped or blended elements turns whole, and they are left as they were`, async () => {
+    const turn = await open(browser, url);
+    turn.on('pageerror', (e) => errors.push(e.message));
+    await turn.evaluate(() => {
+      document.head.insertAdjacentHTML('beforeend', `<style>
+        .row { padding: 10px; background: #e8f4ff; color: #0a0e24 }
+        .cut { clip-path: inset(1px) }
+        .dim { opacity: 0.9; & .deep { clip-path: inset(2px) } }
+        .tip::before { content: ''; display: block; height: 12px; background: #fff; clip-path: inset(2px) }
+        @media all { .lit { mix-blend-mode: screen } }
+        @keyframes uncover { from { clip-path: circle(40%) } to { clip-path: circle(90%) } }
+        .lands { animation: uncover 9s linear }
+      </style>`);
+      window.__held = [];
+      for (const [name, proto] of [['page', Document.prototype], ['stage', Element.prototype]]) {
+        const start = proto.startViewTransition;
+        proto.startViewTransition = function (...args) {
+          window.__held.push(name);
+          return start.apply(this, args);
+        };
+      }
+    });
+    const cdp = await turn.context().newCDPSession(turn);
+    let last = null;
+    cdp.on('Page.screencastFrame', (f) => {
+      last = f.data;
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+    const rows = '<div class="row">Maize flour</div><div class="row">Soya flour</div>';
+    const icon = '<svg width="40" height="40"><clipPath id="c"><path d="M0 0h30v30H0z"/></clipPath><g opacity="0.5"><g clip-path="url(#c)"><rect width="40" height="40" fill="#fff"/></g></g></svg>';
+    for (const [name, html, inStage, inView] of [
+      ['clipped', `${rows}<p class="cut">Cut</p>`, 'stage', 'stage'],
+      ['clipped by its own style', `${rows}<p style="clip-path: inset(1px)">Cut</p>`, 'stage', 'stage'],
+      ['clipped in a dim box', `<div class="dim">${rows}<p class="deep">Cut</p></div>`, 'stage', 'stage'],
+      ['clipped by an animation in a dim box', `<div class="dim">${rows}<p class="lands">Cut</p></div>`, 'stage', 'stage'],
+      ['a clipped ::before', `${rows}<p class="tip">Cut</p>`, 'stage', 'page'],
+      ['an icon clipped in a dim group', rows + icon, 'page', 'page'],
+      ['blended', `${rows}<p class="lit">Lit</p>`, 'page', 'page'],
+    ]) for (const [where, held] of [['a stage', inStage], ['the view', inView]]) {
+      const label = `${name}, in ${where}`;
+      await turn.evaluate(([html, where]) => {
+        document.querySelector('#lab').innerHTML = where === 'a stage' ? `<loom-stage id="box" style="display:block">${html}</loom-stage>` : `<div id="box">${html}</div>`;
+        window.__held.length = 0;
+      }, [html, where]);
+      await turn.waitForTimeout(where === 'a stage' ? 1100 : 250);
+      const bright = () => turn.evaluate(async (png) => {
+        const r = document.querySelector('#box').getBoundingClientRect();
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        c.drawImage(bitmap, 0, 0);
+        const { data } = c.getImageData(r.x, r.y, r.width, r.height);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2] > 500;
+        return n;
+      }, last);
+      const styles = () => turn.evaluate(() => [...document.querySelectorAll('#box *:not(canvas, .loom-source)')].map((el) => el.hasAttribute('style') + el.style.cssText).join());
+      const [before, were] = [await bright(), await styles()];
+      await turn.evaluate(() => new Promise((resolve) => {
+        window.__turned = document.querySelector('#view').transition(() => {
+          resolve();
+          return new Promise((go) => (window.__go = go));
+        }, { stay: true });
+      }));
+      assert.equal(await styles(), were, `${label}: the inline styles, once the update runs`);
+      await turn.waitForTimeout(200);
+      const during = await bright();
+      await turn.evaluate(() => (window.__go(), window.__turned));
+      assert.ok(before > 10000, `${label}: bright pixels at rest: ${before}`);
+      assert.ok(Math.abs(during - before) < before * 0.03, `${label}: bright pixels at rest ${before}, in the turn ${during}`);
+      assert.deepEqual(await turn.evaluate(() => window.__held), [held], `${label}: what was held`);
+    }
     await turn.close();
   });
 
