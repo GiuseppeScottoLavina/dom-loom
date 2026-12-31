@@ -252,6 +252,8 @@ figure.code pre {
     linear-gradient(to right, rgb(127 240 255 / 0.2), transparent) left / 20px 100% no-repeat,
     linear-gradient(to left, rgb(127 240 255 / 0.2), transparent) right / 20px 100% no-repeat;
 }
+/* One that scrolls (guide.js gives it a tabindex) has its bar at once: with `auto`, Safari makes room for it only at a later layout, and what is below moves. */
+figure.code pre[tabindex] { overflow-x: scroll; }
 figure.code code { padding: 0; background: none; color: var(--text); font: 450 0.875rem/1.65 var(--mono); font-variant-ligatures: none; overflow-wrap: normal; }
 .tok-tag { color: var(--holo); }
 .tok-attr { color: var(--warn); }
