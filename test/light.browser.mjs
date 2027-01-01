@@ -176,6 +176,39 @@ async function run(name) {
       assert.deepEqual([soft.landed, hard.landed, soft.left, hard.left], [true, true, false, false]);
     });
 
+    await check('the light runs around its target as it is: a ring is round, a button is not', async () => {
+      const r = await browser.eval(async () => {
+        const c = Object.assign(document.createElement('canvas'), { width: 12, height: 12 }).getContext('2d', { willReadFrequently: true });
+        const around = async (to) => { // the most light seen at the middle of its upper side, and at its corner
+          const sky = document.querySelector('[data-loom-sky]');
+          const most = { side: 0, corner: 0 };
+          let on = true;
+          const look = () => {
+            if (!on) return;
+            requestAnimationFrame(look);
+            if (sky.dataset.loomSky !== 'open') return;
+            const box = to.getBoundingClientRect(), at = sky.getBoundingClientRect(), k = sky.width / at.width;
+            for (const [name, x, y] of [['side', box.left + box.width / 2 - 6, box.top - 9], ['corner', box.left - 9, box.top - 9]]) {
+              c.clearRect(0, 0, 12, 12);
+              c.drawImage(sky, (x - at.left) * k, (y - at.top) * k, 12 * k, 12 * k, 0, 0, 12, 12);
+              most[name] = Math.max(most[name], ...c.getImageData(0, 0, 12, 12).data.filter((_, i) => i % 4 === 0));
+            }
+          };
+          const landed = await trail($$('.price')[2], to, { color: '#ffbf5b', power: 0.5, burst: 0, duration: 400 });
+          requestAnimationFrame(look); // only what comes once it has landed
+          await new Promise((resolve) => setTimeout(resolve, 260));
+          on = false;
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          return { landed, ...most };
+        };
+        const ring = $('[vessel][ring]');
+        return { ring: await around(ring), button: await around($('#by')) };
+      });
+      assert.ok(r.ring.landed && r.button.landed);
+      assert.ok(r.ring.side > 100 && r.ring.corner < r.ring.side / 3, `a ring: ${JSON.stringify(r.ring)}`);
+      assert.ok(r.button.side > 100 && r.button.corner > r.button.side / 2, `a button: ${JSON.stringify(r.button)}`);
+    });
+
     await check('many trails that leave one after the other size their canvas once', async () => {
       const r = await browser.eval(async () => {
         const sky = document.querySelector('[data-loom-sky]');

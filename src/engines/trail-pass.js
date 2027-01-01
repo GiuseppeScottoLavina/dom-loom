@@ -1,10 +1,11 @@
 // A streak of light on the canvas of the flights (sky.js). It carries no pixels of the page: how far
 // it is says everything, and the vertex shader works out the rest. One pipeline and one draw for
 // its ribbon, its head, the rims of the source and of the target, the sparks it sheds and those it
-// throws as it lands: a frame costs a uniform of 96 bytes.
+// throws as it lands: a frame costs a uniform of 112 bytes.
 const STEPS = 48; // pieces of the ribbon, along
 const SPARKS = 72; // on the way, for a power of 1
 const THROWN = 80; // as it lands, for a whole burst
+const SQUARE = 10; // px: the corners of the light around an element that has none of its own (a figure, a text)
 const TAIL = 420; // ms after the landing, for the tail to come in and the target's rim to go dark
 const SPLASH = 460; // ms more that a whole burst takes
 
@@ -16,6 +17,7 @@ struct Flight {
   time: vec4f,  // the flight 0..1 until it lands, its tail coming in 0..1, ms since it left, ms since it landed
   color: vec4f, // and how many sparks it sheds
   more: vec4f,  // size (1 for a power of 1), burst 0..1, the burst's time 0..1
+  round: vec4f, // the corners of the source and of the target, px
 }
 @group(0) @binding(0) var<uniform> f: Flight;
 
@@ -75,7 +77,9 @@ fn thrown(to: Out, corner: vec2f, n: f32) -> Out {
   if (age <= 0.0 || age >= 1.0) { return to; }
   let angle = 6.28318 * rand(n);
   let out = vec2f(cos(angle), sin(angle));
-  let edge = middle(f.b) + (0.5 * f.b.zw + 6.0) * clamp(out * 1.5, vec2f(-1.0), vec2f(1.0));
+  let half = 0.5 * f.b.zw + 6.0;
+  let bow = min(f.round.y + 6.0, min(half.x, half.y));
+  let edge = middle(f.b) + (half - bow) * clamp(out * 1.5, vec2f(-1.0), vec2f(1.0)) + out * bow;
   let far = rand(n + 0.1);
   let go = (out * vec2f(0.75, 1.0) + along(1.0) * 0.35) * (20.0 + 110.0 * far * far) * (0.35 + 0.65 * f.more.y) * f.more.x;
   let gone = 1.0 - pow(1.0 - age, 2.8);
@@ -115,15 +119,16 @@ fn thrown(to: Out, corner: vec2f, n: f32) -> Out {
       let k = smoothstep(0.02, 0.34, t);
       c = mix(middle(f.a), c, k);
       half = (0.5 * f.a.zw + 4.0) * (1.0 - k);
-      radius = mix(min(10.0, min(half.x, half.y)), min(half.x, half.y), k);
+      radius = mix(min(f.round.x + 4.0, min(half.x, half.y)), min(half.x, half.y), k);
       pad = 24.0;
       on = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.24, 0.36, t));
     } else if (out.kind == HEAD) {
       on = smoothstep(0.08, 0.3, t) * (1.0 - smoothstep(0.0, 0.45, after));
     } else {
       c = middle(f.b);
-      half = 0.5 * f.b.zw + 7.0 * (1.0 - pow(1.0 - after, 3.0));
-      radius = min(min(half.x, half.y), 10.0);
+      let wider = 7.0 * (1.0 - pow(1.0 - after, 3.0));
+      half = 0.5 * f.b.zw + wider;
+      radius = min(min(half.x, half.y), f.round.y + wider);
       pad = 30.0 + reach() + 18.0 * f.more.y;
       on = select(0.0, pow(1.0 - after, 2.2), after > 0.0);
       if (after <= 0.0 || (on <= 0.0 && f.more.y * (1.0 - f.more.z) <= 0.0)) { return out; }
@@ -239,29 +244,36 @@ export function warmTrail(device, format) {
 
 /**
  * One trail: what sky.js asks of a flight's pass. `flown`: ms until it lands; `power` 0.4..2.5 and
- * `burst` 0..1. `ms` is all it lasts, `lands` the part of that after which it has landed, `margin`
+ * `burst` 0..1; `corners` of the source and of the target, each [px, part of its shorter side]. `ms` is all it lasts, `lands` the part of that after which it has landed, `margin`
  * the room its light takes around the way.
  */
 export class TrailPass {
-  constructor(device, format, { color, flown, power = 1, burst = 0 }) {
+  constructor(device, format, { color, flown, power = 1, burst = 0, corners = [[0, 0], [0, 0]] }) {
     const formats = formatsOf(device);
     let pipeline = formats.get(format);
     if (!pipeline || pipeline.then) formats.set(format, pipeline = device.createRenderPipeline(describe(device, format)));
     const size = power ** 0.6;
     const ms = flown + TAIL + SPLASH * burst;
     const sheds = Math.round(SPARKS * power);
-    Object.assign(this, { device, format, pipeline, ms, flown, lands: flown / ms, burst,
+    Object.assign(this, { device, format, pipeline, ms, flown, lands: flown / ms, burst, corners,
       count: STEPS + 3 + sheds + Math.round(THROWN * burst * size),
       margin: Math.ceil(Math.max(96 * size, burst ? (70 + 90 * burst) * size : 0)) });
-    this.data = new Float32Array(24);
+    this.data = new Float32Array(28);
     this.data.set([0, 0, 0, Math.random() * 40], 8);
     this.data.set([...color, sheds, size, burst], 16);
     this.buffer = device.createBuffer({ label: 'domloom-trail', size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.buffer } }] });
   }
 
+  /** The corners of the source (0) or of the target (1), px, in the size it has now. */
+  round(end, [, , w, h]) {
+    const [px, part] = this.corners[end];
+    return px + part * Math.min(w, h) || SQUARE;
+  }
+
   update(to, progress, bend) {
     this.data.set(to, 4);
+    this.data[25] = this.round(1, to);
     this.data[10] = bend;
     const since = progress * this.ms;
     const after = Math.max(since - this.flown, 0);
@@ -271,6 +283,7 @@ export class TrailPass {
 
   drawAt(pass, a, w, h) {
     this.data.set(a, 0);
+    this.data[24] = this.round(0, a);
     this.data[8] = w;
     this.data[9] = h;
     this.device.queue.writeBuffer(this.buffer, 0, this.data);

@@ -8,6 +8,12 @@ import { TrailPass, warmTrail } from '../engines/trail-pass.js';
 
 /** Over the page, so as many frames a second as the page allows, whatever a stage asks for itself. */
 const fpsOf = (doc) => Math.max(parseInt(doc.documentElement.getAttribute('fps') ?? '', 10) || 0, 0);
+/** The corners of an element, [px, part of its shorter side]: the light runs around it as it is. A ring is round. */
+function cornersOf(el) {
+  if (el.matches('[vessel][ring]')) return [0, 0.5];
+  const [, size, unit] = getComputedStyle(el).borderTopLeftRadius.match(/^([\d.]+)(px|%)/) ?? [];
+  return unit === '%' ? [0, size / 100] : [Number(size) || 0, 0];
+}
 const between = (value, or, min, max) => (Number.isFinite(value) ? Math.min(Math.max(value, min), max) : or);
 
 /** The program of the trail and its canvas are ready before the first one: as soon as a stage has the GPU. */
@@ -46,6 +52,7 @@ export function trail(from, to, { color, duration, delay, power, burst, signal }
     try {
       pass = new TrailPass(device, format, {
         color: rgbOf(color, from), flown: between(duration, 700, 200, 3000), power: between(power, 1, 0.4, 2.5), burst: between(burst, 0.3, 0, 1),
+        corners: [cornersOf(from), cornersOf(to)],
       });
     } catch (error) {
       console.warn('DomLoom could not draw a trail', error);
