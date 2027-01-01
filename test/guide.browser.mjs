@@ -278,8 +278,8 @@ async function run(path, browser, url) {
           await click(page, '#open-quay');
           await page.waitForTimeout(900);
           await click(page, '#quay-dialog [value=load]');
-          await page.waitForSelector('[data-loom-sky]:popover-open', { state: 'attached', timeout: 1000 });
-          await page.waitForSelector('[data-loom-sky]:popover-open', { state: 'detached', timeout: 3000 });
+          await page.waitForSelector('[data-loom-sky=open]', { state: 'attached', timeout: 1000 });
+          await page.waitForSelector('[data-loom-sky=open]', { state: 'detached', timeout: 3000 });
           assert.match(await text('#crossing-example li:last-child'), /Salt, 40 kg/);
           const shape = await page.locator('#organic-example path').getAttribute('d');
           await drawn('organic', () => click(page, '#organic-example label:nth-of-type(3)'));

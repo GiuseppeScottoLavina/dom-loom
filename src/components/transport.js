@@ -47,7 +47,7 @@ class Transfers {
     if (to.isConnected && !s.source.contains(to)) {
       const pass = this.pass.fork();
       if (!pass.capture(a)) return Promise.resolve(false);
-      return new Promise(resolve => this.cross({ pass, place, to, ms, delay, signal, resolve }));
+      return new Promise(resolve => this.cross({ pass, place, from, to, ms, delay, signal, resolve }));
     }
     this.finish(false);
     if (!this.pass.capture(a)) return Promise.resolve(false);
@@ -68,7 +68,7 @@ class Transfers {
   }
 
   // To an element of another stage, or of the page.
-  cross({ pass, place, to, ms, delay, signal, resolve }) {
+  cross({ pass, place, from, to, ms, delay, signal, resolve }) {
     if (!place) {
       pass.clear();
       return resolve(false);
@@ -78,7 +78,7 @@ class Transfers {
     const land = () => goal?._holdArrival?.(to, false);
     const cancel = () => sky.end(flight, false);
     const flight = {
-      pass, a: place, ms, land, device: pass.device, format: pass.format, start: null, fps: this.stage.fps,
+      pass, ends: [from, to], a: place, ms, land, device: pass.device, format: pass.format, start: null, fps: this.stage.fps,
       delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
       to: () => document.hidden ? null : placeOf(to),
       done(completed) {

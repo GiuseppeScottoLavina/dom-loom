@@ -20,12 +20,13 @@ async function fly({ from, to, options = {}, ms = 1600, shut }) {
   const seen = [];
   const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   const start = performance.now();
-  let on = true;
+  let on = true, lifted = false;
   const look = () => {
     if (!on) return;
     requestAnimationFrame(look);
     const sky = document.querySelector('[data-loom-sky]');
-    if (!sky?.matches(':popover-open')) return;
+    if (sky?.dataset.loomSky !== 'open') return;
+    lifted ||= sky.matches(':popover-open');
     const w = Math.max(1, Math.round(sky.width / 8)), h = Math.max(1, Math.round(sky.height / 8));
     Object.assign(c.canvas, { width: w, height: h });
     c.drawImage(sky, 0, 0, w, h);
@@ -50,7 +51,7 @@ async function fly({ from, to, options = {}, ms = 1600, shut }) {
   const answer = await flown;
   await new Promise((resolve) => setTimeout(resolve, Math.max(ms - (performance.now() - start), 0)));
   on = false;
-  return { ...answer, ...places, seen, left: Boolean(document.querySelector('[data-loom-sky]:popover-open')) };
+  return { ...answer, ...places, seen, lifted, left: Boolean(document.querySelector('[data-loom-sky=open], [data-loom-sky]:popover-open')) };
 }
 
 /** In the page: how the pixels of an element change while `run` lights it, and whether they come back. */
@@ -124,7 +125,8 @@ async function run(name) {
     await check('a trail goes from a price to a total of another stage, says when it lands, and leaves nothing', async () => {
       const r = await browser.eval(fly, { from: '#rows .row:nth-child(2) .price', to: '#total', options: { color: '#ffbf5b', duration: 700 } });
       assert.equal(r.landed, true);
-      assert.ok(r.at >= 690 && r.at < 900, `it landed after ${r.at} ms`);
+      assert.ok(r.at >= 680 && r.at < 900, // counted from its first frame, whose time may be just before the call
+         `it landed after ${r.at} ms`);
       const lit = r.seen.filter((s) => s.lit);
       assert.ok(lit.length > 15, `${lit.length} frames with light`);
       const whole = Math.hypot(r.from[0] - r.to[0], r.from[1] - r.to[1]);
@@ -136,6 +138,7 @@ async function run(name) {
       const half = bright.find((s) => s.t > r.at * 0.5);
       assert.ok(half.from > 20 && half.to > whole * 0.2, `and is on the way in between: ${JSON.stringify(half)}`);
       assert.equal(r.left, false, 'its canvas is shut');
+      assert.equal(r.lifted, false, 'over the page it is not in the top layer: going out of it cost a slow frame');
     });
 
     await check('it goes on when the dialog it leaves from shuts', async () => {
@@ -150,6 +153,17 @@ async function run(name) {
       assert.equal(r.left, false);
     });
 
+    await check('with a dialog open it is over it, in the top layer, and out of it after', async () => {
+      const shown = await browser.eval(async () => {
+        document.querySelector('dialog').showModal();
+        await document.querySelector('dialog loom-stage').ready;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }).then(() => browser.eval(fly, { from: '#dialog-price', to: '#add', options: { color: '#ffbf5b' } }));
+      await browser.eval(() => document.querySelector('dialog').close());
+      assert.deepEqual([shown.landed, shown.lifted, shown.left], [true, true, false]);
+      await sleep(300);
+    });
+
     await check('no trail to what is not in sight, nor after an abort; each says so', async () => {
       const r = await browser.eval(async () => {
         const [from] = $$('.price');
@@ -162,7 +176,7 @@ async function run(name) {
         const answers = [await trail(from, gone), await trail(gone, from), await trail(from, from), await trail(from, null), await trail(from, hidden), await cut];
         hidden.remove();
         await new Promise((resolve) => setTimeout(resolve, 100));
-        return { answers, left: Boolean($('[data-loom-sky]:popover-open')) };
+        return { answers, left: Boolean($('[data-loom-sky=open], [data-loom-sky]:popover-open')) };
       });
       assert.deepEqual(r, { answers: [false, false, false, false, false, false], left: false });
     });

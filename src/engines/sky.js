@@ -1,11 +1,20 @@
 // Flights between two stages, or from a stage to any element of the page. Neither stage can
 // draw them, and either may shut on the way (a dialog that has done its work): they have a
-// canvas of their own over the page, above its dialogs, as large as the way they go and open
-// for as long as they last. It takes no press and says nothing.
+// canvas of their own over the page, above its dialogs, as large as the way they go for as long
+// as they last, and one clear pixel after. It takes no press and says nothing.
 const MARGIN = 96; // px around the way, for the bow of the streams and their glow
 const STEP = 64; // the canvas grows by whole steps: a new size costs a frame its time
 const EARLY = 2; // ms: a frame this much before its turn is on time
 const LANDS = .6; // of a flight: the first grains touch down just after (see particle-pass.js)
+// What is over the page and its z-indexes: the canvas itself may be there too.
+const OVER = ':modal, :fullscreen, :popover-open:not([data-loom-sky])';
+const REST = { left: '0', top: '0', width: '1px', height: '1px' };
+
+/** Is it in a dialog or a menu that is open, or in a shadow tree that is? */
+function over(el) {
+  for (let node = el; node; node = node.assignedSlot ?? node.parentNode ?? node.host) if (node.matches?.(OVER)) return true;
+  return false;
+}
 
 export class Sky {
   constructor(document) {
@@ -16,7 +25,7 @@ export class Sky {
   }
 
   /**
-   * f: { pass, device, format, a, to(): rect or null, start, delay, ms, bend, land(), done(completed) },
+   * f: { pass, device, format, ends: [from, to], a, to(): rect or null, start, delay, ms, bend, land(), done(completed) },
    * and if given lands (the part of the flight after which it lands) and fps (the most frames a second).
    */
   add(f) {
@@ -36,20 +45,26 @@ export class Sky {
   }
 
   /**
-   * The canvas, in the page and shut. It stays there: one more element in the page has the browser
-   * work out the styles of all of it again (up to 50 ms on an iPad, in the first frame of a flight),
-   * and opening one that is there costs nothing.
+   * The canvas, in the page and at rest: one clear pixel. It stays there: one more element in the page
+   * has the browser work out the styles of all of it again (up to 50 ms on an iPad, in the first frame
+   * of a flight), and so can one that comes into sight or goes.
    */
   prepare() {
     if (this.canvas?.isConnected) return this;
     const canvas = this.canvas ??= this.document.createElement('canvas');
-    canvas.width = canvas.height = 1;
     canvas.setAttribute('aria-hidden', 'true');
     canvas.setAttribute('popover', 'manual');
-    canvas.dataset.loomSky = '';
-    canvas.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;max-width:none;max-height:none;pointer-events:none;outline:0';
+    canvas.style.cssText = 'display:block;position:fixed;inset:auto;z-index:2147483647;margin:0;padding:0;border:0;background:none;overflow:visible;max-width:none;max-height:none;pointer-events:none;outline:0';
+    this.rest();
     this.document.body.append(canvas);
     return this;
+  }
+
+  rest() {
+    const { canvas } = this;
+    canvas.dataset.loomSky = '';
+    canvas.width = canvas.height = 1; // its pixels are given back
+    Object.assign(canvas.style, REST);
   }
 
   open() {
@@ -57,16 +72,29 @@ export class Sky {
     this.context ??= canvas.getContext('webgpu');
     if (!this.configured) this.context.configure({ device: this.device, format: this.format, alphaMode: 'premultiplied' });
     this.configured = true;
-    canvas.showPopover?.();
+    canvas.dataset.loomSky = 'open';
     this.shown = true;
+  }
+
+  /**
+   * Over the page its z-index is enough. What is over the page (a dialog, a menu) needs more: the top
+   * layer, above what is there now. Only then, as leaving it can cost a slow frame too (see prepare).
+   */
+  lift(flights) {
+    const { canvas } = this;
+    if (!canvas.showPopover || !(this.document.querySelector(OVER) || flights.some((f) => f.ends.some(over)))) return;
+    if (this.lifted) canvas.hidePopover();
+    canvas.showPopover();
+    this.lifted = true;
   }
 
   close() {
     this.box = null;
     if (!this.shown) return;
     this.shown = false;
-    this.canvas.hidePopover?.();
-    this.canvas.width = this.canvas.height = 1; // its pixels are given back
+    if (this.lifted) this.canvas.hidePopover();
+    this.lifted = false;
+    this.rest();
   }
 
   /** The canvas holds every flight, inside the window; what it held stays in while they last. */
@@ -123,6 +151,9 @@ export class Sky {
     if (!drawn.length) return;
     try {
       if (!this.shown || !this.canvas.isConnected) this.open();
+      const fresh = drawn.filter(([f]) => !f.drawn).map(([f]) => f);
+      if (fresh.length) this.lift(fresh);
+      for (const f of fresh) f.drawn = true;
       this.fit(drawn.flatMap(([f, to]) => [f.a, to]));
       const [x, y, w, h] = this.box;
       const encoder = this.device.createCommandEncoder({ label: 'domloom-sky' });

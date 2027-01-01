@@ -77,7 +77,7 @@ async function crossing(browser, path) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (/DomLoom could not/.test(m.text()) || (m.type() === 'error' && !m.text().includes('404'))) errors.push(m.text()); });
-  const SKY = '[data-loom-sky]:popover-open';
+  const SKY = '[data-loom-sky=open]';
   // How much bright ink there is in a rect of the page.
   const ink = async clip => {
     const png = await page.screenshot({ scale: 'css', clip });
@@ -207,7 +207,7 @@ async function crossing(browser, path) {
       const early = transfer(document.querySelector('#open'), cart, { duration: 300 }); // before it is in the page
       document.querySelector('main').append(cart);
       const first = await early;
-      return [first, await transfer(document.querySelector('#open'), cart, { duration: 300 }), document.querySelectorAll('[data-loom-sky]:popover-open').length];
+      return [first, await transfer(document.querySelector('#open'), cart, { duration: 300 }), document.querySelectorAll('[data-loom-sky=open], [data-loom-sky]:popover-open').length];
     }), [true, true, 0]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await add(false);

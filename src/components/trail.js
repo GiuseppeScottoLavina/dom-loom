@@ -56,7 +56,7 @@ export function trail(from, to, { color, duration, delay, signal } = {}) {
     };
     const cancel = () => sky.end(flight, false);
     const flight = {
-      pass, device, format, a: place, ms, lands, land, start: null,
+      pass, device, format, ends: [from, to], a: place, ms, lands, land, start: null,
       delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
       fps: stage?.fps || goal?.fps || 0,
       to: () => document.hidden ? null : placeOf(to),

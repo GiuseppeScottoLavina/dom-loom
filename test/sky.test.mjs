@@ -9,13 +9,16 @@ function page() {
   const encoder = { beginRenderPass: () => ({ end() {} }), finish: () => ({}) };
   const device = { createCommandEncoder: () => encoder, queue: { submit() {} } };
   const context = { configure() {}, unconfigure() {}, getCurrentTexture: () => ({ createView: () => ({}) }) };
-  const canvases = []; // the canvases that show
+  const lifted = []; // what is in the top layer, in its order
+  const open = []; // dialogs and menus that are open
   const added = [];
+  const shown = () => added.some((c) => c.dataset.loomSky === 'open');
   const document = {
     defaultView: { innerWidth: 400, innerHeight: 800, devicePixelRatio: 2, requestAnimationFrame: (f) => ((next = f), 1) },
     body: { append(el) { el.isConnected = true; added.push(el); } },
     createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, getContext: () => context,
-      showPopover() { canvases.push(this); }, hidePopover() { canvases.splice(canvases.indexOf(this), 1); } }),
+      showPopover() { lifted.push(this); }, hidePopover() { lifted.splice(lifted.indexOf(this), 1); } }),
+    querySelector: () => open[0] ?? null,
   };
   /** Runs the frame that was asked for, if one was. */
   const frame = (now) => {
@@ -24,25 +27,25 @@ function page() {
     f?.(now);
     return Boolean(f);
   };
-  return { sky: new Sky(document), device, canvases, added, frame };
+  return { sky: new Sky(document), device, lifted, open, added, shown, frame };
 }
 
 function flight(device, options) {
   const seen = { drawn: [], ended: null, landed: false, cleared: false };
-  return { seen, device, format: 'bgra8unorm', a: [0, 0, 40, 20], ms: 100, start: null, delay: 0,
+  return { seen, device, format: 'bgra8unorm', ends: [null, null], a: [0, 0, 40, 20], ms: 100, start: null, delay: 0,
     pass: { update: (to, progress) => seen.drawn.push(progress), drawAt() {}, clear: () => (seen.cleared = true) },
     to: () => [100, 100, 40, 20], land: () => (seen.landed = true), done: (completed) => (seen.ended = completed), ...options };
 }
 
 test('a flight that waits for its turn does not need its destination in sight yet', () => {
-  const { sky, device, canvases, frame } = page();
+  const { sky, device, shown, frame } = page();
   let place = null;
   const f = flight(device, { delay: 60, to: () => place });
   sky.add(f);
   frame(1000);
   frame(1040);
   assert.equal(f.seen.ended, null, 'out of sight while it waits: it goes on waiting');
-  assert.equal(canvases.length, 0, 'and there is no canvas yet');
+  assert.equal(shown(), false, 'and there is no canvas yet');
   place = [100, 500, 40, 20];
   frame(1080);
   assert.deepEqual(f.seen.drawn.map((p) => p.toFixed(1)), ['0.2']);
@@ -50,12 +53,12 @@ test('a flight that waits for its turn does not need its destination in sight ye
   assert.equal(f.seen.landed, true);
   frame(1160);
   assert.equal(f.seen.ended, true);
-  assert.equal(canvases.length, 0);
+  assert.equal(shown(), false);
   assert.equal(frame(1176), false, 'and no more frames are asked for');
 });
 
 test('a destination out of sight when the flight leaves, or on the way, ends it', () => {
-  const { sky, device, canvases, frame } = page();
+  const { sky, device, shown, frame } = page();
   const never = flight(device, { delay: 60, to: () => null });
   let place = [100, 100, 40, 20];
   const lost = flight(device, { to: () => place });
@@ -70,7 +73,7 @@ test('a destination out of sight when the flight leaves, or on the way, ends it'
   assert.equal(never.seen.ended, false);
   assert.equal(lost.seen.ended, false);
   assert.equal(never.seen.cleared && lost.seen.cleared, true);
-  assert.equal(canvases.length, 0);
+  assert.equal(shown(), false);
 });
 
 test('a flight cancelled while it waits ends at once', () => {
@@ -112,21 +115,23 @@ test('a flight says when it lands, and goes on after that', () => {
   assert.equal(f.seen.ended, true);
 });
 
-test('one canvas for every flight: it is in the page before the first, and stays there, shut and small', () => {
-  const { sky, device, canvases, added, frame } = page();
+test('one canvas for every flight: it is in the page before the first, and stays there, one clear pixel', () => {
+  const { sky, device, lifted, added, shown, frame } = page();
   sky.prepare();
   sky.prepare();
   assert.equal(added.length, 1);
-  assert.equal(canvases.length, 0, 'it is not seen');
+  assert.equal(shown(), false, 'it is not seen');
   for (const start of [1000, 2000]) {
     sky.add(flight(device));
     frame(start);
     frame(start + 50);
-    assert.equal(canvases.length, 1);
+    assert.equal(shown(), true);
+    assert.equal(lifted.length, 0, 'over the page its z-index is enough');
     assert.ok(added[0].width > 100);
     frame(start + 110);
-    assert.equal(canvases.length, 0);
+    assert.equal(shown(), false);
     assert.equal(added[0].width, 1, 'its pixels are given back');
+    assert.equal(added[0].style.width, '1px');
   }
   assert.equal(added.length, 1);
   // A page that replaced its body gets it again.
@@ -136,4 +141,33 @@ test('one canvas for every flight: it is in the page before the first, and stays
   frame(3050);
   assert.equal(added.length, 2);
   assert.equal(added[0], added[1]);
+});
+
+test('with a dialog open the canvas goes above it, again for one that opened since, and out of the top layer at the end', () => {
+  const { sky, device, lifted, open, frame } = page();
+  open.push('dialog');
+  lifted.push('dialog');
+  sky.add(flight(device));
+  frame(1000);
+  frame(1050);
+  assert.deepEqual(lifted, ['dialog', sky.canvas]);
+  open.push('menu');
+  lifted.push('menu');
+  frame(1060);
+  assert.deepEqual(lifted, ['dialog', sky.canvas, 'menu'], 'nothing in the frames of a flight that is on its way');
+  sky.add(flight(device));
+  frame(1070);
+  frame(1080);
+  assert.deepEqual(lifted, ['dialog', 'menu', sky.canvas]);
+  frame(1180);
+  assert.deepEqual(lifted, ['dialog', 'menu']);
+
+  // A dialog in a shadow tree: the document does not know it, what leaves from it does.
+  const other = page();
+  const host = { parentNode: null, matches: () => false };
+  const dialog = { parentNode: { host, parentNode: null }, matches: () => true };
+  other.sky.add(flight(other.device, { ends: [{ parentNode: dialog, matches: () => false }, host] }));
+  other.frame(1000);
+  other.frame(1050);
+  assert.deepEqual(other.lifted, [other.sky.canvas]);
 });
