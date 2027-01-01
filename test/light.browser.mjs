@@ -188,10 +188,12 @@ async function run(name) {
             requestAnimationFrame(look);
             if (sky.dataset.loomSky !== 'open') return;
             const box = to.getBoundingClientRect(), at = sky.getBoundingClientRect(), k = sky.width / at.width;
-            for (const [name, x, y] of [['side', box.left + box.width / 2 - 6, box.top - 9], ['corner', box.left - 9, box.top - 9]]) {
-              c.clearRect(0, 0, 12, 12);
-              c.drawImage(sky, (x - at.left) * k, (y - at.top) * k, 12 * k, 12 * k, 0, 0, 12, 12);
-              most[name] = Math.max(most[name], ...c.getImageData(0, 0, 12, 12).data.filter((_, i) => i % 4 === 0));
+            // Its upper side from the corner to the middle, read once: a second read of the frame is empty in Safari.
+            const w = Math.ceil(box.width / 2) + 12;
+            Object.assign(c.canvas, { width: w, height: 12 });
+            c.drawImage(sky, (box.left - 9 - at.left) * k, (box.top - 9 - at.top) * k, w * k, 12 * k, 0, 0, w, 12);
+            for (const [name, x] of [['corner', 0], ['side', w - 12]]) {
+              most[name] = Math.max(most[name], ...c.getImageData(x, 0, 12, 12).data.filter((_, i) => i % 4 === 0));
             }
           };
           const landed = await trail($$('.price')[2], to, { color: '#ffbf5b', power: 0.5, burst: 0, duration: 400 });

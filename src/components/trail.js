@@ -2,18 +2,12 @@ import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
 import { rgbOf } from '../core/color.js';
 import { presentDevice } from '../core/runtime.js';
-import { placeOf } from '../engines/place.js';
+import { cornersOf, placeOf } from '../engines/place.js';
 import { skyOf } from '../engines/sky.js';
 import { TrailPass, warmTrail } from '../engines/trail-pass.js';
 
 /** Over the page, so as many frames a second as the page allows, whatever a stage asks for itself. */
 const fpsOf = (doc) => Math.max(parseInt(doc.documentElement.getAttribute('fps') ?? '', 10) || 0, 0);
-/** The corners of an element, [px, part of its shorter side]: the light runs around it as it is. A ring is round. */
-function cornersOf(el) {
-  if (el.matches('[vessel][ring]')) return [0, 0.5];
-  const [, size, unit] = getComputedStyle(el).borderTopLeftRadius.match(/^([\d.]+)(px|%)/) ?? [];
-  return unit === '%' ? [0, size / 100] : [Number(size) || 0, 0];
-}
 const between = (value, or, min, max) => (Number.isFinite(value) ? Math.min(Math.max(value, min), max) : or);
 
 /** The program of the trail and its canvas are ready before the first one: as soon as a stage has the GPU. */

@@ -1,4 +1,5 @@
 import { rgbOf } from '../core/color.js';
+import { cornersOf } from '../engines/place.js';
 import { GLINT } from '../primitives/glint.js';
 
 const WAYS = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
@@ -30,7 +31,7 @@ export class Glints {
       ms: number(duration, 560, 120, 3000),
       delay: number(delay, 0, 0, 10000),
       cover: number(cover, 1, 0, 1),
-      radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0,
+      corners: cornersOf(el),
       start: null,
     };
     const state = this.passes.get(el);
@@ -91,7 +92,7 @@ export class Glints {
       // A whole pass leaves on the other side with all its light; one that stops goes out where it is.
       const front = -lean + (whole ? long + 2 * lean + tail * 3.2 : long * pass.cover + lean) * (whole ? t ** 1.15 : ease(t));
       const gain = whole ? 1 : 1 - Math.max((t - 1 + SHUT) / SHUT, 0) ** 1.5;
-      scene.push(GLINT, rect, [front, tail, gain, pass.radius], pass.rgb, x, y);
+      scene.push(GLINT, rect, [front, tail, gain, pass.corners[0] + pass.corners[1] * Math.min(rect[2], rect[3])], pass.rgb, x, y);
     }
   }
 
