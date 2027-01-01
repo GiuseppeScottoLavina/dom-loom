@@ -62,6 +62,8 @@
     .vessels { display: flex; gap: 24px; align-items: center; }
     .vessels [ring] { width: 180px; }
     .vessels [vessel]:not([ring]) { width: 200px; height: 160px; }
+    /* On a phone the total is in view too. */
+    @media (max-width: 600px) { main > loom-stage:last-child { order: -1; } .row { grid-template-columns: 1fr 60px auto auto; gap: 8px; } }
     .acts { display: flex; flex-wrap: wrap; gap: 8px; }
   </style>
 </head>

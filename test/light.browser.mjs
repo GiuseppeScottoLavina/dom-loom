@@ -247,7 +247,7 @@ async function run(name) {
     });
 
     await check('at rest no stage draws', async () => {
-      await browser.move(5, 815);
+      await browser.move(3, 3);
       await sleep(700);
       const frames = await browser.eval(async () => {
         let count = 0;
