@@ -137,6 +137,7 @@ class Transfers {
   }
 
   emit() {
+    this.sky ??= skyOf(document).prepare();
     const f = this.flight;
     if (!f) return;
     const b = this.stage._placeOf(f.to);

@@ -8,7 +8,7 @@ import { TrailPass, warmTrail } from '../engines/trail-pass.js';
 
 const AFTER = 420; // ms after the landing, for the tail to come in and the target's rim to go dark
 
-/** The program of the trail is ready before the first one: as soon as a stage has the GPU. */
+/** The program of the trail and its canvas are ready before the first one: as soon as a stage has the GPU. */
 class Trails {
   constructor(stage) {
     this.stage = stage;
@@ -21,6 +21,7 @@ class Trails {
     if (!device || device === this.device) return;
     this.device = device;
     warmTrail(device, navigator.gpu.getPreferredCanvasFormat());
+    skyOf(document).prepare();
   }
 }
 defineComponent('trails', Trails, 79);

@@ -25,7 +25,7 @@ async function fly({ from, to, options = {}, ms = 1600, shut }) {
     if (!on) return;
     requestAnimationFrame(look);
     const sky = document.querySelector('[data-loom-sky]');
-    if (!sky) return;
+    if (!sky?.matches(':popover-open')) return;
     const w = Math.max(1, Math.round(sky.width / 8)), h = Math.max(1, Math.round(sky.height / 8));
     Object.assign(c.canvas, { width: w, height: h });
     c.drawImage(sky, 0, 0, w, h);
@@ -50,7 +50,7 @@ async function fly({ from, to, options = {}, ms = 1600, shut }) {
   const answer = await flown;
   await new Promise((resolve) => setTimeout(resolve, Math.max(ms - (performance.now() - start), 0)));
   on = false;
-  return { ...answer, ...places, seen, left: Boolean(document.querySelector('[data-loom-sky]')) };
+  return { ...answer, ...places, seen, left: Boolean(document.querySelector('[data-loom-sky]:popover-open')) };
 }
 
 /** In the page: how the pixels of an element change while `run` lights it, and whether they come back. */
@@ -135,7 +135,7 @@ async function run(name) {
       assert.ok(arrived.to < 25 && arrived.from > whole * 0.5, `it arrives on the total: ${JSON.stringify(arrived)} of ${whole}`);
       const half = bright.find((s) => s.t > r.at * 0.5);
       assert.ok(half.from > 20 && half.to > whole * 0.2, `and is on the way in between: ${JSON.stringify(half)}`);
-      assert.equal(r.left, false, 'no canvas is left');
+      assert.equal(r.left, false, 'its canvas is shut');
     });
 
     await check('it goes on when the dialog it leaves from shuts', async () => {
@@ -162,7 +162,7 @@ async function run(name) {
         const answers = [await trail(from, gone), await trail(gone, from), await trail(from, from), await trail(from, null), await trail(from, hidden), await cut];
         hidden.remove();
         await new Promise((resolve) => setTimeout(resolve, 100));
-        return { answers, left: Boolean($('[data-loom-sky]')) };
+        return { answers, left: Boolean($('[data-loom-sky]:popover-open')) };
       });
       assert.deepEqual(r, { answers: [false, false, false, false, false, false], left: false });
     });

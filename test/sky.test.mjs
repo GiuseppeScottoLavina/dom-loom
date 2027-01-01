@@ -9,11 +9,13 @@ function page() {
   const encoder = { beginRenderPass: () => ({ end() {} }), finish: () => ({}) };
   const device = { createCommandEncoder: () => encoder, queue: { submit() {} } };
   const context = { configure() {}, unconfigure() {}, getCurrentTexture: () => ({ createView: () => ({}) }) };
-  const canvases = [];
+  const canvases = []; // the canvases that show
+  const added = [];
   const document = {
     defaultView: { innerWidth: 400, innerHeight: 800, devicePixelRatio: 2, requestAnimationFrame: (f) => ((next = f), 1) },
-    body: { append: (el) => canvases.push(el) },
-    createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, getContext: () => context, remove() { canvases.splice(canvases.indexOf(this), 1); } }),
+    body: { append(el) { el.isConnected = true; added.push(el); } },
+    createElement: () => ({ dataset: {}, style: {}, setAttribute() {}, getContext: () => context,
+      showPopover() { canvases.push(this); }, hidePopover() { canvases.splice(canvases.indexOf(this), 1); } }),
   };
   /** Runs the frame that was asked for, if one was. */
   const frame = (now) => {
@@ -22,7 +24,7 @@ function page() {
     f?.(now);
     return Boolean(f);
   };
-  return { sky: new Sky(document), device, canvases, frame };
+  return { sky: new Sky(document), device, canvases, added, frame };
 }
 
 function flight(device, options) {
@@ -108,4 +110,30 @@ test('a flight says when it lands, and goes on after that', () => {
   assert.equal(f.seen.ended, null);
   frame(1101);
   assert.equal(f.seen.ended, true);
+});
+
+test('one canvas for every flight: it is in the page before the first, and stays there, shut and small', () => {
+  const { sky, device, canvases, added, frame } = page();
+  sky.prepare();
+  sky.prepare();
+  assert.equal(added.length, 1);
+  assert.equal(canvases.length, 0, 'it is not seen');
+  for (const start of [1000, 2000]) {
+    sky.add(flight(device));
+    frame(start);
+    frame(start + 50);
+    assert.equal(canvases.length, 1);
+    assert.ok(added[0].width > 100);
+    frame(start + 110);
+    assert.equal(canvases.length, 0);
+    assert.equal(added[0].width, 1, 'its pixels are given back');
+  }
+  assert.equal(added.length, 1);
+  // A page that replaced its body gets it again.
+  added[0].isConnected = false;
+  sky.add(flight(device));
+  frame(3000);
+  frame(3050);
+  assert.equal(added.length, 2);
+  assert.equal(added[0], added[1]);
 });
