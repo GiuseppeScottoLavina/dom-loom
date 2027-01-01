@@ -5,6 +5,10 @@ export interface TrailOptions {
   duration?: number;
   /** Milliseconds before it leaves. */
   delay?: number;
+  /** How large the light is, 0.4–2.5: the streak, its head and its sparks. Defaults to 1. */
+  power?: number;
+  /** How hard it lands, 0–1: a ring that runs out from the destination, and sparks. Defaults to 0.3; 0 only lights its rim. */
+  burst?: number;
   signal?: AbortSignal;
 }
 

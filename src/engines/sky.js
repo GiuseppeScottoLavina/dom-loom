@@ -26,7 +26,8 @@ export class Sky {
 
   /**
    * f: { pass, device, format, ends: [from, to], a, to(): rect or null, start, delay, ms, bend, land(), done(completed) },
-   * and if given lands (the part of the flight after which it lands) and fps (the most frames a second).
+   * and if given lands (the part of the flight after which it lands), fps (the most frames a second) and
+   * margin (px that its light takes around the way).
    */
   add(f) {
     if (this.device !== f.device || this.format !== f.format) {
@@ -97,23 +98,34 @@ export class Sky {
     this.rest();
   }
 
-  /** The canvas holds every flight, inside the window; what it held stays in while they last. */
-  fit(rects) {
+  /**
+   * The canvas holds every flight, inside the window; what it held stays in while they last. When new
+   * ones leave it takes in those that still wait too: many that leave one after the other change its
+   * size once.
+   */
+  fit(drawn, fresh) {
     const { innerWidth: vw, innerHeight: vh, devicePixelRatio } = this.document.defaultView;
     let [x0, y0, x1, y1] = this.box ? [this.box[0], this.box[1], this.box[0] + this.box[2], this.box[1] + this.box[3]] : [Infinity, Infinity, -Infinity, -Infinity];
-    const inside = rects.every(([x, y, w, h]) => Math.max(x, 0) >= x0 && Math.max(y, 0) >= y0 && Math.min(x + w, vw) <= x1 && Math.min(y + h, vh) <= y1);
-    if (this.box && inside && x1 <= vw && y1 <= vh) return;
-    for (const [x, y, w, h] of rects) {
-      x0 = Math.min(x0, x - MARGIN);
-      y0 = Math.min(y0, y - MARGIN);
-      x1 = Math.max(x1, x + w + MARGIN);
-      y1 = Math.max(y1, y + h + MARGIN);
+    const holds = ([x, y, w, h]) => Math.max(x, 0) >= x0 && Math.max(y, 0) >= y0 && Math.min(x + w, vw) <= x1 && Math.min(y + h, vh) <= y1;
+    if (this.box && !fresh && x1 <= vw && y1 <= vh && drawn.every(([f, to]) => holds(f.a) && holds(to))) return;
+    const all = [...drawn];
+    if (fresh) for (const f of this.flights) if (!f.drawn) all.push([f, f.to() ?? f.a]);
+    for (const [f, to] of all) {
+      const margin = f.margin ?? MARGIN;
+      for (const [x, y, w, h] of [f.a, to]) {
+        x0 = Math.min(x0, x - margin);
+        y0 = Math.min(y0, y - margin);
+        x1 = Math.max(x1, x + w + margin);
+        y1 = Math.max(y1, y + h + margin);
+      }
     }
     x0 = Math.max(0, Math.floor(x0 / STEP) * STEP);
     y0 = Math.max(0, Math.floor(y0 / STEP) * STEP);
     x1 = Math.min(vw, Math.ceil(x1 / STEP) * STEP);
     y1 = Math.min(vh, Math.ceil(y1 / STEP) * STEP);
-    this.box = [x0, y0, x1 - x0, y1 - y0];
+    const box = [x0, y0, x1 - x0, y1 - y0];
+    if (this.box?.every((v, i) => v === box[i])) return;
+    this.box = box;
     const { canvas } = this;
     const density = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(this.box[2] * density));
@@ -123,8 +135,8 @@ export class Sky {
 
   frame = (now) => {
     this.raf = null;
-    // As seldom as the stage that asks for the fewest (its fps attribute).
-    const fps = Math.min(...[...this.flights].map((f) => f.fps || Infinity));
+    // As often as the flight that asks for the most (the fps attribute).
+    const fps = Math.max(...[...this.flights].map((f) => f.fps || Infinity));
     if (now - this.drawn < 1000 / fps - EARLY) {
       this.raf = this.document.defaultView.requestAnimationFrame(this.frame);
       return;
@@ -154,7 +166,7 @@ export class Sky {
       const fresh = drawn.filter(([f]) => !f.drawn).map(([f]) => f);
       if (fresh.length) this.lift(fresh);
       for (const f of fresh) f.drawn = true;
-      this.fit(drawn.flatMap(([f, to]) => [f.a, to]));
+      this.fit(drawn, fresh.length > 0);
       const [x, y, w, h] = this.box;
       const encoder = this.device.createCommandEncoder({ label: 'domloom-sky' });
       const pass = encoder.beginRenderPass({ colorAttachments: [{ view: this.context.getCurrentTexture().createView(),

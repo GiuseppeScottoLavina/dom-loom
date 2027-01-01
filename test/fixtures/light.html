@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Light</title>
   <!-- Light from a price to the total (two stages, and out of a dialog), a pass of light over rows,
-       bars and numbers, and a ring whose shares change measure. -->
+       bars and numbers, a ring whose shares change measure, and drops that fall in the water. -->
   <link rel="stylesheet" href="/src/loom.css">
   <script type="module">
     import '/src/index.js';
     import { trail } from '/src/components/trail.js';
     import { glint } from '/src/components/glint.js';
+    import { splash } from '/src/components/splash.js';
     const $ = (s, from = document) => from.querySelector(s);
     const $$ = (s, from = document) => [...from.querySelectorAll(s)];
-    Object.assign(window, { trail, glint, $, $$ });
+    Object.assign(window, { trail, glint, splash, $, $$ });
     const total = $('#total');
     window.log = [];
     const pay = (from, color) => {
@@ -44,6 +45,22 @@
         $$('i', vessel).forEach((layer, i) => layer.style.setProperty('--share', shares[by][i]));
       }
     };
+    // A strong light that lands in the water, and a drop in each vessel.
+    $('#save').onclick = async (e) => {
+      if (await trail(e.target, $('#cost'), { color: '#ffbf5b', power: 2.2, burst: 1, duration: 760 })) {
+        splash($('#lake'), { at: $('#cost'), strength: 1.4, color: '#ffbf5b' });
+        glint($('#cost'), { color: '#ffbf5b' });
+      }
+    };
+    $('#lake').onclick = (e) => splash($('#lake'), { at: [e.clientX, e.clientY], color: '#7ff0ff' });
+    for (const vessel of $$('[vessel]')) vessel.onclick = (e) => splash(vessel, { at: [e.clientX, e.clientY], color: '#ffffff' });
+    $('#all').onclick = () => {
+      const flights = $$('.price').flatMap((price, i) => [
+        trail($('#cost'), price, { color: '#ffbf5b', delay: i * 60, power: 1.3, burst: 0.6 }),
+        trail(price, total, { color: price.parentElement.style.getPropertyValue('--c'), delay: 620 + i * 60, power: 1.3, burst: 0.5 }),
+      ]);
+      return Promise.all(flights);
+    };
     $('#add').onclick = (e) => {
       const price = $('#dialog-price');
       pay(price, '#ffbf5b');
@@ -59,16 +76,20 @@
     .price { background: none; border: 0; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
     #dock { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     #total { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #lake { padding: 26px 24px; min-height: 130px; border-radius: 14px; background: radial-gradient(circle at 80% 10%, #2f5d57, transparent 60%), repeating-linear-gradient(115deg, #14302f 0 26px, #1b3d3a 26px 52px); }
+    #lake p { margin: 0 0 8px; } #cost { font-size: 40px; }
     .vessels { display: flex; gap: 24px; align-items: center; }
     .vessels [ring] { width: 180px; }
     .vessels [vessel]:not([ring]) { width: 200px; height: 160px; }
-    /* On a phone the total is in view too. */
-    @media (max-width: 600px) { main > loom-stage:last-child { order: -1; } .row { grid-template-columns: 1fr 60px auto auto; gap: 8px; } }
+    /* On a phone and in a low window the total is in view too. */
+    @media (max-width: 600px), (max-height: 1000px) { main > loom-stage:last-child { order: -1; } }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr 60px auto auto; gap: 8px; } }
     .acts { display: flex; flex-wrap: wrap; gap: 8px; }
   </style>
 </head>
 <body>
   <main>
+    <loom-stage bare><div id="lake" water="0.7" fluid="0.6"><p>River mix, 1 kg</p><strong id="cost">€ 9.66</strong></div></loom-stage>
     <loom-stage id="recipe"><div id="card">
       <h1>Recipe</h1>
       <div id="rows">
@@ -78,7 +99,8 @@
         <div class="row" style="--c:#8fa8ff"><span>Milk protein</span><div class="bar"><i></i></div><button type="button" class="more">+</button><button type="button" class="price">€ 1.08</button></div>
       </div></div>
       <div class="acts"><button type="button" id="open" onclick="document.querySelector('dialog').showModal()">Add an ingredient</button>
-      <button type="button" id="wave">A wave over the rows</button><button type="button" id="down">Down the card</button><button type="button" id="by">Weight / cost</button></div>
+      <button type="button" id="wave">A wave over the rows</button><button type="button" id="down">Down the card</button><button type="button" id="by">Weight / cost</button>
+      <button type="button" id="save">Save</button><button type="button" id="all">Eight at once</button></div>
       <div class="vessels">
         <div vessel="ring" ring vessel-by="weight"><i data-key="a" style="--share:46;background:#ffbf5b"></i><i data-key="b" style="--share:30;background:#57e6a0"></i><i data-key="c" style="--share:16;background:#ff6b8a"></i><i data-key="d" style="--share:8;background:#8fa8ff"></i></div>
         <div vessel="tank" vessel-by="weight"><i data-key="a" style="--share:46;background:#ffbf5b"></i><i data-key="b" style="--share:30;background:#57e6a0"></i><i data-key="c" style="--share:16;background:#ff6b8a"></i><i data-key="d" style="--share:8;background:#8fa8ff"></i></div>

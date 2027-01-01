@@ -117,6 +117,40 @@ async function run(path, browser, url) {
   const { page, context, errors, renderers } = await open(browser, url);
   const box = (sel) => page.locator(sel).boundingBox();
 
+  /** Of the pixels that the water moved: how many show what the input map says, and how many what was there. */
+  const compare = async (id, rest) => {
+    const canvas = await box(`${id} canvas`);
+    const turned = await greens(page);
+    const samples = [];
+    for (let y = Math.ceil(canvas.y + 70); y < canvas.y + canvas.height - 40; y += 1) {
+      for (let x = Math.ceil(canvas.x + 40); x < canvas.x + canvas.width - 40; x += 2) samples.push({ x, y });
+    }
+    const mapped = await page.evaluate(({ id, samples, cx, cy }) => {
+      const stage = document.querySelector(id);
+      return samples.map(({ x, y }) => stage.mapPoint({ x: x + 0.5 - cx, y: y + 0.5 - cy }));
+    }, { id, samples, cx: canvas.x, cy: canvas.y });
+    let moved = 0;
+    let viaMapper = 0;
+    let viaIdentity = 0;
+    samples.forEach(({ x, y }, i) => {
+      const m = mapped[i];
+      if (!m) return;
+      const sx = m.x + canvas.x - 0.5;
+      const sy = m.y + canvas.y - 0.5;
+      if (Math.hypot(sx - x, sy - y) < 1.5) return;
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+      const at = (xx, yy) => rest.g[yy * rest.w + xx];
+      const predicted = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+      const flat = rest.g[y * rest.w + x];
+      if (Math.abs(predicted - flat) < 50) return;
+      moved++;
+      const seen = turned.g[y * turned.w + x];
+      if (Math.abs(seen - predicted) <= 45) viaMapper++;
+      if (Math.abs(seen - flat) <= 45) viaIdentity++;
+    });
+    return { moved, viaMapper, viaIdentity };
+  };
+
   await check(`${path}: every stage is drawn by the compositor, on the right path`, async () => {
     assert.deepEqual(renderers, ['webgpu', 'webgpu', 'webgpu', 'webgpu']);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('loom-stage')].map((s) => [s.dataset.renderer, s.dataset.mode])),
@@ -193,35 +227,7 @@ async function run(path, browser, url) {
     assert.ok(cell.ox < 0, `content follows the finger to the right: o.x < 0 (${cell.ox.toFixed(1)})`);
     assert.ok(cell.x > 60 && cell.x < 480 && cell.y > 90 && cell.y < 210, `at the stroke (${cell.x.toFixed(0)}, ${cell.y.toFixed(0)})`);
 
-    const canvas = await box('#water canvas');
-    const turned = await greens(page);
-    const samples = [];
-    for (let y = Math.ceil(canvas.y + 70); y < canvas.y + canvas.height - 40; y += 1) {
-      for (let x = Math.ceil(canvas.x + 40); x < canvas.x + canvas.width - 40; x += 2) samples.push({ x, y });
-    }
-    const mapped = await page.evaluate(({ samples, cx, cy }) => {
-      const stage = document.querySelector('#water');
-      return samples.map(({ x, y }) => stage.mapPoint({ x: x + 0.5 - cx, y: y + 0.5 - cy }));
-    }, { samples, cx: canvas.x, cy: canvas.y });
-    let moved = 0;
-    let viaMapper = 0;
-    let viaIdentity = 0;
-    samples.forEach(({ x, y }, i) => {
-      const m = mapped[i];
-      if (!m) return;
-      const sx = m.x + canvas.x - 0.5;
-      const sy = m.y + canvas.y - 0.5;
-      if (Math.hypot(sx - x, sy - y) < 1.5) return;
-      const x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
-      const at = (xx, yy) => rest.g[yy * rest.w + xx];
-      const predicted = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
-      const flat = rest.g[y * rest.w + x];
-      if (Math.abs(predicted - flat) < 50) return;
-      moved++;
-      const seen = turned.g[y * turned.w + x];
-      if (Math.abs(seen - predicted) <= 45) viaMapper++;
-      if (Math.abs(seen - flat) <= 45) viaIdentity++;
-    });
+    const { moved, viaMapper, viaIdentity } = await compare('#water', rest);
     assert.ok(moved >= 40, `too few discriminating samples (${moved})`);
     assert.ok(viaMapper / moved >= 0.8, `mapper explains ${viaMapper}/${moved}, identity ${viaIdentity}/${moved}`);
     console.log(`       fluid: mapper ${viaMapper}/${moved} moved pixels, identity ${viaIdentity}/${moved}`);
@@ -229,6 +235,45 @@ async function run(path, browser, url) {
     await page.evaluate(async () => (await import('/src/index.js')).defineSkin(window.__holo));
     await page.mouse.move(b.x + b.width + 40, b.y - 30);
     await untilRest(page, '#water');
+  });
+
+  await check(`${path}: the rings of a drop are on the GPU where the mapper says, and the drop stirs the water under it`, async () => {
+    await page.locator('#water').scrollIntoViewIfNeeded();
+    await page.mouse.move(2, 2);
+    await page.evaluate(() => void import('/src/components/splash.js')); // the stage builds its shader again for it
+    await page.waitForTimeout(1500);
+    const rest = await greens(page);
+    const stirred = await page.evaluate(async () => {
+      const { splash } = await import('/src/components/splash.js');
+      const stage = document.querySelector('#water');
+      const fluids = stage.behavior('fluids');
+      const drop = fluids.drop;
+      fluids.drop = () => {}; // the rings alone first
+      void splash(stage.querySelector('section'), { strength: 1.6 });
+      await new Promise((r) => setTimeout(r, 420));
+      const splashes = stage.behavior('splashes');
+      splashes.step = () => true; // time stands still
+      fluids.drop = drop;
+      return fluids.owned;
+    });
+    assert.equal(stirred, false);
+    await page.waitForTimeout(300);
+    const { moved, viaMapper, viaIdentity } = await compare('#water', rest);
+    console.log(`       drop: mapper ${viaMapper}/${moved} moved pixels, identity ${viaIdentity}/${moved}`);
+    assert.ok(moved >= 40, `too few discriminating samples (${moved})`);
+    assert.ok(viaMapper / moved >= 0.6 && viaMapper > viaIdentity * 2, `mapper explains ${viaMapper}/${moved}, identity ${viaIdentity}/${moved}`);
+    const most = await page.evaluate(async () => {
+      const { splash } = await import('/src/components/splash.js');
+      const stage = document.querySelector('#water');
+      delete stage.behavior('splashes').step;
+      void splash(stage.querySelector('section'));
+      await new Promise((r) => setTimeout(r, 200));
+      return Math.max(...stage.field.data.map(Math.abs));
+    });
+    assert.ok(most > 3, `the water moves by ${most} px`);
+    await untilRest(page, '#water');
+    await page.waitForTimeout(2200);
+    assert.equal(await framesDuring(page, 600, '#water canvas'), 0, 'no frames once it is calm');
   });
 
   await check(`${path}: a click on displaced content lands on the button shown there, not on the one the layout has`, async () => {

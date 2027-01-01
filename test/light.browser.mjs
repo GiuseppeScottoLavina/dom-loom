@@ -116,7 +116,7 @@ async function run(name) {
     assert.deepEqual(await browser.eval(async () => {
       await customElements.whenDefined('loom-stage');
       return Promise.all([...document.querySelectorAll('main loom-stage')].map((stage) => stage.ready));
-    }), ['webgpu', 'webgpu']);
+    }), ['webgpu', 'webgpu', 'webgpu']);
     await sleep(1200);
   };
   try {
@@ -162,6 +162,91 @@ async function run(name) {
       await browser.eval(() => document.querySelector('dialog').close());
       assert.deepEqual([shown.landed, shown.lifted, shown.left], [true, true, false]);
       await sleep(300);
+    });
+
+    await check('a stronger trail is larger, and a burst runs out from where it lands', async () => {
+      const most = (r, key) => Math.max(...r.seen.map((s) => s[key]));
+      const go = (options) => browser.eval(fly, { from: '#rows .row:nth-child(2) .price', to: '#total', options: { color: '#ffbf5b', duration: 600, ...options } });
+      const soft = await go({ power: 0.5, burst: 0 });
+      const hard = await go({ power: 2.5, burst: 1 });
+      const before = (r) => ({ seen: r.seen.filter((s) => s.t < r.at - 40) });
+      const after = (r) => ({ seen: r.seen.filter((s) => s.t > r.at + 90) });
+      assert.ok(most(before(hard), 'lit') > most(before(soft), 'lit') * 1.5, `on the way ${most(before(soft), 'lit')}, and ${most(before(hard), 'lit')}`);
+      assert.ok(most(after(hard), 'lit') > most(after(soft), 'lit') * 3, `as it lands ${most(after(soft), 'lit')}, and ${most(after(hard), 'lit')}`);
+      assert.deepEqual([soft.landed, hard.landed, soft.left, hard.left], [true, true, false, false]);
+    });
+
+    await check('many trails that leave one after the other size their canvas once', async () => {
+      const r = await browser.eval(async () => {
+        const sky = document.querySelector('[data-loom-sky]');
+        const sizes = new Set();
+        let on = true;
+        const look = () => {
+          if (!on) return;
+          if (sky.dataset.loomSky === 'open') sizes.add(`${sky.width}x${sky.height}`);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+        const landed = await Promise.all($$('.price').flatMap((price, i) => [
+          trail($('#total'), price, { delay: i * 60 }), trail(price, $('#total'), { delay: 500 + i * 60 }),
+        ]));
+        on = false;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return { landed, sizes: [...sizes], left: Boolean($('[data-loom-sky=open]')) };
+      });
+      assert.deepEqual(r.landed, Array(8).fill(true));
+      assert.equal(r.sizes.length, 1, r.sizes.join(', '));
+      assert.equal(r.left, false);
+    });
+
+    await check('a drop in the water: its rings bend the picture, and it is calm after', async () => {
+      const r = await browser.eval(async () => {
+        const lake = $('#lake'), stage = lake.closest('loom-stage');
+        const shift = () => { // how far the picture is from where the page has it, at most
+          const [left, top, w, h] = stage.rectOf(lake);
+          let most = 0;
+          for (let x = left + 16; x < left + w - 16; x += 5) {
+            const to = stage.mapPoint({ x, y: top + h / 2 });
+            if (to) most = Math.max(most, Math.hypot(to.x - x, to.y - top - h / 2));
+          }
+          return most;
+        };
+        const t = performance.now();
+        const done = splash(lake, { at: $('#cost'), strength: 1.4, color: '#ffbf5b' });
+        let most = 0;
+        for (let k = 0; k < 6; k++) {
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          most = Math.max(most, shift());
+        }
+        const answer = await done;
+        const gone = Object.assign(document.createElement('i'), { hidden: true });
+        return { answer, ms: performance.now() - t, most, out: [await splash(gone), await splash(lake, { at: gone }), await splash(null)], rest: stage.behavior('splashes').drops.length };
+      });
+      assert.equal(r.answer, true);
+      assert.ok(r.ms > 1900 && r.ms < 2800, `calm after ${r.ms} ms`);
+      assert.ok(r.most > 3.5, `the picture moved by ${r.most} px`);
+      assert.deepEqual([r.out, r.rest], [[false, false, false], 0]);
+    });
+
+    await check('a drop in a vessel rocks its layers, as much in each after as before', async () => {
+      const r = await browser.eval(async () => {
+        const answers = [];
+        for (const vessel of $$('[vessel]')) {
+          const state = [...vessel.closest('loom-stage').behavior('vessels').states.values()].find((s) => s.el === vessel);
+          const shares = () => state.layers.map((l) => Math.round(l.now * 10) / 10);
+          const before = shares();
+          void splash(vessel, { strength: 1.5 });
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          const rough = state.layers.length && Math.max(...state.layers.map((l) => Math.max(...l.flow.t) - Math.min(...l.flow.t)));
+          for (let k = 0; k < 60 && state.moving; k++) await new Promise((resolve) => setTimeout(resolve, 100));
+          answers.push({ rough, same: JSON.stringify(before) === JSON.stringify(shares()), moving: state.moving });
+        }
+        return answers;
+      });
+      for (const one of r) {
+        assert.ok(one.rough > 3, `its surface moved by ${one.rough} per cent`);
+        assert.deepEqual([one.same, one.moving], [true, false]);
+      }
     });
 
     await check('no trail to what is not in sight, nor after an abort; each says so', async () => {
@@ -262,7 +347,8 @@ async function run(name) {
 
     await check('at rest no stage draws', async () => {
       await browser.move(3, 3);
-      await sleep(700);
+      await browser.eval(() => $('#lake').removeAttribute('water')); // it moves by itself
+      await sleep(2200);
       const frames = await browser.eval(async () => {
         let count = 0;
         for (const canvas of $$('loom-stage canvas')) canvas.addEventListener('effectframe', () => count++);

@@ -7,6 +7,7 @@ import { primitives } from '../src/core/primitives.js';
 import { Scene, U, UNIFORM_FLOATS } from '../src/core/scene.js';
 import { buildShader } from '../src/core/shader.js';
 import { WATER, waterShift } from '../src/primitives/water.js';
+import { SPLASH, SPLASH_S, splashShift } from '../src/primitives/splash.js';
 import { PourSim } from '../src/behaviors/pour-sim.js';
 import { POUR, RING_GLASS, RING_POUR, RING_VESSEL, VESSEL } from '../src/primitives/vessel.js';
 
@@ -37,10 +38,34 @@ test('the swell maps a click to what is shown there, stays within its size and i
   assert.deepEqual(mapThrough(500, 300, uniforms(), scene.data, scene.count), { x: 500, y: 300 }, 'outside the water nothing moves');
 });
 
+test('the rings of a drop map a click to what is shown there, never fold the picture, and go out', () => {
+  const rect = [40, 40, 560, 300];
+  const at = [300, 180];
+  for (const strength of [0.5, 1, 2]) {
+    let most = 0;
+    for (const age of [0.05, 0.2, 0.45, 0.9]) {
+      const scene = new Scene();
+      scene.push(SPLASH, rect, [...at, age, strength], [1, 1, 1]);
+      let before = null;
+      for (let x = 300; x < 590; x += 0.5) {
+        const o = splashShift(x, 180, rect, at, age, strength);
+        const p = mapThrough(x, 180, uniforms(), scene.data, scene.count);
+        assert.ok(Math.abs(p.x - x - o.x) < 1e-3 && Math.abs(p.y - 180 - o.y) < 1e-3);
+        if (before !== null) assert.ok(x + o.x > before, `the picture folds at ${x}, ${age} s after a drop of ${strength}`);
+        before = x + o.x;
+        most = Math.max(most, Math.abs(o.x));
+      }
+    }
+    assert.ok(most > 2.5 * strength && most < 5.1 * strength, `a drop of ${strength} moves it by ${most.toFixed(1)} px`);
+  }
+  assert.deepEqual(splashShift(40, 180, rect, at, 0.9, 1), { x: 0, y: 0 }, 'still at the edge');
+  assert.ok(Math.abs(splashShift(420, 180, rect, at, SPLASH_S, 1).x) < 1e-9);
+});
+
 test('the primitives are in the shader the page builds, each helper once', () => {
   const code = buildShader(primitives.all());
-  for (const part of ['fn swellAt(', 'fn causticAt(', 'fn vesselTop(', 'fn pourOn(', 'fn ringPoint(']) assert.equal(code.split(part).length, 2, part);
-  for (const kind of [WATER, VESSEL, POUR, RING_VESSEL, RING_POUR, RING_GLASS]) assert.ok(code.includes(`kind == ${kind}u`));
+  for (const part of ['fn swellAt(', 'fn causticAt(', 'fn vesselTop(', 'fn pourOn(', 'fn ringPoint(', 'fn ringsAt(']) assert.equal(code.split(part).length, 2, part);
+  for (const kind of [WATER, VESSEL, POUR, RING_VESSEL, RING_POUR, RING_GLASS, SPLASH]) assert.ok(code.includes(`kind == ${kind}u`));
 });
 
 /** A page with one [water] element, and the user and the clock in the test's hands. */

@@ -70,6 +70,10 @@
       "types": "./types/glint.d.ts",
       "default": "./src/components/glint.js"
     },
+    "./splash": {
+      "types": "./types/splash.d.ts",
+      "default": "./src/components/splash.js"
+    },
     "./material": {
       "types": "./types/material.d.ts",
       "default": "./src/components/material.js"

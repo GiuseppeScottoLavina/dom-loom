@@ -11,6 +11,9 @@ const PLACES = [0.37, 0.63, 0.5]; // where a stream falls, one after the other
 const DRAG = 1.4; // 1/s: how fast a wave calms down
 const LEVEL = 0.3; // px: a surface flatter than this is flat
 const RING_WAVE = 140; // px/s: a wave in a full ring, whatever its size
+const FORCE = 34; // per cent: how hard it presses at first
+const RING_FORCE = 12;
+const BLOW = 0.3; // s: what falls on the layers presses on them for this long
 
 const rgb = (value) => {
   const m = value.match(/[\d.]+/g);
@@ -143,7 +146,7 @@ export class Vessels {
       seen.add(key);
       let state = this.states.get(key);
       if (!state) {
-        state = { el, by: el.getAttribute('vessel-by'), layers: [], sim: null, time: 0, streams: [], turn: 0, alive: 0, calm: 0, moving: false };
+        state = { el, by: el.getAttribute('vessel-by'), layers: [], sim: null, time: 0, streams: [], drops: [], turn: 0, alive: 0, calm: 0, moving: false };
         this.states.set(key, state);
         if (first) state.layers = next.map((layer) => ({ key: layer.key, color: layer.color, tint: layer.color, from: layer.share, to: layer.share, now: layer.share, leaving: false }));
       }
@@ -159,6 +162,41 @@ export class Vessels {
       });
     }
     if (moved) stage.wake();
+  }
+
+  /** What moves the layers, as large as the vessel is now; null where nothing can be drawn. */
+  ready(state) {
+    const size = this.stage.reduced || !this.stage.gpu ? null : this.measure(state.el);
+    if (!size || size.rect[2] < 4 || size.height < 4) return null;
+    const { rect: [, , width], height, ring } = size;
+    if (!state.sim || Math.abs(state.width - width) > 1 || Math.abs(state.height - height) > 1) {
+      state.sim = new PourSim(width, height, ring ? RING_WAVE ** 2 / height : undefined);
+      Object.assign(state, { width, height });
+      for (const l of state.layers) l.flow = null;
+    }
+    return size;
+  }
+
+  /** Something falls on a vessel, at `point` (px of the canvas): its layers rock and come to rest. */
+  drop(el, point, strength) {
+    const state = [...this.states.values()].find((s) => s.el === el);
+    const size = state?.layers.length ? this.ready(state) : null;
+    if (!size) return false;
+    const { rect, ring } = size;
+    let x = rect[2] * PLACES[0];
+    if (point && ring) x = ring.radius - Math.hypot(point[0] - ring.x, point[1] - ring.y);
+    else if (point) x = point[0] - rect[0];
+    if (!state.moving) state.time = ROOM;
+    for (const l of state.layers) {
+      l.flow ??= state.sim.layer(l.now);
+      if (state.moving) continue;
+      l.from = l.now;
+      l.lasts = ROOM;
+    }
+    state.drops.push({ x: Math.min(Math.max(x, rect[2] * 0.1), rect[2] * 0.9), strength, clock: 0 });
+    state.calm = 0;
+    state.moving = true;
+    return true;
   }
 
   pour(state, next) {
@@ -180,17 +218,12 @@ export class Vessels {
       state.moving ||= layers.some((l) => l.color.some((c, i) => Math.abs(c - l.tint[i]) > 0.002));
       return state.moving;
     }
-    const size = this.stage.reduced || !this.stage.gpu ? null : this.measure(state.el);
-    if (!size || size.rect[2] < 4 || size.height < 4) {
+    const size = this.ready(state);
+    if (!size) {
       this.settle(state);
       return false;
     }
-    const { rect: [, , width], height, ring } = size;
-    if (!state.sim || Math.abs(state.width - width) > 1 || Math.abs(state.height - height) > 1) {
-      state.sim = new PourSim(width, height, ring ? RING_WAVE ** 2 / height : undefined);
-      Object.assign(state, { width, height });
-      for (const l of layers) l.flow = null;
-    }
+    const { rect: [, , width], ring } = size;
     state.time = 0;
     state.calm = 0;
     state.moving = true;
@@ -230,6 +263,7 @@ export class Vessels {
   settle(state) {
     state.moving = false;
     state.streams = [];
+    state.drops = [];
     state.alive = 0;
     state.sim = null;
     state.layers = state.layers.filter((l) => !l.leaving);
@@ -312,7 +346,12 @@ export class Vessels {
       }
     }
     state.streams = streams.filter((stream) => !stream.gone);
-    busy = busy || state.streams.length > 0;
+    for (const drop of state.drops) {
+      sim.press((state.el.hasAttribute('ring') ? RING_FORCE : FORCE) * drop.strength * Math.exp(-drop.clock * 12), drop.x, Math.max(sim.width * 0.07, sim.dx));
+      drop.clock += dt;
+    }
+    state.drops = state.drops.filter((drop) => drop.clock < BLOW);
+    busy = busy || state.streams.length > 0 || state.drops.length > 0;
     state.calm = busy ? 0 : state.calm + dt;
     const flows = layers.map((l) => l.flow);
     // Left alone, the waves between four layers or more feed each other: what holds them back grows.

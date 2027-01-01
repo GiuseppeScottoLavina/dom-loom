@@ -2,6 +2,8 @@ import { publish } from '../engines/fields.js';
 import { FluidSim } from './fluid-sim.js';
 
 const SELECTOR = '[fluid]';
+const JETS = 5; // of what falls in (drop)
+const JET = 1100; // px/s
 
 /** The strength of a [fluid] element: its value, 1 when empty. */
 export function strengthOf(el) {
@@ -73,6 +75,28 @@ export class Fluids {
       this.owned = true;
       stage.wake();
     }
+  }
+
+  /** Something falls in at (x, y) px: the water is thrown out from there in a few jets, and turns. */
+  drop(x, y, strength) {
+    const stage = this.stage;
+    if (stage.reduced || !stage.gpu) return;
+    const wet = this.elements().some((el) => {
+      const [rx, ry, rw, rh] = stage.rectOf(el);
+      return strengthOf(el) > 0 && x >= rx && y >= ry && x <= rx + rw && y <= ry + rh;
+    });
+    const { width, height } = (stage.querySelector(':scope > canvas') ?? stage.source).getBoundingClientRect();
+    if (!wet || width < 1 || height < 1) return;
+    this.sim ??= new FluidSim(stage.field.cols, stage.field.rows);
+    this.sim.resize(width, height);
+    const turn = Math.random() * 6.3;
+    for (let k = 0; k < JETS; k++) {
+      const a = turn + (k * 2 * Math.PI) / JETS;
+      const c = Math.cos(a), s = Math.sin(a), speed = JET * strength;
+      this.sim.splat(x + c * 26, y + s * 26, (c - s * 0.5) * speed, (s + c * 0.5) * speed, 24);
+    }
+    this.owned = true;
+    stage.wake();
   }
 
   step(now, dt) {

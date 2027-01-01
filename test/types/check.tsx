@@ -11,11 +11,14 @@ void fly;
 import { trail } from 'dom-loom/trail';
 import { glint, type GlintOptions } from 'dom-loom/glint';
 import { GLINT } from 'dom-loom/primitives/glint';
+import { splash, type SplashOptions } from 'dom-loom/splash';
+import { SPLASH } from 'dom-loom/primitives/splash';
 const pass: GlintOptions = { color: 'var(--accent)', direction: 'down', delay: 70, cover: 0.6 };
-const paid = (a: Element, b: Element): Promise<boolean> => trail(a, b, { color: '#ffbf5b', duration: 700, delay: 0 }).then(() => glint(b, pass));
+const paid = (a: Element, b: Element): Promise<boolean> => trail(a, b, { color: '#ffbf5b', duration: 700, delay: 0, power: 2, burst: 1 }).then(() => glint(b, pass));
 // @ts-expect-error: not one of the ways
 glint(document.body, { direction: 'sideways' });
-void [paid, GLINT];
+const drop: SplashOptions = { at: [10, 20], strength: 1.4, color: '#ffbf5b' };
+void [paid, GLINT, SPLASH, splash(document.body, drop), splash(document.body, { at: document.body })];
 import 'dom-loom/organic';
 import 'dom-loom/physics';
 import 'dom-loom/material';

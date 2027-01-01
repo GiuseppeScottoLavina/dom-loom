@@ -6,7 +6,9 @@ import { placeOf } from '../engines/place.js';
 import { skyOf } from '../engines/sky.js';
 import { TrailPass, warmTrail } from '../engines/trail-pass.js';
 
-const AFTER = 420; // ms after the landing, for the tail to come in and the target's rim to go dark
+/** Over the page, so as many frames a second as the page allows, whatever a stage asks for itself. */
+const fpsOf = (doc) => Math.max(parseInt(doc.documentElement.getAttribute('fps') ?? '', 10) || 0, 0);
+const between = (value, or, min, max) => (Number.isFinite(value) ? Math.min(Math.max(value, min), max) : or);
 
 /** The program of the trail and its canvas are ready before the first one: as soon as a stage has the GPU. */
 class Trails {
@@ -30,22 +32,21 @@ defineComponent('trails', Trails, 79);
  * A streak of light from one element to another: of any stage, of a dialog that shuts, or of the
  * plain page. Resolves true when it lands.
  */
-export function trail(from, to, { color, duration, delay, signal } = {}) {
+export function trail(from, to, { color, duration, delay, power, burst, signal } = {}) {
   const device = presentDevice();
   const stages = [from, to].map((el) => el?.closest('loom-stage'));
   const place = device && from !== to && to?.isConnected && from ? placeOf(from) : null;
   if (!place || signal?.aborted || document.hidden || stages.some((stage) => stage?.hasAttribute('static'))
     || matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return Promise.resolve(false);
-  const flown = Number.isFinite(duration) ? Math.min(3000, Math.max(200, duration)) : 700;
-  const ms = flown + AFTER;
-  const lands = flown / ms;
   const format = navigator.gpu.getPreferredCanvasFormat();
   const sky = skyOf(document);
   const [stage, goal] = stages;
   return new Promise((resolve) => {
     let pass;
     try {
-      pass = new TrailPass(device, format, { color: rgbOf(color, from), ms, lands });
+      pass = new TrailPass(device, format, {
+        color: rgbOf(color, from), flown: between(duration, 700, 200, 3000), power: between(power, 1, 0.4, 2.5), burst: between(burst, 0.3, 0, 1),
+      });
     } catch (error) {
       console.warn('DomLoom could not draw a trail', error);
       return resolve(false);
@@ -56,9 +57,10 @@ export function trail(from, to, { color, duration, delay, signal } = {}) {
     };
     const cancel = () => sky.end(flight, false);
     const flight = {
-      pass, device, format, ends: [from, to], a: place, ms, lands, land, start: null,
-      delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
-      fps: stage?.fps || goal?.fps || 0,
+      pass, device, format, ends: [from, to], a: place,
+      ms: pass.ms, lands: pass.lands, margin: pass.margin, land, start: null,
+      delay: between(delay, 0, 0, Infinity),
+      fps: fpsOf(document),
       to: () => document.hidden ? null : placeOf(to),
       done(completed) {
         goal?._holdArrival?.(to, false);
