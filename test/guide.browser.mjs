@@ -101,7 +101,7 @@ async function run(path, browser, url) {
         const ids = await page.evaluate(() => [...document.querySelectorAll('.example')].map((e) => e.id));
         for (const id of ids) {
           const stages = await page.locator(`#${id} .live > loom-stage:not([page])`).count();
-          if (stages) assert.equal(await show(page, `#${id} .live > loom-stage:not([page])`), 'webgpu', `${id} runs on the GPU`);
+          for (let i = 0; i < stages; i++) assert.equal(await show(page, `#${id} .live > loom-stage:not([page]) >> nth=${i}`), 'webgpu', `${id} runs on the GPU`);
           // A page stage is plain HTML at rest; the stages inside it run on the GPU.
           if (await page.locator(`#${id} .live > loom-stage[page]`).count()) {
             assert.equal(await page.locator(`#${id} .live > loom-stage[page]`).getAttribute('data-renderer'), 'dom', `${id}: the page stage rests as HTML`);
@@ -281,6 +281,19 @@ async function run(path, browser, url) {
           await page.waitForSelector('[data-loom-sky=open]', { state: 'attached', timeout: 1000 });
           await page.waitForSelector('[data-loom-sky=open]', { state: 'detached', timeout: 3000 });
           assert.match(await text('#crossing-example li:last-child'), /Salt, 40 kg/);
+          await show(page, '#trail-example .live > loom-stage >> nth=0');
+          await click(page, '#trail-example li:nth-child(1) button');
+          await click(page, '#trail-example li:nth-child(3) button');
+          await page.waitForSelector('[data-loom-sky=open]', { state: 'attached', timeout: 1000 });
+          await page.waitForFunction(() => document.querySelector('#to-pay').textContent === '€ 6.15', null, { timeout: 3000 });
+          await page.waitForSelector('[data-loom-sky=open]', { state: 'detached', timeout: 3000 });
+          await click(page, '#pay');
+          assert.equal(await text('#to-pay'), '€ 0.00');
+          await drawn('glint', () => click(page, '#raise'));
+          assert.deepEqual(await page.locator('.menu-card b').allTextContents(), ['4.73', '3.99', '3.04', '1.68']);
+          await drawn('splash', () => click(page, '#rain'));
+          assert.equal(await text('#lake-level'), '2.33 m');
+          await drawn('splash', () => click(page, '.lake p'));
           const shape = await page.locator('#organic-example path').getAttribute('d');
           await drawn('organic', () => click(page, '#organic-example label:nth-of-type(3)'));
           assert.notEqual(await page.locator('#organic-example path').getAttribute('d'), shape);

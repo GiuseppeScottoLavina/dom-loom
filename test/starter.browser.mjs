@@ -82,10 +82,10 @@ async function run(path) {
     await page.locator('.add').click();
     await settled(); // the flight leaves from a window that is drawn: nobody types in its first instant
     await page.locator('#window input[name=name]').fill('<b>Kenya</b>');
-    // A flight goes over the page in a layer of its own.
+    // A flight goes over the page on a canvas of its own, which stays there clear when nothing flies.
     if (drawn) await page.evaluate(() => {
-      window.__layers = 0;
-      new MutationObserver((records) => { window.__layers += records.flatMap((record) => [...record.addedNodes]).length; }).observe(document.body, { childList: true });
+      window.__flights = 0;
+      new MutationObserver(() => { window.__flights += document.querySelectorAll('[data-loom-sky=open]').length; }).observe(document.body, { childList: true, subtree: true, attributeFilter: ['data-loom-sky'] });
     });
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => !document.querySelector('#window').open);
@@ -95,7 +95,7 @@ async function run(path) {
     assert.ok(await page.getByRole('button', { name: 'Remove Ethiopia Guji', exact: true }).count(), 'the ✕ is named after its part');
     await settled();
     assert.ok(await page.locator('.parts li').last().isVisible());
-    if (drawn) assert.ok(await page.evaluate(() => window.__layers) > 0, 'the flight was drawn');
+    if (drawn) assert.ok(await page.evaluate(() => window.__flights) > 0, 'the flight was drawn');
   });
 
   await check('a part breaks into shards and comes back with Undo', async () => {
@@ -111,6 +111,8 @@ async function run(path) {
 
   await check('saving turns the icon into a check and says so', async () => {
     await page.locator('.save').click();
+    // A light runs from the button to the title.
+    if (drawn) await page.waitForSelector('[data-loom-sky=open]', { state: 'attached', timeout: 1000 });
     await page.waitForFunction(() => document.querySelector('.save path').getAttribute('d').startsWith('M1 13'));
     await page.locator('#notices li', { hasText: 'Sunday filter is on the shelf.' }).waitFor();
     await settled();
@@ -225,7 +227,8 @@ async function runRecipes(path) {
     <script type="module">
       import '/src/index.js'; import '/src/components/organic.js';
       import { flare } from '/src/components/material.js'; import { transfer } from '/src/components/transport.js';
-      Object.assign(window, { flare, transfer });
+      import { trail } from '/src/components/trail.js'; import { glint } from '/src/components/glint.js'; import { splash } from '/src/components/splash.js';
+      Object.assign(window, { flare, transfer, trail, glint, splash });
       window.recipe = (code, names, ...values) => new Function(...names, code)(...values);
       window.started = true;
     </script>
@@ -248,7 +251,7 @@ async function runRecipes(path) {
   const texts = () => page.locator('#list li').evaluateAll((rows) => rows.map((row) => row.firstChild.textContent.trim()));
 
   await check('every one is there, and the page starts', async () => {
-    assert.deepEqual(Object.keys(recipes), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+    assert.deepEqual(Object.keys(recipes), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11']);
     await page.goto(`${url}recipes.html`);
     await page.waitForFunction(() => window.started && ['#box', 'loom-stage[fps]'].every((s) => document.querySelector(s).dataset.renderer === 'webgpu'), null, { timeout: 30000 });
     await settled();
@@ -284,6 +287,17 @@ async function runRecipes(path) {
   await check('5, the icon becomes a check', async () => {
     await page.evaluate(`recipe(${code(5)}, [])`);
     await page.waitForFunction(() => document.querySelector('#save path').getAttribute('d').startsWith('M1 13'));
+    await settled();
+  });
+  await check('11, a light runs to the number, and a large one falls in the water', async () => {
+    assert.equal(await page.evaluate(`(() => {
+      const [save, number] = ['#save', '.total strong'].map((s) => document.querySelector(s));
+      return recipe(${code(11)}.replace('trail(', 'return trail(').replace('  if (landed)', '  window.lit = landed; if (landed)'), ['from', 'to', 'text'], save, number, '1250').then(() => window.lit);
+    })()`), true, 'it lands');
+    assert.equal(await page.locator('.total strong').textContent(), '1250');
+    const large = skill.match(/^### 11[\s\S]*?`(trail\(save[^`]*)`/m)[1];
+    await page.evaluate(() => scrollTo(0, 0));
+    assert.equal(await page.evaluate(`recipe(${JSON.stringify(large)}.replace('trail(', 'return trail(').replace('if (landed) splash', 'return landed && splash'), ['save', 'title', 'cover'], document.querySelector('#save'), document.querySelector('.cover h1'), document.querySelector('.cover'))`), true, 'and the water is calm again');
     await settled();
   });
   await check('7, the window opens and the notice shows', async () => {

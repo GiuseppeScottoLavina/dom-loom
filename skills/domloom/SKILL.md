@@ -7,7 +7,7 @@ description: Build interfaces with a wow effect in plain HTML, React or Vue with
 
 DomLoom draws real HTML with WebGPU. You write normal buttons, lists and forms inside a `<loom-stage>`; DomLoom moves them. A button is still a `<button>`, and without WebGPU the page works the same, without the effects.
 
-This file is enough for a result that surprises. [reference.md](reference.md) has every control and option: open it only for something that is not here. This guide targets DomLoom 0.9.30.
+This file is enough for a result that surprises. [reference.md](reference.md) has every control and option: open it only for something that is not here. This guide targets DomLoom 0.9.31.
 
 ## New app: copy the starter, then change one file
 
@@ -44,6 +44,9 @@ import 'dom-loom';
 import 'dom-loom/organic'; // recipe 5
 import { flare } from 'dom-loom/material'; // recipe 5
 import { transfer } from 'dom-loom/transport'; // recipe 2
+import { trail } from 'dom-loom/trail'; // recipe 11
+import { glint } from 'dom-loom/glint'; // recipe 11
+import { splash } from 'dom-loom/splash'; // recipe 11
 ```
 
 Wrap each panel in its own `<loom-stage>`: its buttons, fields, lists and tables come alive with no other work. Then pick recipes by what the app does. If there is time for three only, do **1, 2 and 3**.
@@ -52,8 +55,8 @@ Wrap each panel in its own `<loom-stage>`: its buttons, fields, lists and tables
 | --- | --- |
 | Pages or sections | 1, 6 |
 | A list people add to and remove from (to-do, cart, notes) | 2, 3, 9 |
-| Amounts, a budget, a score, a mix | 4 |
-| Save, send, confirm | 5, 7 |
+| Amounts, a budget, a score, a mix | 4, 11 |
+| Save, send, confirm | 5, 7, 11 |
 | Sorting, filters, a search | 8, 9 |
 | A home page or a cover | 10 |
 
@@ -210,6 +213,21 @@ On the one field that names things or searches, not on every field. The `datalis
 ```
 
 The water needs lines or a photo to bend: give `.cover` a background with rings, stripes or a gradient, or put an `<img decoding="sync">` in it. One on a screen, never on lists or fields.
+
+### 11. A light runs from what was pressed to the number it changes
+
+```js
+// from: the button or the price that was pressed. to: the element with the number. text: its new value.
+trail(from, to, { color: '#f0b45c', power: 1.4, burst: 0.6 }).then((landed) => {
+  to.textContent = text; // always: without effects this comes at once
+  if (landed) glint(to, { color: '#f0b45c' });
+});
+```
+
+- The data changes at once, before the light leaves. Only the number on the page waits for it.
+- Both must be in sight, in any stage or outside one. Out of a window that closes, call it while the window is still open.
+- For the one big moment (it is saved), a larger light that falls in the water of the cover (recipe 10): `trail(save, title, { power: 2.2, burst: 1 }).then((landed) => { if (landed) splash(cover, { at: title, strength: 1.4 }); });`. The starter does this.
+- Many things changed together? No trails: `rows.forEach((row, i) => glint(row, { delay: i * 70 }))` is a wave down the list.
 
 ### Colours and type
 

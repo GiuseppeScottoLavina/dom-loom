@@ -3,6 +3,8 @@
 import 'dom-loom';
 import 'dom-loom/organic';
 import { flare } from 'dom-loom/material';
+import { splash } from 'dom-loom/splash';
+import { trail } from 'dom-loom/trail';
 import { transfer } from 'dom-loom/transport';
 import { content } from './content.js';
 
@@ -144,6 +146,7 @@ function openAddPart() {
 }
 
 // RECIPE 5. The light comes when the work is done, and the icon becomes a check.
+// RECIPE 11. It also runs to the title, and falls in the water under it.
 function save() {
   const copy = copyOf(current);
   const index = shelf.findIndex(({ id }) => id === copy.id);
@@ -154,6 +157,10 @@ function save() {
   const icon = $('svg', button);
   flare(button, { color: second });
   void button.closest('loom-stage').transition(() => $('path', icon).setAttribute('d', shapes.check), { scope: icon, style: 'organic' });
+  const title = $('h1', view);
+  void trail(button, title, { color: second, power: 2.2, burst: 1 }).then((landed) => {
+    if (landed) void splash($('.hero-water', view), { at: title, color: second, strength: 1.4 });
+  });
   notify(say(content.saved, copy.name));
 }
 

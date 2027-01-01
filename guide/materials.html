@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Material effects · DomLoom guide</title>
-  <meta name="description" content="Live examples of DomLoom's optional material effects: letters that fly to where their value goes, shapes that flow into one another, glass lenses, a pull around a control, heat, light, a hologram and a live magnified view.">
+  <meta name="description" content="Live examples of DomLoom's optional material effects: letters that fly to where their value goes, light that runs from one element to another, drops that fall on the page, shapes that flow into one another, glass lenses, a pull around a control, heat, light, a hologram and a live magnified view.">
   <link rel="canonical" href="https://giuseppescottolavina.github.io/dom-loom/guide/materials.html">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="DomLoom">
   <meta property="og:title" content="Material effects · DomLoom guide">
-  <meta property="og:description" content="Live examples of DomLoom's optional material effects: letters that fly to where their value goes, shapes that flow into one another, glass lenses, a pull around a control, heat, light, a hologram and a live magnified view.">
+  <meta property="og:description" content="Live examples of DomLoom's optional material effects: letters that fly to where their value goes, light that runs from one element to another, drops that fall on the page, shapes that flow into one another, glass lenses, a pull around a control, heat, light, a hologram and a live magnified view.">
   <meta property="og:url" content="https://giuseppescottolavina.github.io/dom-loom/guide/materials.html">
   <meta property="og:image" content="https://giuseppescottolavina.github.io/dom-loom/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -71,6 +71,9 @@
         <ol>
           <li><a href="#transport">Letters that fly</a></li>
           <li><a href="#crossing">From a dialog to the page</a></li>
+          <li><a href="#trail">Light that travels</a></li>
+          <li><a href="#glint">A light that passes over</a></li>
+          <li><a href="#splash">A drop that falls</a></li>
           <li><a href="#organic">Shapes that flow</a></li>
           <li><a href="#glass">Glass over the content</a></li>
           <li><a href="#magnetic">A control that pulls</a></li>
@@ -106,6 +109,9 @@
         <ol>
           <li><a href="#transport">Letters that fly</a></li>
           <li><a href="#crossing">From a dialog to the page</a></li>
+          <li><a href="#trail">Light that travels</a></li>
+          <li><a href="#glint">A light that passes over</a></li>
+          <li><a href="#splash">A drop that falls</a></li>
           <li><a href="#organic">Shapes that flow</a></li>
           <li><a href="#glass">Glass over the content</a></li>
           <li><a href="#magnetic">A control that pulls</a></li>
@@ -122,7 +128,7 @@
       <p class="eyebrow">DomLoom guide</p>
       <h1>Material <span>effects</span></h1>
       <p class="lede">
-        Eight effects for one precise moment each: a value that goes somewhere, a hit that lands, an action that
+        Eleven effects for one precise moment each: a value that goes somewhere, a hit that lands, an action that
         weighs. They are pictures only: what a control does, its value and its focus never depend on them.
       </p>
       <div class="note">
@@ -276,6 +282,245 @@ dialog.querySelector(<span class="tok-string">'form'</span>).addEventListener(<s
         </style>
         <p class="try">Press Load a crate, then Load it: the dialog shuts and the crate crosses the page into the list.</p>
       </section>
+
+      <h2 id="trail">Light that travels <a class="anchor" href="#trail" aria-label="Link to “Light that travels”">#</a></h2>
+      <p>
+        <code class="short">trail(from, to)</code> sends a streak of light from one element to another: a price and the total it goes
+        into, a button and what it has saved. It carries nothing of the page, so unlike <a href="#transport">the letters</a>
+        it suits a number that stays where it is. The two can be in different stages, in a dialog that shuts, or in the plain
+        page. The promise gives <code class="short">true</code> as the light lands: what follows starts there, a new total or a drop in
+        the water. Entry: <code class="short">dom-loom/trail</code>.
+      </p>
+      <section class="example" id="trail-example">
+        <div class="live"><loom-stage loading="lazy">
+  <ul class="stall" aria-label="On the stall">
+    <li>Lemons <button type="button" data-cost="2.4" aria-label="Buy lemons, € 2.40">€ 2.40</button></li>
+    <li>Basil <button type="button" data-cost="1.1" aria-label="Buy basil, € 1.10">€ 1.10</button></li>
+    <li>Olives <button type="button" data-cost="3.75" aria-label="Buy olives, € 3.75">€ 3.75</button></li>
+  </ul>
+</loom-stage>
+<loom-stage loading="lazy">
+  <p class="due">To pay <output id="to-pay">€ 0.00</output></p>
+  <button type="button" id="pay">Pay</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span> <span class="tok-attr">class</span>=<span class="tok-string">"stall"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"On <span class="tok-attr">the</span> stall"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Lemons <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-cost</span>=<span class="tok-string">"2.4"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Buy lemons, € 2.40"</span><span class="tok-punct">&gt;</span>€ 2.40<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Basil <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-cost</span>=<span class="tok-string">"1.1"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Buy basil, € 1.10"</span><span class="tok-punct">&gt;</span>€ 1.10<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Olives <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">data-cost</span>=<span class="tok-string">"3.75"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Buy olives, € 3.75"</span><span class="tok-punct">&gt;</span>€ 3.75<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">p</span> <span class="tok-attr">class</span>=<span class="tok-string">"due"</span><span class="tok-punct">&gt;</span>To pay <span class="tok-punct">&lt;</span><span class="tok-tag">output</span> <span class="tok-attr">id</span>=<span class="tok-string">"to-pay"</span><span class="tok-punct">&gt;</span>€ 0.00<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"pay"</span><span class="tok-punct">&gt;</span>Pay<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.stall { justify-self: stretch; margin: 0; padding: 0; list-style: none; }
+.stall li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
+.due output { display: block; width: fit-content; font-size: 2.2em; font-weight: 700; font-variant-numeric: tabular-nums; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { trail } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/trail'</span>;
+<span class="tok-key">import</span> { glint } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/glint'</span>;
+
+<span class="tok-key">const</span> due = document.querySelector(<span class="tok-string">'#to-pay'</span>);
+<span class="tok-key">let</span> cost = <span class="tok-num">0</span>;
+<span class="tok-key">const</span> show = () =&gt; { due.textContent = <span class="tok-string">`€ ${cost.toFixed(2)}`</span>; };
+<span class="tok-key">for</span> (<span class="tok-key">const</span> price <span class="tok-key">of</span> document.querySelectorAll(<span class="tok-string">'.stall [data-cost]'</span>)) {
+  price.addEventListener(<span class="tok-string">'click'</span>, <span class="tok-key">async</span> () =&gt; {
+    cost += Number(price.dataset.cost); <span class="tok-comment">// the sum changes at once</span>
+    <span class="tok-key">const</span> landed = <span class="tok-key">await</span> trail(price, due, { color: <span class="tok-string">'#ffbf5b'</span>, power: <span class="tok-num">1.4</span>, burst: <span class="tok-num">0.6</span> });
+    show(); <span class="tok-comment">// in both cases: with no light to see it comes at once</span>
+    <span class="tok-key">if</span> (landed) glint(due, { color: <span class="tok-string">'#ffbf5b'</span> });
+  });
+}
+document.querySelector(<span class="tok-string">'#pay'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  cost = <span class="tok-num">0</span>;
+  show();
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          import { trail } from 'dom-loom/trail';
+          import { glint } from 'dom-loom/glint';
+
+          const due = document.querySelector('#to-pay');
+          let cost = 0;
+          const show = () => { due.textContent = `€ ${cost.toFixed(2)}`; };
+          for (const price of document.querySelectorAll('.stall [data-cost]')) {
+            price.addEventListener('click', async () => {
+              cost += Number(price.dataset.cost); // the sum changes at once
+              const landed = await trail(price, due, { color: '#ffbf5b', power: 1.4, burst: 0.6 });
+              show(); // in both cases: with no light to see it comes at once
+              if (landed) glint(due, { color: '#ffbf5b' });
+            });
+          }
+          document.querySelector('#pay').addEventListener('click', () => {
+            cost = 0;
+            show();
+          });
+        </script>
+        <style class="example-css">
+          .stall { justify-self: stretch; margin: 0; padding: 0; list-style: none; }
+          .stall li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
+          .due output { display: block; width: fit-content; font-size: 2.2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+        </style>
+        <p class="try">Buy all three, one right after the other: each light finds its own way to the total.</p>
+      </section>
+      <table role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader">Option</th><th role="columnheader">Effect</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row"><td role="cell"><code class="short">color</code></td><td role="cell">Any CSS colour, <code class="short">var(--name)</code> too. The light of the skin by default.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">duration</code></td><td role="cell">Milliseconds until it lands, from 200 to 3000 (700 by default).</td></tr>
+          <tr role="row"><td role="cell"><code class="short">delay</code></td><td role="cell">Milliseconds before it leaves, to send several one after the other.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">power</code></td><td role="cell">How large the light is, from 0.4 to 2.5 (1 by default).</td></tr>
+          <tr role="row"><td role="cell"><code class="short">burst</code></td><td role="cell">How hard it lands, from 0 to 1 (0.3 by default): a ring that runs out from the destination, and sparks. 0 only lights its rim.</td></tr>
+          <tr role="row"><td role="cell"><code class="short">signal</code></td><td role="cell">An <code class="short">AbortSignal</code> that puts it out.</td></tr>
+        </tbody>
+      </table>
+      <p>
+        The light follows the corners of both elements, so a round chart gets a round one. It gives <code class="short">false</code>,
+        mostly at once, when there is nothing to see: one of the two is out of sight, the motion is reduced, or there is no
+        WebGPU. Do what follows in both cases, as the example does. A large light is for one moment of the page, such as a
+        save; many at a time look better with a <code class="short">power</code> near 1.
+      </p>
+
+      <h2 id="glint">A light that passes over <a class="anchor" href="#glint" aria-label="Link to “A light that passes over”">#</a></h2>
+      <p>
+        <code class="short">glint(element)</code> passes a light over what an element shows. Letters, bars and edges catch it, the ground
+        hardly does; nothing moves and no text is covered. It says that something here has just changed, on a number, a row
+        or a whole card. Asked for again while it runs, the pass goes to its end and one more follows, so quick presses on a
+        button do not make it stutter. Entry: <code class="short">dom-loom/glint</code>.
+      </p>
+      <section class="example" id="glint-example">
+        <div class="live"><loom-stage loading="lazy">
+  <ul class="menu-card" aria-label="Menu">
+    <li>Lemon tart <b>4.50</b></li>
+    <li>Almond cake <b>3.80</b></li>
+    <li>Fig bread <b>2.90</b></li>
+    <li>Salt caramel <b>1.60</b></li>
+  </ul>
+  <button type="button" id="raise">Raise every price by 5 %</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">ul</span> <span class="tok-attr">class</span>=<span class="tok-string">"menu-card"</span> <span class="tok-attr">aria-label</span>=<span class="tok-string">"Menu"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Lemon tart <span class="tok-punct">&lt;</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span>4.50<span class="tok-punct">&lt;/</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Almond cake <span class="tok-punct">&lt;</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span>3.80<span class="tok-punct">&lt;/</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Fig bread <span class="tok-punct">&lt;</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span>2.90<span class="tok-punct">&lt;/</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>Salt caramel <span class="tok-punct">&lt;</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span>1.60<span class="tok-punct">&lt;/</span><span class="tok-tag">b</span><span class="tok-punct">&gt;</span><span class="tok-punct">&lt;/</span><span class="tok-tag">li</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">ul</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"raise"</span><span class="tok-punct">&gt;</span>Raise every price by 5 %<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.menu-card { justify-self: stretch; margin: 0; padding: 0; list-style: none; }
+.menu-card li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #2b3766; font-size: 1.3em; }
+.menu-card b { font-variant-numeric: tabular-nums; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { glint } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/glint'</span>;
+
+document.querySelector(<span class="tok-string">'#raise'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  document.querySelectorAll(<span class="tok-string">'.menu-card li'</span>).forEach((row, i) =&gt; {
+    <span class="tok-key">const</span> price = row.querySelector(<span class="tok-string">'b'</span>);
+    price.textContent = (Number(price.textContent) * <span class="tok-num">1.05</span>).toFixed(<span class="tok-num">2</span>);
+    glint(row, { color: <span class="tok-string">'#ffbf5b'</span>, duration: <span class="tok-num">800</span>, delay: i * <span class="tok-num">90</span> }); <span class="tok-comment">// a wave down the list</span>
+  });
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          import { glint } from 'dom-loom/glint';
+
+          document.querySelector('#raise').addEventListener('click', () => {
+            document.querySelectorAll('.menu-card li').forEach((row, i) => {
+              const price = row.querySelector('b');
+              price.textContent = (Number(price.textContent) * 1.05).toFixed(2);
+              glint(row, { color: '#ffbf5b', duration: 800, delay: i * 90 }); // a wave down the list
+            });
+          });
+        </script>
+        <style class="example-css">
+          .menu-card { justify-self: stretch; margin: 0; padding: 0; list-style: none; }
+          .menu-card li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #2b3766; font-size: 1.3em; }
+          .menu-card b { font-variant-numeric: tabular-nums; }
+        </style>
+        <p class="try">Raise the prices: the light runs down the list, one row after another.</p>
+      </section>
+      <p>
+        <code class="short">color</code> and <code class="short">delay</code> are those of <code class="short">trail</code>. <code class="short">direction</code> is
+        <code class="short">'right'</code> (the default), <code class="short">'left'</code>, <code class="short">'up'</code> or <code class="short">'down'</code>,
+        <code class="short">duration</code> goes from 120 to 3000 ms (560 by default), and <code class="short">cover</code>, from 0 to 1, is the part of
+        the element that the light crosses: with <code class="short">cover: 0.62</code> it stops at the end of a bar that is 62 % full.
+        The promise gives <code class="short">true</code> when the pass is over.
+      </p>
+
+      <h2 id="splash">A drop that falls <a class="anchor" href="#splash" aria-label="Link to “A drop that falls”">#</a></h2>
+      <p>
+        <code class="short">splash(element)</code> lets a drop fall on what an element shows: rings run out from it, bend the picture and
+        catch the light. A click still lands on what you see. Where the element has
+        <a href="effects.html#fluid"><code class="short">fluid</code></a> the drop swirls the water too, and on a
+        <a href="effects.html#vessel"><code class="short">vessel</code></a> it is the layers that rock.
+        Entry: <code class="short">dom-loom/splash</code>.
+      </p>
+      <section class="example" id="splash-example">
+        <div class="live"><loom-stage loading="lazy">
+  <div class="lake" fluid="0.6">
+    <p>The lake, this morning</p>
+    <output id="lake-level">2.31 m</output>
+  </div>
+  <button type="button" id="rain">Let it rain</button>
+</loom-stage></div>
+        <div class="codes"><figure class="code"><figcaption><span>HTML</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-punct">&lt;</span><span class="tok-tag">loom-stage</span> <span class="tok-attr">loading</span>=<span class="tok-string">"lazy"</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">div</span> <span class="tok-attr">class</span>=<span class="tok-string">"lake"</span> <span class="tok-attr">fluid</span>=<span class="tok-string">"0.6"</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>The lake, this morning<span class="tok-punct">&lt;/</span><span class="tok-tag">p</span><span class="tok-punct">&gt;</span>
+    <span class="tok-punct">&lt;</span><span class="tok-tag">output</span> <span class="tok-attr">id</span>=<span class="tok-string">"lake-level"</span><span class="tok-punct">&gt;</span>2.31 m<span class="tok-punct">&lt;/</span><span class="tok-tag">output</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;/</span><span class="tok-tag">div</span><span class="tok-punct">&gt;</span>
+  <span class="tok-punct">&lt;</span><span class="tok-tag">button</span> <span class="tok-attr">type</span>=<span class="tok-string">"button"</span> <span class="tok-attr">id</span>=<span class="tok-string">"rain"</span><span class="tok-punct">&gt;</span>Let it rain<span class="tok-punct">&lt;/</span><span class="tok-tag">button</span><span class="tok-punct">&gt;</span>
+<span class="tok-punct">&lt;/</span><span class="tok-tag">loom-stage</span><span class="tok-punct">&gt;</span></code></pre></figure>
+<figure class="code"><figcaption><span>CSS</span><button type="button" class="copy">Copy</button></figcaption><pre><code>.lake {
+  justify-self: stretch;
+  padding: 28px 24px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 80% 10%, #2f5d57, #0000 60%), repeating-linear-gradient(115deg, #14302f 0 26px, #1b3d3a 26px 52px);
+}
+.lake p { margin: 0 0 8px; }
+.lake output { font-size: 2.6em; font-weight: 700; }</code></pre></figure>
+<figure class="code"><figcaption><span>JavaScript</span><button type="button" class="copy">Copy</button></figcaption><pre><code><span class="tok-key">import</span> { splash } <span class="tok-key">from</span> <span class="tok-string">'dom-loom/splash'</span>;
+
+<span class="tok-key">const</span> lake = document.querySelector(<span class="tok-string">'.lake'</span>);
+<span class="tok-key">const</span> level = document.querySelector(<span class="tok-string">'#lake-level'</span>);
+<span class="tok-key">let</span> metres = <span class="tok-num">2.31</span>;
+document.querySelector(<span class="tok-string">'#rain'</span>).addEventListener(<span class="tok-string">'click'</span>, () =&gt; {
+  metres += <span class="tok-num">0.02</span>;
+  level.textContent = <span class="tok-string">`${metres.toFixed(2)} m`</span>;
+  splash(lake, { at: level, strength: <span class="tok-num">1.4</span> }); <span class="tok-comment">// on the number</span>
+});
+lake.addEventListener(<span class="tok-string">'click'</span>, (event) =&gt; {
+  splash(lake, { at: [event.clientX, event.clientY] }); <span class="tok-comment">// where it is pressed</span>
+});</code></pre></figure></div>
+        <script type="text/plain" class="example-js">
+          import { splash } from 'dom-loom/splash';
+
+          const lake = document.querySelector('.lake');
+          const level = document.querySelector('#lake-level');
+          let metres = 2.31;
+          document.querySelector('#rain').addEventListener('click', () => {
+            metres += 0.02;
+            level.textContent = `${metres.toFixed(2)} m`;
+            splash(lake, { at: level, strength: 1.4 }); // on the number
+          });
+          lake.addEventListener('click', (event) => {
+            splash(lake, { at: [event.clientX, event.clientY] }); // where it is pressed
+          });
+        </script>
+        <style class="example-css">
+          .lake {
+            justify-self: stretch;
+            padding: 28px 24px;
+            border-radius: 14px;
+            background: radial-gradient(circle at 80% 10%, #2f5d57, #0000 60%), repeating-linear-gradient(115deg, #14302f 0 26px, #1b3d3a 26px 52px);
+          }
+          .lake p { margin: 0 0 8px; }
+          .lake output { font-size: 2.6em; font-weight: 700; }
+        </style>
+        <p class="try">Let it rain, then press anywhere on the lake.</p>
+      </section>
+      <p>
+        <code class="short">at</code> is where it falls: an element, whose middle it takes, or <code class="short">[x, y]</code> in the window; without
+        it, the middle of the element itself. <code class="short">strength</code> goes from 0.1 to 2 (1 by default), and
+        <code class="short">color</code> is the light on the rings. The water shows on a picture, on stripes or on text: on a plain colour
+        only the light does. The promise gives <code class="short">true</code> when it is calm again, about two seconds later.
+      </p>
 
       <h2 id="organic">Shapes that flow <a class="anchor" href="#organic" aria-label="Link to “Shapes that flow”">#</a></h2>
       <p>

@@ -70,7 +70,7 @@ test('what the types promise is what the modules export, and the guide names it'
   globalThis.HTMLElement ??= class {};
   const typed = (file) => new Set([...read(`types/${file}.d.ts`).matchAll(/export declare (?:class|function|const) ([\s\S]*?)(?=[;({<]|\sextends|$)/g)]
     .flatMap(([, names]) => names.split(',').map((name) => name.trim().split(/[:\s]/)[0]).filter(Boolean)));
-  const modules = [['core', 'src/core/index.js'], ['index', 'src/index.js', 'core'], ['material', 'src/components/material.js'], ['history', 'src/components/history.js'], ['transport', 'src/components/transport.js'], ['vue', 'src/vue/index.js']];
+  const modules = [['core', 'src/core/index.js'], ['index', 'src/index.js', 'core'], ['material', 'src/components/material.js'], ['history', 'src/components/history.js'], ['transport', 'src/components/transport.js'], ['trail', 'src/components/trail.js'], ['glint', 'src/components/glint.js'], ['splash', 'src/components/splash.js'], ['vue', 'src/vue/index.js']];
   for (const [file, module, base] of modules) {
     const promised = new Set([...typed(file), ...(base ? typed(base) : [])]);
     const real = Object.keys(await import(join(root, module)));

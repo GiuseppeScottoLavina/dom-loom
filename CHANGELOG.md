@@ -2,11 +2,11 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.9.31 - 2027-01-01
 
 ### Added
 
-- `dom-loom/trail`: `trail(from, to, { color, duration, delay, signal })` sends a streak of light from one element to another, across stages and out of a dialog that shuts. `power` makes it larger, `burst` has it land harder: a ring runs out and sparks fly. Resolves when it lands.
+- `dom-loom/trail`: `trail(from, to, { color, duration, delay, signal })` sends a streak of light from one element to another, across stages and out of a dialog that shuts. `power` makes it larger, `burst` has it land harder: a ring runs out and sparks fly. It follows the corners of both elements. Resolves `true` when it lands, and `false` when there is nothing to see.
 - `dom-loom/glint`: `glint(element, { color, direction, duration, delay, cover })` passes a light over what an element shows. Letters, bars and edges catch it, nothing moves, and calls that come while it runs do not start it over.
 - `dom-loom/splash`: `splash(element, { at, strength, color })` lets a drop fall on what an element shows. Rings run out from it and bend the picture, as under water, and a click still lands on what is seen. An element with `fluid` swirls too, and the layers of a `[vessel]` rock.
 - `vessel-by` on a `[vessel]` names what its shares measure. When it changes (weight to cost) the layers go to their new shares and nothing is poured.
@@ -20,6 +20,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
+- The skill has a recipe for these lights, and its starter app sends one from Save to the title, where it falls in the water.
 - The README and the guide say what a `blob:` picture inside a stage needs under a Content-Security-Policy since polyfill 1.1.27: `blob:` in `img-src` is enough to see it, and in `connect-src` too it is read whole and nothing is reported. A new install gets that polyfill already.
 
 ## 0.9.30 - 2026-12-31

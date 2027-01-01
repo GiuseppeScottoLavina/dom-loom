@@ -94,10 +94,13 @@ for (const copy of document.querySelectorAll('figure.code .copy')) {
 // the example that imports it.
 const optional = {
   glass: () => import('../src/components/glass.js'),
+  glint: () => import('../src/components/glint.js'),
   magnetic: () => import('../src/components/magnetic.js'),
   material: () => import('../src/components/material.js'),
   organic: () => import('../src/components/organic.js'),
   portal: () => import('../src/components/portal.js'),
+  splash: () => import('../src/components/splash.js'),
+  trail: () => import('../src/components/trail.js'),
   transport: () => import('../src/components/transport.js'),
 };
 const entries = (globalThis.__domloomGuide = { 'dom-loom': loom });

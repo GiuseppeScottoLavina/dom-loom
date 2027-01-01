@@ -96,6 +96,31 @@ Run `node test/effects-transport.browser.mjs` for both paths. The fixture assert
 
 It also checks replacement and reduced motion, and runs the demo's tag flow once.
 
+## Trail, glint and splash
+
+Three effects asked for from code, for something that has just happened. In the guide: buying on a stall, raising the prices of a menu, rain on a lake.
+
+```js
+import { trail } from 'dom-loom/trail';
+import { glint } from 'dom-loom/glint';
+import { splash } from 'dom-loom/splash';
+
+const landed = await trail(price, total, { color: '#ffbf5b', power: 1.4, burst: 0.6 });
+total.textContent = sum; // in both cases
+if (landed) glint(total, { color: '#ffbf5b' });
+splash(header, { at: total, strength: 1.4 });
+```
+
+- **One draw for a trail.** The ribbon, its head, the rims of the two elements, the sparks on the way and those thrown at the landing are one pipeline and one draw. The vertex shader works everything out from a uniform of 112 bytes: no particle is kept between frames.
+- **The canvas of the flights.** Trails share it with the letters that cross the page. It stays in the page as one clear pixel and grows while something flies, because adding an element to `<body>` has Safari restyle the whole page (20 to 53 ms on an iPad in a page with many styles). It goes into the top layer only over a dialog, a menu or a popover that is open: coming out of it cost Safari a frame of 41 to 46 ms.
+- **The corners.** The light around the source and the destination follows their `border-radius`. An element without one gets 10 px; a `[vessel][ring]` is round.
+- **The glint** is an item of the stage's own scene. It reads how much the picture changes around each pixel, so text and edges shine and a plain ground does not. One element has one pass at a time. What is asked for meanwhile is one more pass after it, with the last options given.
+- **The splash** is a primitive that displaces the picture, and the input map has the same displacement, so a click lands on what is seen. The water of `[fluid]` cannot show rings by itself, since it does not compress: there the drop also throws five jets. In a `[vessel]` the drop presses on the layers and draws no rings.
+- **No stall on the first one.** The trail's pipeline is compiled, and the first steps of the water are run, while the page is idle.
+- **Measured** on an iPad Pro (M1) and a Pixel 7 Pro, in the test page: one trail, five or eight at a time, a drop, two vessels, and a strong trail with its burst and its drop lose no frame.
+
+With reduced motion, without WebGPU, in a hidden page or with an element out of sight the promise resolves with `false`, and nothing is drawn. Run `node test/light.browser.mjs` for both paths.
+
 ## Organic morph
 
 In the demo's Loadout panel, choose another role. The insignia beside the title flows from one silhouette into the next: eye, shield, cross, gear.

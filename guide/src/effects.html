@@ -186,6 +186,11 @@ description: Live examples of DomLoom's surface effects: tilting foil cards, car
         The part that is still empty has the vessel's own <code>background</code>, the darkest colour of the skin. When
         it can stay empty, or partly so, give it a lighter one, or on a dark panel nobody sees that there is a vessel.
       </p>
+      <p>
+        When one chart can show two measures of the same things, such as their weight and their cost, say which one in
+        <code>vessel-by</code>: <code>vessel-by="weight"</code>, then <code>vessel-by="cost"</code>. Change it together
+        with the shares, and the layers go to their new places with nothing poured, because nothing was added.
+      </p>
       <section class="example" id="vessel-example">
         <script type="text/html">
           <loom-stage loading="lazy">
