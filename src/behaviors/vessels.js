@@ -6,6 +6,7 @@ const FALL = 2300; // px/s²: the stream falls from the vessel's rim
 const FIRST = 190; // px/s: and leaves it with this speed
 const ROOM = 0.55; // s: the layers that shrink make room in this time
 const DRAIN = 0.95; // s: and one that leaves runs out in this
+const TURN = 0.75; // s: the same layers go to the shares of another measure (vessel-by) in this
 const PLACES = [0.37, 0.63, 0.5]; // where a stream falls, one after the other
 const DRAG = 1.4; // 1/s: how fast a wave calms down
 const LEVEL = 0.3; // px: a surface flatter than this is flat
@@ -68,6 +69,8 @@ const fallTime = (px) => (Math.sqrt(FIRST * FIRST + 2 * FALL * Math.max(px, 0)) 
  * where it was. A vessel that the page draws again goes on from where the old one was when both
  * have the same value (`vessel="mix"`); `data-key` names a layer across changes (else its
  * position does).
+ * `vessel-by` names what the shares measure (weight, cost). When that changes nothing was added:
+ * the layers in both go to their new shares as they are, and only a new one is poured.
  * With `ring` it is rolled up: its floor and its rim meet at twelve o'clock, and it fills
  * clockwise. Here it is still a vessel, as wide as the ring is thick and as tall as it is long.
  */
@@ -140,7 +143,7 @@ export class Vessels {
       seen.add(key);
       let state = this.states.get(key);
       if (!state) {
-        state = { el, layers: [], sim: null, time: 0, streams: [], turn: 0, alive: 0, calm: 0, moving: false };
+        state = { el, by: el.getAttribute('vessel-by'), layers: [], sim: null, time: 0, streams: [], turn: 0, alive: 0, calm: 0, moving: false };
         this.states.set(key, state);
         if (first) state.layers = next.map((layer) => ({ key: layer.key, color: layer.color, tint: layer.color, from: layer.share, to: layer.share, now: layer.share, leaving: false }));
       }
@@ -160,6 +163,9 @@ export class Vessels {
 
   pour(state, next) {
     let change = 0;
+    const by = state.el.getAttribute('vessel-by');
+    const turned = by !== state.by;
+    state.by = by;
     const layers = mergeLayers(state.layers, next).map(({ old, next: to }) => {
       const target = to?.share ?? 0;
       change += Math.abs(target - (old?.to ?? 0));
@@ -198,7 +204,7 @@ export class Vessels {
     // What is poured: the new layers; without any, and when none goes, the one that grows most.
     let falls = layers.filter((l) => l.fresh);
     const goes = layers.some((l) => l.leaving && l.now > 0.5);
-    if (!falls.length && !goes) {
+    if (!falls.length && !goes && !turned) {
       const most = layers.reduce((a, b) => (b.to - b.now > a.to - a.now ? b : a), layers[0]);
       if (most && most.to - most.now > 2) falls = [most];
     }
@@ -208,7 +214,7 @@ export class Vessels {
       l.flow ??= state.sim.layer(l.now);
       l.from = l.now;
       l.stream = null;
-      l.lasts = l.leaving || drains ? DRAIN : ROOM; // what fills the room of a layer that goes keeps its pace
+      l.lasts = l.leaving || drains ? DRAIN : turned ? TURN : ROOM; // what fills the room of a layer that goes keeps its pace
       l.drain = l.leaving ? PLACES[state.turn % PLACES.length] : 0;
       if (!falls.includes(l)) continue;
       const share = l.to - l.now;

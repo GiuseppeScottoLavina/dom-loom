@@ -133,7 +133,7 @@ function tank(shares, width = 300, ring = 0) {
     backgroundColor: color, own: { '--share': String(share) },
     getPropertyValue(name) { return this.own[name] ?? ''; }, setProperty(name, value) { this.own[name] = value; },
   } });
-  const el = { children: shares.map(layer), getAttribute: () => 'mix', hasAttribute: (name) => name === 'ring' && ring > 0, style: { backgroundColor: 'rgb(0, 0, 0)', paddingTop: `${ring || 10}px` } };
+  const el = { children: shares.map(layer), by: null, getAttribute(name) { return name === 'vessel' ? 'mix' : this.by; }, hasAttribute: (name) => name === 'ring' && ring > 0, style: { backgroundColor: 'rgb(0, 0, 0)', paddingTop: `${ring || 10}px` } };
   globalThis.getComputedStyle = (node) => node.style;
   const stage = {
     gpu: true, reduced: false, wakes: 0, drawn: [],
@@ -242,6 +242,36 @@ test('a tall vessel of many layers settles too: the waves between them do not fe
     const time = t.run(12);
     assert.ok(time < 7, `${shares.length} layers: ${time.toFixed(1)} s`);
     assert.deepEqual(t.levels(), next);
+  }
+});
+
+test('the shares of another measure (vessel-by) pour nothing; a new layer is poured all the same', () => {
+  for (const ring of [0, 24]) {
+    const t = tank([['a', 50], ['b', 30], ['c', 20]], 300, ring);
+    t.el.by = 'weight';
+    t.vessels.sync(); // as the page is drawn the first time
+    t.el.by = 'cost';
+    t.set([['a', 15], ['b', 65], ['c', 20]]);
+    let streams = 0;
+    let rough = 0;
+    const time = t.run(12, (drawn) => {
+      streams += drawn.streams.length;
+      for (const { surface } of drawn.layers) rough = Math.max(rough, Math.max(...surface) - Math.min(...surface));
+    });
+    assert.equal(streams, 0);
+    assert.ok(rough < 0.5, `the layers stay flat (${rough})`);
+    assert.ok(time > 0.7 && time < 2, `${time.toFixed(1)} s`);
+    assert.deepEqual(t.levels(), [15, 65, 20]);
+    // The same measure: what grows is poured again.
+    t.set([['a', 30], ['b', 50], ['c', 20]]);
+    t.run(12, (drawn) => { streams += drawn.streams.length; });
+    assert.ok(streams > 20);
+    t.el.by = 'weight';
+    t.set([['a', 30], ['d', 30], ['b', 20], ['c', 20]]);
+    streams = 0;
+    t.run(12, (drawn) => { streams = Math.max(streams, drawn.streams.length); });
+    assert.equal(streams, 1, 'only the new one');
+    assert.deepEqual(t.levels(), [30, 30, 20, 20]);
   }
 });
 
