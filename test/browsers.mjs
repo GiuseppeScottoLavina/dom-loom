@@ -162,12 +162,23 @@ async function safari(size) {
     await send('POST', `${session}/window/rect`, { x: 0, y: 40, ...size });
     const inner = await run(() => [innerWidth, innerHeight]);
     await send('POST', `${session}/window/rect`, { x: 0, y: 40, width: 2 * size.width - inner[0], height: 2 * size.height - inner[1] });
+    // A window that is not in front gets no press, and the driver says nothing: another app has come
+    // before it, or somebody is using the Mac. It is brought back, or the test says why it fails.
+    const handle = await send('GET', `${session}/window`);
+    const act = async (actions) => {
+      for (let i = 0; !(await run(() => document.hasFocus())); i++) {
+        if (i === 5) throw new Error('the window of Safari is not in front: it gets no press');
+        await send('POST', `${session}/window`, { handle });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      await send('POST', `${session}/actions`, { actions });
+    };
     return {
       goto: (url) => send('POST', `${session}/url`, { url }),
       eval: run,
-      move: (x, y) => send('POST', `${session}/actions`, { actions: pointer(x, y) }),
-      click: (x, y, hold) => send('POST', `${session}/actions`, { actions: pointer(x, y, true, hold) }),
-      press: (key) => send('POST', `${session}/actions`, { actions: typed(key) }),
+      move: (x, y) => act(pointer(x, y)),
+      click: (x, y, hold) => act(pointer(x, y, true, hold)),
+      press: (key) => act(typed(key)),
       screenshot: async () => Buffer.from(await send('GET', `${session}/screenshot`), 'base64'),
       close: end,
     };
