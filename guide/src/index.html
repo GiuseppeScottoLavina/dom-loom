@@ -211,7 +211,8 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
         <code>data:</code> is for the pictures DomLoom draws from, <code>connect-src</code> for the polyfill, which reads
         the page's own stylesheets, fonts and images again. When they come from another host, name it in
         <code>connect-src</code> too. A picture from <code>URL.createObjectURL()</code> inside a stage needs
-        <code>blob:</code> in both <code>img-src</code> and <code>connect-src</code>. A <code>style</code> attribute in your own markup needs <code>'unsafe-inline'</code>
+        <code>blob:</code> in <code>img-src</code>, and in <code>connect-src</code> too to be read whole: without it the polyfill
+        draws a copy of what the page shows, and the console reports a refusal. A <code>style</code> attribute in your own markup needs <code>'unsafe-inline'</code>
         in <code>style-src</code>, or <code>el.style.setProperty()</code> from your script. What people type is yours to
         handle: put it in the page with <code>textContent</code>, or escape it.
       </p>

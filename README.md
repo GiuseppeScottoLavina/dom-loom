@@ -287,7 +287,7 @@ Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'
 
 - `data:` in `img-src` is for the pictures DomLoom draws from. Without it a stage on the polyfill path stays plain HTML.
 - `connect-src` is for the polyfill, which reads the page's own stylesheets, fonts and images again to draw them. When they come from another host, name that host here too, and have it answer with CORS.
-- A picture from `URL.createObjectURL()` inside a stage needs `blob:` in `img-src` and in `connect-src`: the polyfill reads it again too. With the first alone it shows on Chrome's own HTML-in-Canvas, and is missing from the drawing everywhere else.
+- A picture from `URL.createObjectURL()` inside a stage needs `blob:` in `img-src`. Put it in `connect-src` too: the polyfill reads the picture again. Without it the browser reports a refusal in the console, and the polyfill draws a copy of what the page shows, of 4 million pixels at most and with an animation as one still frame. (Before polyfill 1.1.27 the picture was missing from the drawing.)
 - `require-trusted-types-for 'script'` works as well.
 - Safari 27 reports a refused inline style in the console for a `<select>`, on any page with `style-src 'self'`, with or without DomLoom. Nothing is missing from the page.
 - A `style="…"` attribute in your own markup, such as the `--of` of a vessel's layers, needs `'unsafe-inline'` in `style-src`, or `el.style.setProperty()` from your script.

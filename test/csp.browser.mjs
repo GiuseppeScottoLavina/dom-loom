@@ -125,15 +125,14 @@ async function run(name) {
       same(free.after, page.after);
     });
   }
-  await check('a picture the page makes is drawn with blob: in img-src and connect-src', async () => {
+  await check('a picture the page makes is drawn with blob: in img-src, in connect-src too or not', async () => {
     const shown = POLICY.replace('data:', 'data: blob:');
     const green = ([r, g, b]) => g > 200 && r < 60 && b < 60;
     const both = await picture(shown.replace("connect-src 'self'", "connect-src 'self' blob:"));
     assert.ok(green(both), `drawn: ${both}`);
-    if (name === 'chrome') return;
-    // In its place there is nothing, or (Safari) its alternative text.
+    // The polyfill may not read it again: it copies it from the page (since 1.1.27).
     const without = await picture(shown);
-    assert.ok(!green(without), 'and the polyfill needs the second');
+    assert.ok(green(without), `drawn without the second: ${without}`);
   });
   // That this test would see it: the polyfill draws through data: images.
   if (name !== 'chrome') await check('without data: images the page goes back to plain HTML at once, says why, and works', async () => {

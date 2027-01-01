@@ -2,6 +2,12 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The README and the guide say what a `blob:` picture inside a stage needs under a Content-Security-Policy since polyfill 1.1.27: `blob:` in `img-src` is enough to see it, and in `connect-src` too it is read whole and nothing is reported. A new install gets that polyfill already.
+
 ## 0.9.30 - 2026-12-31
 
 ### Changed
