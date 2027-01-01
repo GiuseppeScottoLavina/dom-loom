@@ -4,15 +4,21 @@
 // for as long as they last. It takes no press and says nothing.
 const MARGIN = 96; // px around the way, for the bow of the streams and their glow
 const STEP = 64; // the canvas grows by whole steps: a new size costs a frame its time
+const EARLY = 2; // ms: a frame this much before its turn is on time
+const LANDS = .6; // of a flight: the first grains touch down just after (see particle-pass.js)
 
 export class Sky {
   constructor(document) {
     this.document = document;
     this.flights = new Set();
     this.box = null; // [x, y, w, h] in the window
+    this.drawn = -Infinity; // when the last frame was drawn
   }
 
-  /** f: { pass, device, format, a, to(): rect or null, start, ms, bend, land(), done(completed) } */
+  /**
+   * f: { pass, device, format, a, to(): rect or null, start, delay, ms, bend, land(), done(completed) },
+   * and if given lands (the part of the flight after which it lands) and fps (the most frames a second).
+   */
   add(f) {
     if (this.device !== f.device || this.format !== f.format) {
       for (const other of [...this.flights]) this.end(other, false);
@@ -73,6 +79,13 @@ export class Sky {
 
   frame = (now) => {
     this.raf = null;
+    // As seldom as the stage that asks for the fewest (its fps attribute).
+    const fps = Math.min(...[...this.flights].map((f) => f.fps || Infinity));
+    if (now - this.drawn < 1000 / fps - EARLY) {
+      this.raf = this.document.defaultView.requestAnimationFrame(this.frame);
+      return;
+    }
+    this.drawn = now;
     const drawn = [];
     for (const f of [...this.flights]) {
       f.start ??= now + f.delay;
@@ -86,7 +99,7 @@ export class Sky {
         continue;
       }
       f.bend ??= .24 * (Math.sign(f.a[0] + f.a[2] / 2 - to[0] - to[2] / 2) || 1);
-      if (progress >= .6) f.land();
+      if (progress >= (f.lands ?? LANDS)) f.land();
       drawn.push([f, to, progress]);
     }
     if (!this.flights.size) return this.close();

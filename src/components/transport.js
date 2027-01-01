@@ -2,25 +2,8 @@ import '../core/index.js';
 import { defineComponent } from '../core/behaviors.js';
 import { overlays } from '../core/overlays.js';
 import { ParticlePass } from '../engines/particle-pass.js';
+import { placeOf } from '../engines/place.js';
 import { skyOf } from '../engines/sky.js';
-
-/** Where an element is seen in the window; null when it is not there, or not in sight. */
-function placeOf(el) {
-  if (!el.isConnected || !(el.checkVisibility?.({ visibilityProperty: true }) ?? true)) return null;
-  const stage = el.closest('loom-stage');
-  let rect;
-  if (stage?.gpu && stage.source.contains(el)) {
-    const [x, y, w, h] = stage._placeOf(el);
-    const [left, top] = stage.pointOf({ clientX: 0, clientY: 0 });
-    rect = [x - left, y - top, w, h];
-  } else {
-    const { left, top, width, height } = el.getBoundingClientRect();
-    rect = [left, top, width, height];
-  }
-  const { innerWidth, innerHeight } = el.ownerDocument.defaultView;
-  const seen = Math.min(rect[2], rect[3]) > 0 && rect[0] < innerWidth && rect[1] < innerHeight && rect[0] + rect[2] > 0 && rect[1] + rect[3] > 0;
-  return seen ? rect : null;
-}
 
 class Transfers {
   constructor(stage) {
@@ -95,7 +78,7 @@ class Transfers {
     const land = () => goal?._holdArrival?.(to, false);
     const cancel = () => sky.end(flight, false);
     const flight = {
-      pass, a: place, ms, land, device: pass.device, format: pass.format, start: null,
+      pass, a: place, ms, land, device: pass.device, format: pass.format, start: null, fps: this.stage.fps,
       delay: Number.isFinite(delay) ? Math.max(0, delay) : 0,
       to: () => document.hidden ? null : placeOf(to),
       done(completed) {

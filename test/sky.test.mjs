@@ -81,3 +81,31 @@ test('a flight cancelled while it waits ends at once', () => {
   frame(1016);
   assert.equal(frame(1032), false);
 });
+
+test('a flight draws no more frames a second than its stage', () => {
+  const { sky, device, frame } = page();
+  const f = flight(device, { ms: 1000, fps: 60 });
+  sky.add(f);
+  // A display of 120 Hz, for half a second.
+  for (let i = 0; i <= 60; i++) assert.equal(frame(1000 + i * (1000 / 120)), true);
+  assert.ok(f.seen.drawn.length >= 29 && f.seen.drawn.length <= 31, `${f.seen.drawn.length} frames`);
+  const free = page();
+  const g = flight(free.device, { ms: 1000, fps: 0 });
+  free.sky.add(g);
+  for (let i = 0; i <= 60; i++) free.frame(1000 + i * (1000 / 120));
+  assert.equal(g.seen.drawn.length, 60, 'and without a limit, every one');
+});
+
+test('a flight says when it lands, and goes on after that', () => {
+  const { sky, device, frame } = page();
+  const f = flight(device, { lands: 0.8 });
+  sky.add(f);
+  frame(1000);
+  frame(1070);
+  assert.equal(f.seen.landed, false);
+  frame(1085);
+  assert.equal(f.seen.landed, true);
+  assert.equal(f.seen.ended, null);
+  frame(1101);
+  assert.equal(f.seen.ended, true);
+});
