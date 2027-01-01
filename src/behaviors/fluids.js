@@ -5,6 +5,25 @@ const SELECTOR = '[fluid]';
 const JETS = 5; // of what falls in (drop)
 const JET = 1100; // px/s
 
+let warmed = false;
+/**
+ * The first steps of the first water are slow, as the browser has not compiled them yet: a phone lost
+ * a frame as it was touched. They run once ahead, on water nobody sees, while the page has nothing to do.
+ */
+function warm(stage) {
+  warmed = true;
+  const idle = globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 200));
+  const sim = new FluidSim(stage.field.cols, stage.field.rows);
+  sim.resize(600, 300);
+  let left = 8;
+  const step = () => {
+    sim.splat(300, 150, 400, 200);
+    sim.step(1 / 60);
+    if (--left) idle(step);
+  };
+  idle(step);
+}
+
 /** The strength of a [fluid] element: its value, 1 when empty. */
 export function strengthOf(el) {
   const raw = el.getAttribute('fluid');
@@ -122,6 +141,7 @@ export class Fluids {
   dispose() { this.rest(); }
 
   emit(scene) {
+    if (!warmed && this.stage.gpu && !this.stage.reduced && this.elements().length) warm(this.stage);
     if (!this.owned || !this.stage.field.active) return;
     for (const el of this.elements()) {
       const strength = strengthOf(el);

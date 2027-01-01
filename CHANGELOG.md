@@ -14,6 +14,7 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 ### Fixed
 
 - A tall `[vessel]` with four layers or more, without `ring`, could sway for ever after a pour and keep drawing. Its waves now die down in a few seconds.
+- The first touch of a `fluid` element no longer costs a phone a frame (42-58 ms on a Pixel 7 Pro): the water's first steps run ahead, while the page has nothing to do.
 - A `transfer()` to another stage or to the page draws no more frames a second than the `fps` attribute allows.
 - A `transfer()` to another stage or to the page no longer starts with a long frame in a page with many styles: its canvas stays in the page, one clear pixel at rest, and is not added for each flight. Nor does it end with one: the canvas goes into the top layer only over a dialog, a menu or a popover that is open.
 
