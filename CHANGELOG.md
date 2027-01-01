@@ -2,6 +2,15 @@
 
 All notable changes to DomLoom. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.9.32 - 2027-01-01
+
+### Changed
+
+- The minimum version of `@giuseppe-scotto-lavina/html-in-canvas-polyfill` is now 1.1.29. Where the polyfill draws:
+  - A press that changes much of a page holds it for less time. In an app with a table of 213 elements, the longest frame after a tap on the `+` of a number field went from 41 to 31 ms on an iPad Pro, on average, and the new number is drawn no later.
+  - An element that something else had moved (a list that scrolled, something above it that grew) and that its own style then moved no longer leaves its picture in the old place.
+  - The page no longer stops for a moment five seconds after a page change, when the canvases of the page that was left are taken down.
+
 ## 0.9.31 - 2027-01-01
 
 ### Added
