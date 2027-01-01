@@ -230,6 +230,21 @@ test('a share set in place pours the layer that grows most; every size of vessel
   }
 });
 
+test('a tall vessel of many layers settles too: the waves between them do not feed each other', () => {
+  for (const [width, shares, next] of [
+    [200, [18, 22, 24, 36], [32, 18, 20, 30]],
+    [160, [10, 20, 30, 15, 25], [30, 20, 10, 25, 15]],
+    [400, [8, 12, 10, 14, 6, 16, 9, 11, 7, 7], [12, 8, 14, 10, 16, 6, 11, 9, 5, 9]],
+  ]) {
+    const t = tank(shares.map((share, i) => [`k${i}`, share]), width);
+    t.stage.rectOf = () => [0, 0, width, 230];
+    t.set(next.map((share, i) => [`k${i}`, share]));
+    const time = t.run(12);
+    assert.ok(time < 7, `${shares.length} layers: ${time.toFixed(1)} s`);
+    assert.deepEqual(t.levels(), next);
+  }
+});
+
 test('a ring is a vessel laid out straight: its layers know where they start, and it closes when it is full', () => {
   const from = (t) => t.el.children.map((child) => child.style.getPropertyValue('--loom-from'));
   const t = tank([['a', 60], ['b', 40]], 140, 20);

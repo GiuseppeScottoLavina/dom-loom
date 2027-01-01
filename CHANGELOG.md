@@ -4,6 +4,10 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Fixed
+
+- A tall `[vessel]` with four layers or more, without `ring`, could sway for ever after a pour and keep drawing. Its waves now die down in a few seconds.
+
 ### Changed
 
 - The README and the guide say what a `blob:` picture inside a stage needs under a Content-Security-Policy since polyfill 1.1.27: `blob:` in `img-src` is enough to see it, and in `connect-src` too it is read whole and nothing is reported. A new install gets that polyfill already.

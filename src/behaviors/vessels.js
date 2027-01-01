@@ -7,6 +7,7 @@ const FIRST = 190; // px/s: and leaves it with this speed
 const ROOM = 0.55; // s: the layers that shrink make room in this time
 const DRAIN = 0.95; // s: and one that leaves runs out in this
 const PLACES = [0.37, 0.63, 0.5]; // where a stream falls, one after the other
+const DRAG = 1.4; // 1/s: how fast a wave calms down
 const LEVEL = 0.3; // px: a surface flatter than this is flat
 const RING_WAVE = 140; // px/s: a wave in a full ring, whatever its size
 
@@ -308,7 +309,8 @@ export class Vessels {
     busy = busy || state.streams.length > 0;
     state.calm = busy ? 0 : state.calm + dt;
     const flows = layers.map((l) => l.flow);
-    sim.step(flows, dt, 1.4);
+    // Left alone, the waves between four layers or more feed each other: what holds them back grows.
+    sim.step(flows, dt, DRAG + Math.max(state.calm - 0.4, 0) * 9);
     if (state.calm) sim.level(flows, dt, Math.min(state.calm * 5, 9));
     // How far the surfaces are from flat, px.
     let rough = 0;
