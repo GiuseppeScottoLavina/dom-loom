@@ -63,6 +63,11 @@ let requesting = null;
 /** How long an adapter and a device may take to come (ms): some browsers never answer. */
 const DEVICE_MS = 5000;
 
+/** @internal The device as it is now: null before a stage has asked for it, and after a loss. */
+export function presentDevice() {
+  return device;
+}
+
 /**
  * The page's one GPUDevice, shared by every stage (one device per stage costs memory
  * and, on some GPUs, stability). Hosts call this again after a device loss: a new

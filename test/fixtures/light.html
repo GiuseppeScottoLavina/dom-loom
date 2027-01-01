@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Light</title>
+  <!-- Light from a price to the total (two stages, and out of a dialog), a pass of light over rows,
+       bars and numbers, and a ring whose shares change measure. -->
+  <link rel="stylesheet" href="/src/loom.css">
+  <script type="module">
+    import '/src/index.js';
+    import { trail } from '/src/components/trail.js';
+    import { glint } from '/src/components/glint.js';
+    const $ = (s, from = document) => from.querySelector(s);
+    const $$ = (s, from = document) => [...from.querySelectorAll(s)];
+    Object.assign(window, { trail, glint, $, $$ });
+    const total = $('#total');
+    window.log = [];
+    const pay = (from, color) => {
+      const t = performance.now();
+      return trail(from, total, { color }).then((landed) => {
+        log.push(['trail', landed, Math.round(performance.now() - t)]);
+        if (!landed) return landed;
+        total.textContent = (parseFloat(total.textContent) + 1.35).toFixed(2);
+        glint(total, { color, duration: 480 });
+        return landed;
+      });
+    };
+    window.pay = pay;
+    $('#rows').addEventListener('click', (e) => {
+      const row = e.target.closest('.row');
+      if (!row) return;
+      if (e.target.matches('.price')) pay(e.target, row.style.getPropertyValue('--c'));
+      if (e.target.matches('.more')) glint($('.bar', row), { color: row.style.getPropertyValue('--c'), cover: 0.62, duration: 520 });
+    });
+    $('#wave').onclick = () => $$('.row').forEach((row, i) => glint(row, { color: '#ffbf5b', delay: i * 70, duration: 620 }));
+    $('#down').onclick = () => glint($('#card'), { color: '#7ff0ff', direction: 'down', duration: 900 });
+    $('#sum').onclick = () => glint(total, { color: '#ffbf5b' });
+    const shares = { weight: [46, 30, 16, 8], cost: [18, 22, 24, 36] };
+    $('#by').onclick = () => {
+      for (const vessel of $$('[vessel]')) {
+        const by = vessel.getAttribute('vessel-by') === 'weight' ? 'cost' : 'weight';
+        vessel.setAttribute('vessel-by', by);
+        $$('i', vessel).forEach((layer, i) => layer.style.setProperty('--share', shares[by][i]));
+      }
+    };
+    $('#add').onclick = (e) => {
+      const price = $('#dialog-price');
+      pay(price, '#ffbf5b');
+      $('dialog').close();
+    };
+  </script>
+  <style>
+    body { margin: 0; background: #0a0e24; color: #e8f4ff; font: 16px system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 120px auto auto; align-items: center; gap: 14px; min-height: 52px; border-bottom: 1px solid #2b3868; }
+    .bar { height: 8px; border-radius: 4px; background: #1b2550; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 62%; background: var(--c); border-radius: 4px; }
+    .price { background: none; border: 0; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+    #dock { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #total { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .vessels { display: flex; gap: 24px; align-items: center; }
+    .vessels [ring] { width: 180px; }
+    .vessels [vessel]:not([ring]) { width: 200px; height: 160px; }
+    .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <loom-stage id="recipe"><div id="card">
+      <h1>Recipe</h1>
+      <div id="rows">
+        <div class="row" style="--c:#ffbf5b"><span>Fishmeal LT94</span><div class="bar"><i></i></div><button type="button" class="more">+</button><button type="button" class="price">€ 1.35</button></div>
+        <div class="row" style="--c:#57e6a0"><span>Hemp flour</span><div class="bar"><i></i></div><button type="button" class="more">+</button><button type="button" class="price">€ 0.82</button></div>
+        <div class="row" style="--c:#ff6b8a"><span>Squid extract</span><div class="bar"><i></i></div><button type="button" class="more">+</button><button type="button" class="price">€ 2.10</button></div>
+        <div class="row" style="--c:#8fa8ff"><span>Milk protein</span><div class="bar"><i></i></div><button type="button" class="more">+</button><button type="button" class="price">€ 1.08</button></div>
+      </div></div>
+      <div class="acts"><button type="button" id="open" onclick="document.querySelector('dialog').showModal()">Add an ingredient</button>
+      <button type="button" id="wave">A wave over the rows</button><button type="button" id="down">Down the card</button><button type="button" id="by">Weight / cost</button></div>
+      <div class="vessels">
+        <div vessel="ring" ring vessel-by="weight"><i data-key="a" style="--share:46;background:#ffbf5b"></i><i data-key="b" style="--share:30;background:#57e6a0"></i><i data-key="c" style="--share:16;background:#ff6b8a"></i><i data-key="d" style="--share:8;background:#8fa8ff"></i></div>
+        <div vessel="tank" vessel-by="weight"><i data-key="a" style="--share:46;background:#ffbf5b"></i><i data-key="b" style="--share:30;background:#57e6a0"></i><i data-key="c" style="--share:16;background:#ff6b8a"></i><i data-key="d" style="--share:8;background:#8fa8ff"></i></div>
+      </div>
+    </loom-stage>
+    <loom-stage><div id="dock"><span>Total</span><strong id="total">12.40</strong><button type="button" id="sum">Light it</button></div></loom-stage>
+  </main>
+  <dialog><loom-stage overlay><div style="width:min(420px,80vw)"><h2>Garlic powder</h2><p>Price <strong id="dialog-price">€ 1.35</strong></p>
+    <button type="button" id="add">Add it</button></div></loom-stage></dialog>
+</body>
+</html>

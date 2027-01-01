@@ -31,6 +31,7 @@ npm run test:dialog      # overlays in dialogs: first opening, overlay="zoom"
 npm run test:select      # select and combobox lists over the page; menus that shut with motion
 npm run test:drum        # the digits of a stepped number, in Chrome, Safari and Firefox
 npm run test:typed       # the light on a typed letter, in Chrome, Safari and Firefox
+npm run test:light       # light that crosses the page, and a vessel that changes measure, in Chrome, Safari and Firefox
 npm run test:csp         # the Content-Security-Policy of the README, in Chrome, Safari and Firefox
 npm run test:page        # a page stage around an app's views
 npm run test:opening     # presses on controls entering in a combobox or details opening
@@ -50,6 +51,7 @@ For touch and editing changes, include a real user-action regression test with f
 
 - **The DOM holds still, the GPU moves.** Hover, press, drag and focus change shader uniforms, never CSS. The DOM changes only when a control's state does.
 - **Every effect is impossible in CSS.** If CSS can do it, it does not belong in the compositor.
+- **WebGPU only.** What the library draws, it draws with WebGPU: no WebGL and no 2D canvas, not as a fallback either. Without WebGPU the page is plain HTML and a change just happens.
 - **Every primitive that moves pixels has a JavaScript twin** next to its WGSL, so the input mapper sends a click to what is drawn under the pointer. Tests compare the twin with real GPU pixels.
 - **Zero frames at rest.** A stage renders only while something moves.
 - **Plain HTML first.** A feature works on standard elements and attributes, keeps the element's accessibility, and has a plain-CSS fallback without WebGPU.

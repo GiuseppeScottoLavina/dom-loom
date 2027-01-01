@@ -4,9 +4,16 @@ All notable changes to DomLoom. The format follows [Keep a Changelog](https://ke
 
 ## Unreleased
 
+### Added
+
+- `dom-loom/trail`: `trail(from, to, { color, duration, delay, signal })` sends a streak of light from one element to another, across stages and out of a dialog that shuts. Resolves when it lands.
+- `dom-loom/glint`: `glint(element, { color, direction, duration, delay, cover })` passes a light over what an element shows. Letters, bars and edges catch it, nothing moves, and calls that come while it runs do not start it over.
+- `vessel-by` on a `[vessel]` names what its shares measure. When it changes (weight to cost) the layers go to their new shares and nothing is poured.
+
 ### Fixed
 
 - A tall `[vessel]` with four layers or more, without `ring`, could sway for ever after a pour and keep drawing. Its waves now die down in a few seconds.
+- A `transfer()` to another stage or to the page draws no more frames a second than the `fps` attribute allows.
 
 ### Changed
 

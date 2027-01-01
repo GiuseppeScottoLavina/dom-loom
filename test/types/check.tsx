@@ -8,6 +8,14 @@ import 'dom-loom/portal';
 import { transfer } from 'dom-loom/transport';
 const fly = (a: Element, b: Element, signal: AbortSignal): Promise<boolean> => transfer(a, b, { signal, duration: 900, delay: 60 });
 void fly;
+import { trail } from 'dom-loom/trail';
+import { glint, type GlintOptions } from 'dom-loom/glint';
+import { GLINT } from 'dom-loom/primitives/glint';
+const pass: GlintOptions = { color: 'var(--accent)', direction: 'down', delay: 70, cover: 0.6 };
+const paid = (a: Element, b: Element): Promise<boolean> => trail(a, b, { color: '#ffbf5b', duration: 700, delay: 0 }).then(() => glint(b, pass));
+// @ts-expect-error: not one of the ways
+glint(document.body, { direction: 'sideways' });
+void [paid, GLINT];
 import 'dom-loom/organic';
 import 'dom-loom/physics';
 import 'dom-loom/material';
